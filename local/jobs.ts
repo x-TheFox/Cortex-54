@@ -97,6 +97,9 @@ export function jobFor(
       },
       key: `dossier-${inputs.symbol ?? "?"}`,
     };
+  // audit 2026-11-05 (soak): the forecast job downloads PyTorch (~0.7 GB) on first run; a demo user (simulated broker,
+  // trying the app) shouldn't pay that. Kronos is court context only (ADR-041), so the demo loses nothing it trades on.
+  if (job === "kronos" && ctx.cfg.mode === "demo") return null;
   if (job === "kronos")
     return {
       cmd: "uv",

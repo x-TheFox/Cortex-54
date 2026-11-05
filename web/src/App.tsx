@@ -9,7 +9,7 @@ import {
   useResource,
 } from "./api.ts";
 import { AskPage } from "./ask.tsx";
-import { drawdown, ecam } from "./ecam.ts";
+import { drawdown, ecam, rungPlain } from "./ecam.ts";
 import { FeedPage } from "./feed.tsx";
 import { FcstPage } from "./forecast.tsx";
 import { GUIDE_SEEN_KEY, Guide } from "./guide.tsx";
@@ -46,7 +46,17 @@ function readPage(): PageId {
   return "ACCT";
 }
 
-function AccountColumn({ a, s, local = false }: { a: AccountView; s: StatusView; local?: boolean }) {
+function AccountColumn({
+  a,
+  s,
+  local = false,
+  demo = false,
+}: {
+  a: AccountView;
+  s: StatusView;
+  local?: boolean;
+  demo?: boolean;
+}) {
   if (!a.configured || a.equityUsd === null) {
     const live = a.account === "LIVE";
     return (
@@ -74,10 +84,12 @@ function AccountColumn({ a, s, local = false }: { a: AccountView; s: StatusView;
   return (
     <div className="acct">
       <div className="acct-head">
-        <span className="label">
-          {a.account} · {a.rung}
+        <span className="label" title={`${a.account} · ${a.rung}`}>
+          {demo ? <span className="demo-chip">DEMO · simulated money</span> : a.account} · {rungPlain(a.rung)}
         </span>
-        <span className="label dim">STOP {a.autonomyStop}</span>
+        <span className="label dim" title={`Autonomy STOP ${a.autonomyStop}`}>
+          {a.autonomyStop === 0 ? "Switched off" : "Trades by itself"}
+        </span>
       </div>
       <div data-guide="equity">
         <div className={`equity ${a.breaker === "RED" ? "red" : ""}`}>
@@ -334,7 +346,15 @@ export function App() {
         <div className="glass ewd">
           <div className="ewd-acct">
             {s ? (
-              s.accounts.map((a) => <AccountColumn key={a.account} a={a} s={s} local={local} />)
+              s.accounts.map((a) => (
+                <AccountColumn
+                  key={a.account}
+                  a={a}
+                  s={s}
+                  local={local}
+                  demo={settings.data?.mode === "demo"}
+                />
+              ))
             ) : (
               <div className="acct">
                 <div className="skeleton" style={{ width: 120 }} />
@@ -380,7 +400,7 @@ export function App() {
               </ul>
             )}
             {e && e.warnings.length === 0 && e.cautions.length === 0 && (
-              <span className="normal">NOTHING LIT · LEAVE IT ALONE</span>
+              <span className="normal">All clear · nothing needs you</span>
             )}
           </div>
         </div>

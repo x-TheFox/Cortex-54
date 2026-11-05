@@ -789,7 +789,7 @@ async function main(): Promise<void> {
     }
     default:
       console.log(
-        "savant setup | doctor | start | demo | link | support | llm list|add|remove|models|prefs | backup | restore | keychain | reset | service install|uninstall|print | kill | rearm | keys   (--json for machine output)",
+        "savant setup | doctor | start | demo | link | support | llm list|add|remove|models|prefs | backup | restore | keychain | license install | reset | service install|uninstall|print | kill | rearm | keys | hub | memory | deploy | runner   (--json for machine output)",
       );
   }
 }

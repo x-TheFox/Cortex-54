@@ -4,6 +4,7 @@ import type { Plugin } from "vite";
  * Dev-only mock of the worker's /api routes (`pnpm web:dev`). Every value here is SYNTHETIC design material,
  * shaped exactly like the real responses; it is never bundled or deployed. `?empty` in the page URL serves the
  * day-one state (no trades, no memory) and `?alert` a lit caution scenario; the choice rides a dev-only cookie.
+ * `?moment=NN` renders one FinTwit teardown's historical replay (audit §6.11, momentRoute below).
  */
 const H = 3_600_000;
 
@@ -443,6 +444,15 @@ function feed(now: number, channel: string | null) {
       },
     },
     {
+      id: 7,
+      ts: now - 30 * 60_000,
+      channel: "briefs",
+      msg: {
+        content:
+          "🛡️ PAPER · yesterday: 9 trade setups reached the risk check. Took 2, passed on 7.\n3 of the passes would have hit their stop. Not taking them avoided about $4.10 of losses, net.\n(Estimated from hourly prices at your usual trade size. Shown on days the passes avoided a net loss; skipped trades never touched your money.)",
+      },
+    },
+    {
       id: 4,
       ts: now - 50 * 60_000,
       channel: "alarms",
@@ -588,6 +598,218 @@ function scoreboard() {
   ];
 }
 
+// ------------------------------------------------------------------ teardown moments (audit §6.11)
+
+/**
+ * `?moment=NN` (dev server only): the cockpit as it stood at one simulated instant of a teardown's historical replay.
+ * Data comes from web/demo-moments/NN-<slug>/journal.json (scripts/lab/moments.ts: the shipped Brain on
+ * a simulated broker) and the instant T from that folder's provenance.json (`simulated_T`), or `&t=<ISO>`. Only rows
+ * up to T are served, through the same shapes the cockpit already reads. HISTORICAL REPLAY, NOT LIVE DATA.
+ */
+interface MomentSnap {
+  t: number;
+  eq: number;
+  hwm: number | null;
+  breaker: string;
+  mode: string;
+  modeReason: string | null;
+  locked: boolean;
+  rung?: string;
+  brokerEq?: number | null;
+  modeledCost?: number;
+  ordersToday?: number;
+  regimes?: { arena: string; posture: string; score: number | null; as_of: number }[];
+  positions: {
+    symbol: string;
+    qty: string;
+    avgEntry: string;
+    stop: string;
+    target: string;
+    state: string;
+    brokerStop: boolean;
+  }[];
+  openOrders: unknown[];
+}
+export interface MomentData {
+  episode: string;
+  title: string;
+  /** the banner's second sentence (provenance.json `banner`), else the deterministic-replay wording */
+  detail?: string;
+  t: number;
+  equity0: number;
+  rows: { seq: number; ts: number; kind: string; payload: Record<string, unknown> }[];
+  cards: { ts: number; channel: string; msg: { content?: string; embeds?: unknown[] } }[];
+  snapshots: MomentSnap[];
+  curve: { t: number; eq: number; hold: Record<string, number | null> }[];
+}
+
+const upTo = <T extends { ts: number }>(xs: T[], t: number) => xs.filter((x) => x.ts <= t);
+
+/** The synthetic API for one moment, a pure function like mockRoute (null = fall back to mockRoute's empty state). */
+export function momentRoute(
+  path: string,
+  params: URLSearchParams,
+  m: MomentData,
+): { status: number; body: unknown } | null {
+  const T = m.t;
+  const ok = (body: unknown) => ({ status: 200, body });
+  const snap =
+    [...m.snapshots].reverse().find((x) => x.t <= T) ?? (m.snapshots[0] as MomentSnap | undefined) ?? null;
+  const pts = m.curve.filter((c) => c.t <= T);
+  const hold = (a: string) =>
+    pts.flatMap((c) => (typeof c.hold[a] === "number" ? [[c.t, c.hold[a] as number]] : []));
+  switch (path) {
+    case "/api/state": {
+      if (!snap) return null;
+      const st = state(T, true);
+      const regimes = (snap.regimes ?? []).map((r) => ({
+        arena: r.arena,
+        posture: r.posture,
+        score: r.score,
+        ceiling: null,
+        ageMinutes: Math.max(0, Math.round((T - r.as_of) / 60_000)),
+        fresh: true,
+        source: "replay",
+      }));
+      return ok({
+        ...st,
+        lastPulseAt: T - 37_000, // the replay pulses hourly; the cockpit shows a healthy brain at T
+        modelUse: { worst: { provider: "none", fraction: 0 }, providers: [] },
+        // no models and no Cloudflare quotas in a replay: the FREE TIER dial reads zero
+        budget: { mode: "NORMAL", worst: { resource: "none", fraction: 0 }, fractions: {}, scope: "none" },
+        journalHead: {
+          seq: upTo(m.rows, T).at(-1)?.seq ?? 0,
+          sha: "historical replay · see journal.json",
+        },
+        equity: { PAPER: pts.map((c) => [c.t, c.eq]) },
+        benchmark: { PAPER: { btc: hold("BTC/USD"), spy: hold("SPY") } },
+        regimes: regimes.length ? regimes : st.regimes,
+        readiness: {
+          ready: false,
+          headline: `HISTORICAL REPLAY (SIMULATED) · ${m.episode} · ${new Date(T).toISOString().slice(0, 16).replace("T", " ")} UTC`,
+          detail: `${m.title}. ${m.detail ?? "The shipped rules on a simulated broker over cached history; not live trading, not a forecast, not typical results."}`,
+          fix: null,
+          level: "info",
+        },
+        accounts: [
+          {
+            ...(st.accounts[0] as object),
+            equityUsd: snap.eq,
+            brokerEquityUsd: snap.brokerEq ?? snap.eq,
+            modeledCostUsd: snap.modeledCost ?? 0,
+            hwmUsd: snap.hwm,
+            startUsd: m.equity0,
+            rung: snap.rung ?? "R1",
+            breaker: snap.breaker,
+            locked: snap.locked,
+            mode: snap.mode,
+            modeReason: snap.modeReason,
+            reconciledAt: snap.t,
+            ordersToday: snap.ordersToday ?? 0,
+            positions: snap.positions.map(({ symbol, qty, avgEntry, stop, target, state, brokerStop }) => ({
+              symbol,
+              qty,
+              avgEntry,
+              stop,
+              target,
+              state,
+              brokerStop,
+            })),
+            openOrders: snap.openOrders,
+          },
+          st.accounts[1],
+        ],
+      });
+    }
+    case "/api/equity":
+      return ok({ PAPER: pts.map((c) => [c.t, c.eq]) });
+    case "/api/feed": {
+      const ch = params.get("channel");
+      const before = Number(params.get("before") ?? 0);
+      const limit = Number(params.get("limit") ?? 40);
+      const items = upTo(m.cards, T)
+        .map((c, i) => ({ id: i + 1, ts: c.ts, channel: c.channel, msg: c.msg }))
+        .filter((c) => (!ch || c.channel === ch) && (!before || c.id < before))
+        .reverse()
+        .slice(0, limit);
+      return ok(items);
+    }
+    case "/api/court":
+      // rule contracts (origin RULE): the replay runs no models, so there are no bull/bear transcripts
+      return ok(
+        upTo(m.rows, T)
+          .filter((r) => r.kind === "CONTRACT")
+          .slice(-6)
+          .reverse()
+          .map((r) => ({
+            ts: r.ts,
+            payload_json: JSON.stringify({ symbol: r.payload.symbol, win_raw: r.payload.win }),
+            symbol: String(r.payload.symbol ?? ""),
+            thesis_summary: `${String(r.payload.origin ?? "RULE")} · ${String(r.payload.strategy ?? "")}: ${String(r.payload.thesis ?? "")}`,
+            bear_case_brief: null,
+            proposed_conviction: null,
+            models_used: "[]",
+          })),
+      );
+    case "/api/rejections":
+      return ok(
+        upTo(m.rows, T)
+          .filter((r) => r.kind === "REJECT")
+          .slice(-40)
+          .reverse()
+          .map((r) => ({
+            ts: r.ts,
+            stage: String(r.payload.stage ?? "VALIDATOR"),
+            symbol: String(r.payload.symbol ?? ""),
+            arena: String(r.payload.symbol ?? "").includes("/") ? "CRYPTO" : "EQUITIES",
+            reason_codes: JSON.stringify(r.payload.reasons ?? r.payload.reason_codes ?? []),
+          })),
+      );
+    case "/api/hearings":
+      return ok([]);
+    default:
+      return null;
+  }
+}
+
+type FsLike = {
+  readFileSync(p: URL, enc: "utf8"): string;
+  readdirSync(p: URL): string[];
+};
+/**
+ * Reads a teardown folder on every request, so edits to journal.json / provenance.json show on reload (Node only: the
+ * dev server's middleware; never in the browser demo bundle).
+ */
+function loadMoment(id: string, tOverride: string | null): MomentData | null {
+  const fs = process.getBuiltinModule("node:fs") as unknown as FsLike;
+  const root = new URL("../web/demo-moments/", import.meta.url);
+  const dir = fs.readdirSync(root).find((d) => d.startsWith(`${id.padStart(2, "0")}-`));
+  if (!dir) return null;
+  try {
+    const j = JSON.parse(fs.readFileSync(new URL(`${dir}/journal.json`, root), "utf8")) as Omit<
+      MomentData,
+      "t" | "title"
+    >;
+    let prov: { simulated_T?: string; title?: string; banner?: string } = {};
+    try {
+      prov = JSON.parse(fs.readFileSync(new URL(`${dir}/provenance.json`, root), "utf8"));
+    } catch {
+      /* no provenance yet: the end of the window */
+    }
+    const t = Date.parse(tOverride ?? prov.simulated_T ?? "") || (j.curve.at(-1)?.t ?? Date.now());
+    return {
+      ...j,
+      rows: j.rows ?? [],
+      cards: j.cards ?? [],
+      t,
+      title: prov.title ?? dir,
+      ...(prov.banner ? { detail: prov.banner } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function mockApi(): Plugin {
   return {
     name: "cortex-mock-api",
@@ -597,6 +819,17 @@ export function mockApi(): Plugin {
         if (!req.url?.startsWith("/api/")) {
           // page loads pick the synthetic scenario: /?empty, /?alert, or plain /
           if (req.url === "/" || req.url?.startsWith("/?")) {
+            const q = new URL(req.url, "http://dev").searchParams;
+            const mo = q.get("moment");
+            if (mo && /^\d{1,2}$/.test(mo)) {
+              // a teardown moment (audit §6.11): T rides its own cookie when given as &t=<ISO>
+              const t = q.get("t");
+              res.setHeader("set-cookie", [
+                `mock=moment${mo}; Path=/; SameSite=Strict`,
+                `mockt=${t ? encodeURIComponent(t) : ""}; Path=/; SameSite=Strict`,
+              ]);
+              return next();
+            }
             const sc = req.url.includes("alert")
               ? "alert"
               : req.url.includes("empty")
@@ -610,6 +843,19 @@ export function mockApi(): Plugin {
         }
         const sc = /(?:^|;\s*)mock=(\w+)/.exec(req.headers.cookie ?? "")?.[1] ?? "normal";
         const url = new URL(req.url, "http://dev");
+        const mo = /^moment(\d{1,2})$/.exec(sc)?.[1];
+        if (mo) {
+          const t = /(?:^|;\s*)mockt=([^;]*)/.exec(req.headers.cookie ?? "")?.[1];
+          const m = loadMoment(mo, t ? decodeURIComponent(t) : null);
+          const r = m
+            ? (momentRoute(url.pathname, url.searchParams, m) ??
+              mockRoute(url.pathname, url.searchParams, "empty", m.t))
+            : { status: 404, body: { error: `no teardown moment ${mo}` } };
+          res.statusCode = r.status;
+          res.setHeader("content-type", "application/json");
+          res.end(JSON.stringify(r.body));
+          return;
+        }
         const r = mockRoute(url.pathname, url.searchParams, sc, Date.now());
         res.statusCode = r.status;
         res.setHeader("content-type", "application/json");

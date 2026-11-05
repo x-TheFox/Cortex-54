@@ -164,12 +164,17 @@ export function AccountPanel({
         />
       </div>
 
-      {a.locked && (
+      {(a.locked ||
+        (a.breaker === "ORANGE" && a.positions.length === 0 && (a.openOrders?.length ?? 0) === 0)) && (
         <div className="ovh-row" style={{ alignItems: "stretch" }}>
           <textarea
             className="field"
             aria-label={`${a.account} postmortem`}
-            placeholder="In your own words: what caused the big-loss lock, and why it is safe to trade again"
+            placeholder={
+              a.locked
+                ? "In your own words: what caused the big-loss lock, and why it is safe to trade again"
+                : "In your own words: what caused the drawdown, and why it is safe to start fresh from today's balance"
+            }
             value={pm}
             onChange={(e) => setPm(e.target.value)}
           />

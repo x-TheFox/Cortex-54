@@ -367,6 +367,9 @@ export interface SettingsView {
   message?: string;
   mode?: "demo" | "paper";
   onboarded?: boolean;
+  /** ADR-113: the chosen doctrine preset and the ones on offer */
+  preset?: { name: string; accepted_at: number | null };
+  doctrinePresets?: { name: string; label: string; summary: string; warning: string }[];
   clefMode?: "auto" | "cloudflare" | "llm" | "off";
   keys?: Record<string, { set: boolean; hint: string }>;
   llm?: { prefs: PoolPrefs; endpoints: EndpointView[] };
@@ -417,7 +420,15 @@ export interface SettingsView {
     profileUrl: string | null;
     communityUrl: string | null;
     demo: boolean;
-    staged: { id: string; title: string; author: string; rules: number; beliefs: number }[];
+    staged: {
+      id: string;
+      title: string;
+      author: string;
+      rules: number;
+      beliefs: number;
+      lines?: string[];
+      broad?: string[];
+    }[];
   };
   /** ADR-087: the legal set the user accepted */
   terms?: { current: string; accepted: boolean; acceptedAt: number | null };

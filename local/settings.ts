@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { AlpacaClient } from "../src/broker/AlpacaClient.ts";
 import { CloudflareRestAi } from "../src/clef/portable.ts";
+import { STANDARD } from "../src/contracts/presets.ts";
 import type { SqlLike } from "../src/cortex/store.ts";
 import { type ApiFormat, listModels, normalizeUrl, PRESETS, presetForKey } from "../src/court/models.ts";
 import {
@@ -40,7 +41,15 @@ import {
   STORE_URL,
   startDeviceSignIn,
 } from "./license.ts";
-import { applyPack, exportPack, loadLocalScar, mergeScar, stagePack } from "./memory.ts";
+import {
+  applyPack,
+  exportPack,
+  loadLocalScar,
+  MemoryContent,
+  mergeScar,
+  packPreview,
+  stagePack,
+} from "./memory.ts";
 import { decideProposal, readProposals } from "./proposals.ts";
 
 /**
@@ -183,6 +192,13 @@ export class LocalSettings implements WebSettings {
       managed: "local",
       mode: c.mode,
       onboarded: c.onboarded,
+      preset: c.preset,
+      doctrinePresets: Object.entries(DOCTRINE.presets ?? {}).map(([name, p]) => ({
+        name,
+        label: p.label,
+        summary: p.summary,
+        warning: p.warning,
+      })),
       clefMode: c.clef,
       keys,
       llm: {
@@ -399,6 +415,26 @@ export class LocalSettings implements WebSettings {
       )
         c = { ...c, clef: patch.clef };
       if (typeof patch.onboarded === "boolean") c = { ...c, onboarded: patch.onboarded };
+      // ADR-113: a preset other than Standard needs its warning confirmed by typing its name (e.g. GROWTH)
+      if (patch.preset && typeof patch.preset === "object") {
+        const want = patch.preset as { name?: unknown; confirm?: unknown };
+        const name = String(want.name ?? STANDARD);
+        if (name === STANDARD) c = { ...c, preset: { name: STANDARD, accepted_at: null } };
+        else {
+          const p = DOCTRINE.presets?.[name];
+          if (!p) return { ok: false, message: `There's no "${name}" preset.` };
+          if (
+            String(want.confirm ?? "")
+              .trim()
+              .toUpperCase() !== p.label.toUpperCase()
+          )
+            return {
+              ok: false,
+              message: `Type ${p.label.toUpperCase()} to confirm you've read the warning.`,
+            };
+          c = { ...c, preset: { name, accepted_at: Date.now() } };
+        }
+      }
       if (patch.terms && typeof patch.terms === "object") {
         const t = patch.terms as { version?: unknown; accepted_at?: unknown };
         if (t.version === TERMS_VERSION && typeof t.accepted_at === "number")
@@ -661,7 +697,15 @@ export class LocalSettings implements WebSettings {
     };
   }
 
-  private stagedPacks(): { id: string; title: string; author: string; rules: number; beliefs: number }[] {
+  private stagedPacks(): {
+    id: string;
+    title: string;
+    author: string;
+    rules: number;
+    beliefs: number;
+    lines: string[];
+    broad: string[];
+  }[] {
     const dir = join(this.d.home, "proposals");
     if (!existsSync(dir)) return [];
     return readdirSync(dir)
@@ -670,15 +714,20 @@ export class LocalSettings implements WebSettings {
         try {
           const { pack, content } = JSON.parse(readFileSync(join(dir, f), "utf8")) as {
             pack: { title: string; public_key: string };
-            content: { scar_rules: unknown[]; beliefs: unknown[] };
+            content: unknown;
           };
+          const c = MemoryContent.parse(content);
+          // audit SAV-HUB-009: show what the pack says, and flag rules that would block most trades
+          const pv = packPreview(c);
           return [
             {
               id: f.slice(0, 16),
               title: pack.title,
               author: agentIdOf(pack.public_key),
-              rules: content.scar_rules.length,
-              beliefs: content.beliefs.length,
+              rules: c.scar_rules.length,
+              beliefs: c.beliefs.length,
+              lines: pv.lines.slice(0, 60),
+              broad: pv.broad,
             },
           ];
         } catch {
@@ -914,13 +963,18 @@ export class LocalSettings implements WebSettings {
         const id = q.importPack.trim().toLowerCase();
         if (!/^[0-9a-f]{16}$/.test(id))
           return { ok: false, message: "A pack id is 16 characters (0-9, a-f)." };
-        const r = await this.f(`${this.hubUrl()}/v1/packs/${id}`);
+        // audit 2026-11-05 (hub session): a hub that never answers must not hang the import
+        const r = await this.f(`${this.hubUrl()}/v1/packs/${id}`, { signal: AbortSignal.timeout(15_000) });
         if (!r.ok)
           return {
             ok: false,
             message: r.status === 404 ? "No pack with that id." : `Hub error ${r.status}.`,
           };
-        const st = await stagePack(this.d.home, await r.json());
+        const body = (await r.json()) as { pack_id?: unknown };
+        // audit 2026-11-05: stage only the pack that was asked for (a hub could answer with a different one)
+        if (typeof body.pack_id === "string" && body.pack_id !== id)
+          return { ok: false, message: "The hub answered with a different pack. Nothing was imported." };
+        const st = await stagePack(this.d.home, body);
         return {
           ok: true,
           message: `Pack ready to review: ${st.rules} rule(s) and ${st.beliefs} belief(s) from agent ${st.author}. Nothing changed yet.`,

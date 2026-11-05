@@ -287,6 +287,23 @@ export function Guide(props: {
       if (e.key === "Escape") onClose();
       else if (e.key === "ArrowRight") setI((x) => Math.min(count - 1, x + 1));
       else if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1));
+      else if (e.key === "Tab" && card.current) {
+        // audit 2026-11-05 (keyboard persona): keep focus inside the tour card while it is open
+        const f = [...card.current.querySelectorAll<HTMLElement>("button, a[href], [tabindex='0']")];
+        const first = f[0];
+        const last = f.at(-1);
+        if (!first || !last) return;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        } else if (!card.current.contains(document.activeElement)) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", key);
     return () => {

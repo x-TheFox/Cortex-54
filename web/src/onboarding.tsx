@@ -43,10 +43,10 @@ export function Onboarding({ s, reload, close }: { s: SettingsView; reload: () =
             <p className="label dim">WELCOME</p>
             <h2 className="onb-title">Let's get your robot ready.</h2>
             <p className="onb-lead">
-              Savant trades on its own: it reads the news, argues every trade with two AI models, and a risk
-              engine decides the size. Right now it is running in <b>demo mode</b> with no keys. Six short
-              steps, with links to every free key, finish the setup. You can change anything later in
-              SETTINGS.
+              Savant trades on its own: rule-based strategies find setups, news-driven trades are argued by
+              two AI models, and a risk engine decides every size. Right now it is running in <b>demo mode</b>{" "}
+              with no keys. Six short steps, with links to every free key, finish the setup. You can change
+              anything later in SETTINGS.
             </p>
             <div className="onb-nav">
               <button type="button" className="onb-btn primary" onClick={() => setPath("wizard")}>
@@ -174,7 +174,10 @@ export function Onboarding({ s, reload, close }: { s: SettingsView; reload: () =
 function Progress({ s }: { s: SettingsView }) {
   const k = s.keys ?? {};
   const items: [boolean | "warn", string][] = [
-    [true, s.mode === "paper" ? "Paper account connected" : "Demo mode (simulated $54, live crypto prices)"],
+    [
+      true,
+      s.mode === "paper" ? "Paper account connected" : "Demo mode (simulated $1,000, live crypto prices)",
+    ],
     ...(s.pool?.notes ?? []).map((n): [boolean | "warn", string] => [
       n.level === "ok" ? true : n.level === "warn" ? "warn" : false,
       n.text,

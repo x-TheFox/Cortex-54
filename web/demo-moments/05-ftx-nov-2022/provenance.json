@@ -1,0 +1,145 @@
+{
+ "teardown": "05-ftx-nov-2022",
+ "title": "FTX week, Nov 2022: the RED breaker flattened before the worst of it",
+ "claims_register_row": "T5",
+ "label": "Historical replay (simulated). Not live trading, not a forecast, not typical results.",
+ "episode_id": "05-ftx-nov-2022",
+ "run_id": "moments:05-ftx-nov-2022:2022-10-25..2022-11-30:earnings-off:doctrine-d224fcae3985",
+ "run_command": "pnpm -s exec tsx scripts/audit/moments.ts --episode 05-ftx-nov-2022 --from 2022-10-25 --to 2022-11-30 --asset BTC/USD,LINK/USD,SPY --arena all --equity 1000 --earnings off --out docs/audit/fintwit-teardowns/05-ftx-nov-2022",
+ "window": {
+  "from": "2022-10-25",
+  "to": "2022-11-30"
+ },
+ "arena": "all",
+ "preset": "standard",
+ "strategies": "shipped (rule strategies; no court, no models)",
+ "equity0": 1000,
+ "doctrine_sha256": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "doctrine_sha256_in_journal": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "earnings_calendar": "off: the replay's earnings stand-in (largest overnight gap per stock and quarter) marks market-wide crash days as earnings in this window, which is hindsight; this run uses no earnings calendar, so single stocks may be held through real reports.",
+ "cassette_hash": null,
+ "cassette_note": "Deterministic replay: no model calls, so no cassette. Rerunning run_command reproduces every price, size, time, P&L and the journal chain head; only the random bits of UUIDv7 contract ids differ between runs.",
+ "journal_sha256": "f40f3dbdc7c6aabac0f79087bd2ab66b930137aee48ec923e54a433352d16048",
+ "journal_chain": {
+  "ok": true,
+  "rows": 398,
+  "head": "b45da8531ebca7b5cc90fd39e72431918fb0b51e7f457b3b7f3a8f464c93c9c6"
+ },
+ "simulated_T": "2022-11-08T08:00:00Z",
+ "decision": "Three stop-outs in 24 h (NFLX, LTC, DOT) tripped RED at 06:00 UTC on 2022-11-08; the flatten sold the last position (LINK) at 07:00 for −$2.06, and the account stayed flat through the next two days of the FTX collapse.",
+ "rule_that_fired": "RED breaker: 3 stop-outs in 24 h → flatten + 24 h PAPER lock (YELLOW at 3% drawdown halved sizes the evening before)",
+ "metrics": [
+  {
+   "name": "YELLOW at",
+   "value": "2022-11-07T19:00:00.000Z",
+   "path": "rows[seq=272].iso"
+  },
+  {
+   "name": "RED reason",
+   "value": "3 stop-outs in 24h",
+   "path": "rows[seq=299].payload.reasons[0]"
+  },
+  {
+   "name": "RED at",
+   "value": "2022-11-08T06:00:00.000Z",
+   "path": "rows[seq=299].iso"
+  },
+  {
+   "name": "drawdown at RED",
+   "value": 0.03877110325873577,
+   "path": "rows[seq=299].payload.drawdown"
+  },
+  {
+   "name": "LINK flatten P&L (cents)",
+   "value": -206,
+   "path": "rows[seq=307].payload.pnl_cents"
+  },
+  {
+   "name": "LINK flatten return",
+   "value": -7.83,
+   "path": "rows[seq=307].payload.ret_pct"
+  },
+  {
+   "name": "account after flatten",
+   "value": 979.2,
+   "path": "curve[t=2022-11-08T07:00:00Z].eq"
+  },
+  {
+   "name": "account 2022-11-09 23:00",
+   "value": 979.2,
+   "path": "curve[t=2022-11-09T23:00:00Z].eq"
+  },
+  {
+   "name": "BTC held, value after flatten",
+   "value": 1023.45,
+   "path": "curve[t=2022-11-08T07:00:00Z].hold.BTC/USD"
+  },
+  {
+   "name": "BTC held, value 2022-11-09 23:00",
+   "value": 821.26,
+   "path": "curve[t=2022-11-09T23:00:00Z].hold.BTC/USD"
+  },
+  {
+   "name": "LINK held, value after flatten",
+   "value": 1218.22,
+   "path": "curve[t=2022-11-08T07:00:00Z].hold.LINK/USD"
+  },
+  {
+   "name": "LINK held, value 2022-11-09 23:00",
+   "value": 900.52,
+   "path": "curve[t=2022-11-09T23:00:00Z].hold.LINK/USD"
+  },
+  {
+   "name": "unlock postmortem",
+   "value": "Automatic PAPER recovery after 24h cooldown. 5 exit(s) in the 24h before the lock and since (reasons: TIME_STOP, STOP_BROKER, STOP_SYNTHETIC, FLATTEN: RED breaker), net $-21.17. Counted against the LIVE graduation gate.",
+   "path": "rows[seq=311].payload.postmortem"
+  },
+  {
+   "name": "window return",
+   "value": -0.008309999999999929,
+   "path": "summary.periodReturn"
+  },
+  {
+   "name": "window max drawdown",
+   "value": 0.039104829210836196,
+   "path": "summary.maxDrawdown"
+  },
+  {
+   "name": "BTC buy-and-hold return",
+   "value": -0.14937,
+   "path": "summary.hold.BTC/USD.periodReturn"
+  },
+  {
+   "name": "BTC buy-and-hold max drawdown",
+   "value": 0.27023372783731897,
+   "path": "summary.hold.BTC/USD.maxDrawdown"
+  }
+ ],
+ "media": [
+  "media/05-acct-16x9.png",
+  "media/05-feed-16x9.png",
+  "media/05-funnel-16x9.png",
+  "media/05-acct-4x5.png",
+  "media/05-feed-4x5.png",
+  "media/05-funnel-4x5.png"
+ ],
+ "media_feed_filter": "ALARMS",
+ "media_render": "web/mock-api.ts ?moment=NN (pnpm web:dev), Playwright Chromium 1600x900 and 1080x1350, browser clock fixed at simulated_T",
+ "limitations": [
+  "Simulated broker (test/sim/FakeBroker) on cached hourly crypto and daily stock bars; stocks follow an hourly path inside each session built from the daily bar, so intraday timing is approximate.",
+  "Rule strategies only: the replay runs no court and no models.",
+  "Today's 16-stock list and 13 coins, chosen in 2026 (survivorship / hindsight in the universe)."
+ ],
+ "derived_figures": [
+  {
+   "name": "BTC held, next 40 h",
+   "value": -0.1975572817431238,
+   "formula": "BTC held, value 2022-11-09 23:00 / BTC held, value after flatten − 1"
+  },
+  {
+   "name": "LINK held, next 40 h",
+   "value": -0.2607903334373102,
+   "formula": "LINK held, value 2022-11-09 23:00 / LINK held, value after flatten − 1"
+  }
+ ]
+}

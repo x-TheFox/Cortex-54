@@ -1,0 +1,160 @@
+{
+ "teardown": "09-bull-run-q4-2020",
+ "title": "Q4 2020 bull run: what the caution cost",
+ "claims_register_row": "T9",
+ "label": "Historical replay (simulated). Not live trading, not a forecast, not typical results.",
+ "episode_id": "09-bull-run-q4-2020",
+ "run_id": "moments:09-bull-run-q4-2020:2020-10-01..2020-12-31:earnings-off:doctrine-d224fcae3985",
+ "run_command": "pnpm -s exec tsx scripts/audit/moments.ts --episode 09-bull-run-q4-2020 --from 2020-10-01 --to 2020-12-31 --asset BTC/USD,SPY --arena all --equity 1000 --earnings off --out docs/audit/fintwit-teardowns/09-bull-run-q4-2020",
+ "window": {
+  "from": "2020-10-01",
+  "to": "2020-12-31"
+ },
+ "arena": "all",
+ "preset": "standard",
+ "strategies": "shipped (rule strategies; no court, no models)",
+ "equity0": 1000,
+ "doctrine_sha256": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "doctrine_sha256_in_journal": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "earnings_calendar": "off: the replay's earnings stand-in (largest overnight gap per stock and quarter) marks market-wide crash days as earnings in this window, which is hindsight; this run uses no earnings calendar, so single stocks may be held through real reports.",
+ "cassette_hash": null,
+ "cassette_note": "Deterministic replay: no model calls, so no cassette. Rerunning run_command reproduces every price, size, time, P&L and the journal chain head; only the random bits of UUIDv7 contract ids differ between runs.",
+ "journal_sha256": "47c814ca9b1303be62b29be72bc951de6dae617e5f183512cd0241098a534539",
+ "journal_chain": {
+  "ok": true,
+  "rows": 1735,
+  "head": "a340cd551f8f24f4f0c5804ed5c8aa428a6a8b3ef82d3fa919eb9ac9840d65e8"
+ },
+ "simulated_T": "2020-12-31T00:00:00Z",
+ "decision": "Bitcoin went from about $10.8k to about $28.9k. The breakout rule traded it 8 times at 0.01 BTC each, sold its best one at its target on 2020-12-17 (+12.95%), and let time limits end 33 of its 65 trades. The account made 11.1%; holding Bitcoin made 168%.",
+ "rule_that_fired": "Per-trade risk cap in the PositionSizer (every BTC entry at the simulated broker's 0.01 BTC minimum order, test/sim/FakeBroker.ts); 72 h time stop on crypto breakouts; fixed targets; max 4 positions (refusals followed as shadow trades)",
+ "metrics": [
+  {
+   "name": "window return",
+   "value": 0.11149000000000009,
+   "path": "summary.periodReturn"
+  },
+  {
+   "name": "window max drawdown",
+   "value": 0.03816510698286984,
+   "path": "summary.maxDrawdown"
+  },
+  {
+   "name": "worst day",
+   "value": -0.018151477003249705,
+   "path": "summary.worstDay"
+  },
+  {
+   "name": "BTC buy-and-hold return",
+   "value": 1.6794699999999998,
+   "path": "summary.hold.BTC/USD.periodReturn"
+  },
+  {
+   "name": "BTC buy-and-hold max drawdown",
+   "value": 0.1488589298123697,
+   "path": "summary.hold.BTC/USD.maxDrawdown"
+  },
+  {
+   "name": "SPY buy-and-hold return",
+   "value": 0.11753999999999998,
+   "path": "summary.hold.SPY.periodReturn"
+  },
+  {
+   "name": "BTC start price",
+   "value": 10776.59,
+   "path": "summary.hold.BTC/USD.startPrice"
+  },
+  {
+   "name": "best BTC trade P&L (cents)",
+   "value": 2619,
+   "path": "rows[seq=1408].payload.pnl_cents"
+  },
+  {
+   "name": "best BTC trade return",
+   "value": 12.95,
+   "path": "rows[seq=1408].payload.ret_pct"
+  },
+  {
+   "name": "time-stop exits",
+   "value": 33,
+   "path": "summary.exitsByReason.TIME_STOP"
+  },
+  {
+   "name": "trades",
+   "value": 65,
+   "path": "summary.trades"
+  },
+  {
+   "name": "BTC buy size",
+   "value": 0.01,
+   "path": "rows[seq=1375].payload.qty"
+  },
+  {
+   "name": "first BTC entry price",
+   "value": 11533.413825,
+   "path": "rows[seq=62].payload.price"
+  },
+  {
+   "name": "last BTC entry price",
+   "value": 20216.263079999997,
+   "path": "rows[seq=1375].payload.price"
+  },
+  {
+   "name": "BTC held, end value",
+   "value": 2679.47,
+   "path": "summary.hold.BTC/USD.endValue"
+  },
+  {
+   "name": "account end",
+   "value": 1111.49,
+   "path": "summary.endEquity"
+  },
+  {
+   "name": "refused setups that played out: net R",
+   "value": 3.653618615103226,
+   "path": "sum:shadows[0..22].r"
+  },
+  {
+   "name": "refused setups that played out",
+   "value": 9,
+   "path": "count:shadows|outcome=TARGET"
+  }
+ ],
+ "media": [
+  "media/09-acct-16x9.png",
+  "media/09-feed-16x9.png",
+  "media/09-funnel-16x9.png",
+  "media/09-acct-4x5.png",
+  "media/09-feed-4x5.png",
+  "media/09-funnel-4x5.png"
+ ],
+ "media_feed_filter": "TRADES",
+ "media_render": "web/mock-api.ts ?moment=NN (pnpm web:dev), Playwright Chromium 1600x900 and 1080x1350, browser clock fixed at simulated_T",
+ "limitations": [
+  "Simulated broker (test/sim/FakeBroker) on cached hourly crypto and daily stock bars; stocks follow an hourly path inside each session built from the daily bar, so intraday timing is approximate.",
+  "Rule strategies only: the replay runs no court and no models.",
+  "Today's 16-stock list and 13 coins, chosen in 2026 (survivorship / hindsight in the universe)."
+ ],
+ "derived_figures": [
+  {
+   "name": "BTC end price",
+   "value": 28875.5496073,
+   "formula": "BTC start price × BTC held, end value / 1000"
+  },
+  {
+   "name": "BTC trade size, first (dollars)",
+   "value": 115.33413825,
+   "formula": "BTC buy size × first BTC entry price"
+  },
+  {
+   "name": "BTC trade size, last (dollars)",
+   "value": 202.1626308,
+   "formula": "BTC buy size × last BTC entry price"
+  },
+  {
+   "name": "share of trades ended by a time limit",
+   "value": 0.5076923076923077,
+   "formula": "time-stop exits / trades"
+  }
+ ]
+}

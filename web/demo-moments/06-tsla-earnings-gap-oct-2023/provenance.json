@@ -1,0 +1,146 @@
+{
+ "teardown": "06-tsla-earnings-gap-oct-2023",
+ "title": "Earnings blackout: out of TSLA before a −9% day, out of META before a +14% day",
+ "claims_register_row": "T6",
+ "label": "Historical replay (simulated). Not live trading, not a forecast, not typical results.",
+ "episode_id": "06-tsla-earnings-gap-oct-2023",
+ "run_id": "moments:06-tsla-earnings-gap-oct-2023:2023-04-10..2023-10-31:earnings-proxy:doctrine-d224fcae3985",
+ "run_command": "pnpm -s exec tsx scripts/audit/moments.ts --episode 06-tsla-earnings-gap-oct-2023 --from 2023-04-10 --to 2023-10-31 --asset TSLA,META,SPY,BTC/USD --arena all --equity 1000 --earnings proxy --out docs/audit/fintwit-teardowns/06-tsla-earnings-gap-oct-2023",
+ "window": {
+  "from": "2023-04-10",
+  "to": "2023-10-31"
+ },
+ "arena": "all",
+ "preset": "standard",
+ "strategies": "shipped (rule strategies; no court, no models)",
+ "equity0": 1000,
+ "doctrine_sha256": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "doctrine_sha256_in_journal": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "earnings_calendar": "proxy (as brain-replay.ts): per stock and quarter, the largest overnight gap is taken as the earnings day. TSLA 2023-10-19 and META 2023-04-27 are the sessions after the real reports (Tesla 2023-10-18, Meta 2023-04-26, both after the close). Other proxy days in this file are not real earnings (e.g. NVDA 2023-10-17, TSLA 2023-09-11), and TSLA's real July report (reaction 2023-07-20) was missed.",
+ "cassette_hash": null,
+ "cassette_note": "Deterministic replay: no model calls, so no cassette. Rerunning run_command reproduces every price, size, time, P&L and the journal chain head; only the random bits of UUIDv7 contract ids differ between runs.",
+ "journal_sha256": "d86e8effa3ffd0d6ff54e135fd0127ecd30ed319599c0a87f5cc911d7e3be7c7",
+ "journal_chain": {
+  "ok": true,
+  "rows": 3534,
+  "head": "5d834f46a8585912ae1e15bd0c5e82a110356b92dcd76900af56d0a984f69204"
+ },
+ "simulated_T": "2023-10-19T15:00:00Z",
+ "decision": "Three days before each earnings reaction day the blackout sold the position and refused new entries: TSLA on 2023-10-16 (+0.31%) before 2023-10-19, META on 2023-04-24 (+1.38%) before 2023-04-27. TSLA then fell 9.3% close to close; META rose 13.9%.",
+ "rule_that_fired": "Earnings blackout (72 h): EARNINGS_DERISK exit + validator rejection inside the window",
+ "metrics": [
+  {
+   "name": "TSLA derisk exit",
+   "value": "EARNINGS_DERISK",
+   "path": "rows[seq=3151].payload.reason"
+  },
+  {
+   "name": "TSLA derisk return",
+   "value": 0.31,
+   "path": "rows[seq=3151].payload.ret_pct"
+  },
+  {
+   "name": "TSLA derisk P&L (cents)",
+   "value": 40,
+   "path": "rows[seq=3151].payload.pnl_cents"
+  },
+  {
+   "name": "TSLA refusal",
+   "value": "earnings on 2023-10-19 (inside the 72 h blackout)",
+   "path": "rows[seq=3185].payload.reasons[0]"
+  },
+  {
+   "name": "TSLA held, value 2023-10-18 close",
+   "value": 1311.36,
+   "path": "curve[t=2023-10-18T21:00:00Z].hold.TSLA"
+  },
+  {
+   "name": "TSLA held, value 2023-10-19 close",
+   "value": 1189.4,
+   "path": "curve[t=2023-10-19T22:00:00Z].hold.TSLA"
+  },
+  {
+   "name": "META derisk return",
+   "value": 1.38,
+   "path": "rows[seq=390].payload.ret_pct"
+  },
+  {
+   "name": "META derisk P&L (cents)",
+   "value": 217,
+   "path": "rows[seq=390].payload.pnl_cents"
+  },
+  {
+   "name": "META refusal",
+   "value": "earnings on 2023-04-27 (inside the 72 h blackout)",
+   "path": "rows[seq=412].payload.reasons[0]"
+  },
+  {
+   "name": "META held, value 2023-04-26 close",
+   "value": 968.98,
+   "path": "curve[t=2023-04-26T22:00:00Z].hold.META"
+  },
+  {
+   "name": "META held, value 2023-04-27 close",
+   "value": 1103.95,
+   "path": "curve[t=2023-04-27T22:00:00Z].hold.META"
+  },
+  {
+   "name": "earnings exits in the window",
+   "value": 5,
+   "path": "summary.exitsByReason.EARNINGS_DERISK"
+  },
+  {
+   "name": "window return",
+   "value": 0.31353999999999993,
+   "path": "summary.periodReturn"
+  },
+  {
+   "name": "window max drawdown",
+   "value": 0.02978301168398627,
+   "path": "summary.maxDrawdown"
+  },
+  {
+   "name": "TSLA buy-and-hold return",
+   "value": 0.06645999999999996,
+   "path": "summary.hold.TSLA.periodReturn"
+  },
+  {
+   "name": "TSLA buy-and-hold max drawdown",
+   "value": 0.3272012667890556,
+   "path": "summary.hold.TSLA.maxDrawdown"
+  },
+  {
+   "name": "SPY buy-and-hold return",
+   "value": 0.02302000000000004,
+   "path": "summary.hold.SPY.periodReturn"
+  }
+ ],
+ "media": [
+  "media/06-acct-16x9.png",
+  "media/06-feed-16x9.png",
+  "media/06-funnel-16x9.png",
+  "media/06-acct-4x5.png",
+  "media/06-feed-4x5.png",
+  "media/06-funnel-4x5.png"
+ ],
+ "media_feed_filter": "TRADES",
+ "media_render": "web/mock-api.ts ?moment=NN (pnpm web:dev), Playwright Chromium 1600x900 and 1080x1350, browser clock fixed at simulated_T",
+ "limitations": [
+  "Simulated broker (test/sim/FakeBroker) on cached hourly crypto and daily stock bars; stocks follow an hourly path inside each session built from the daily bar, so intraday timing is approximate.",
+  "Rule strategies only: the replay runs no court and no models.",
+  "Today's 16-stock list and 13 coins, chosen in 2026 (survivorship / hindsight in the universe).",
+  "Exits on 2023-10-16 and 2023-04-24 filled at 09:00 UTC on the previous close (the simulated quote outside the session); a real broker would fill at the Monday open."
+ ],
+ "derived_figures": [
+  {
+   "name": "TSLA reaction day",
+   "value": -0.09300268423621261,
+   "formula": "TSLA held, value 2023-10-19 close / TSLA held, value 2023-10-18 close − 1"
+  },
+  {
+   "name": "META reaction day",
+   "value": 0.13929080063572008,
+   "formula": "META held, value 2023-04-27 close / META held, value 2023-04-26 close − 1"
+  }
+ ]
+}

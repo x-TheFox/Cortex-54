@@ -6,13 +6,15 @@ import { AlpacaClient, AlpacaMarketData } from "../src/broker/AlpacaClient.ts";
 import type { BrokerApi, MarketDataApi } from "../src/broker/types.ts";
 import { type ClefApi, WorkersAiClef } from "../src/clef/ClefClient.ts";
 import { type ClairicApi, WorkersAiClairic } from "../src/clef/clairic.ts";
-import { CloudflareRestAi, ShimClairic, ShimClef } from "../src/clef/portable.ts";
+import { CloudflareRestAi, ModelChain, ShimClairic, ShimClef } from "../src/clef/portable.ts";
+import type { Doctrine } from "../src/contracts/doctrine.ts";
+import { applyPreset, STANDARD } from "../src/contracts/presets.ts";
 import { Brain, type PulseReport } from "../src/cortex/Brain.ts";
 import { HOT_SCHEMA, HOT_SCHEMA_VERSION } from "../src/cortex/hot-schema.ts";
 import { type Readiness, readiness } from "../src/cortex/readiness.ts";
 import { getKV, setKV } from "../src/cortex/store.ts";
 import { healChains } from "../src/court/catalog.ts";
-import type { LlmRouter } from "../src/court/llm.ts";
+import type { LlmProvider, LlmRouter } from "../src/court/llm.ts";
 import { buildPool, costUsd, type PoolReport, poolRouter } from "../src/court/pool.ts";
 import { buildProviders } from "../src/court/providers.ts";
 import { replaySteps } from "../src/court/replay.ts";
@@ -231,9 +233,11 @@ export class LocalCortex {
 
     // ADR-072: built-in free providers + the user's endpoints, as one pool in round robin
     // ADR-099: the chains healed from this install's model catalog and benchmark, plus the models the user allowed
+    // ADR-113: the user's preset (Standard unless they chose and confirmed another); never past the constitution
+    const chosen = safePreset(DOCTRINE, cfg.preset);
     const base = healed(home, {
-      ...DOCTRINE,
-      universe: { ...DOCTRINE.universe, enabled: DOCTRINE.universe.enabled && Boolean(alpacaKey) },
+      ...chosen,
+      universe: { ...chosen.universe, enabled: chosen.universe.enabled && Boolean(alpacaKey) },
     }).d;
     const catalog = loadCatalog(home);
     const raw = buildPool(base, buildProviders(k), cfg.llm, undefined, catalog);
@@ -629,7 +633,8 @@ export class LocalCortex {
       setDial: (a, s, by, r) => b.setDial(a, s, by, r),
       unlock: (a, pm, by) => b.unlock(a, pm, by),
       flatten: async (a, by) => {
-        const m = await b.flatten(a, `operator ${by}`);
+        // customer wording (SAV-UX-001): the reason shows in the FEED and the alert
+        const m = await b.flatten(a, `requested by you (${by.replace(/^web:.*/, "app")})`);
         await b.flushJournal();
         return m;
       },
@@ -695,6 +700,19 @@ export class LocalCortex {
 
   async route(request: Request, url: URL, remote = "127.0.0.1"): Promise<Response> {
     const cfg = this.o.cfg;
+    // SAV-SEC-003: DNS rebinding. A web page can point its own domain at 127.0.0.1 and then reach this server as
+    // "same origin". Real connections always carry a Host header; accept only localhost or an IP literal (a rebound
+    // name is never an IP literal). Phone access on the LAN uses the computer's IP, which stays allowed.
+    if (!hostAllowed(request.headers.get("host")))
+      return new Response("misdirected request", { status: 421 });
+    // audit SAV-SEC-004: every port on 127.0.0.1 is the "same site" to a browser, so the SameSite=Strict session cookie
+    // rides along from any other local web page. A change must come from a page this server served itself.
+    if (
+      request.method !== "GET" &&
+      request.method !== "HEAD" &&
+      !originAllowed(request.headers.get("origin"), request.headers.get("host"))
+    )
+      return Response.json({ ok: false, message: "Cross-site request refused." }, { status: 403 });
     // ADR-076: a phone on the Wi-Fi can watch and use the controls, but settings and keys change only on this computer
     const local = isLoopback(remote);
     if (cfg.lan.enabled && !local && request.method === "POST" && url.pathname.startsWith("/api/settings/"))
@@ -804,6 +822,26 @@ export class LocalCortex {
 
 export const isLoopback = (a: string) => /^(127\.|::1$|::ffff:127\.)/.test(a);
 
+/** SAV-SEC-003: Host header check against DNS rebinding (null = no header, an in-process call). */
+/** No Origin (curl, the CLI, the desktop shell's own calls) is allowed; a browser's Origin must name this server. */
+export function originAllowed(origin: string | null, host: string | null): boolean {
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === (host ?? "").toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+export function hostAllowed(host: string | null): boolean {
+  if (host === null) return true;
+  const name = host
+    .replace(/:\d+$/, "")
+    .replace(/^\[|\]$/g, "")
+    .toLowerCase();
+  return name === "localhost" || /^\d{1,3}(\.\d{1,3}){3}$/.test(name) || name.includes(":");
+}
+
 export interface ClefChoice {
   clef: ClefApi | null;
   clairic: ClairicApi | null;
@@ -841,13 +879,20 @@ export function resolveClef(cfg: LocalConfig, built: ReturnType<typeof buildPool
               : e.provider === "gemini"
                 ? 9
                 : 5;
-  const pick = [...entries].sort((a, b) => quota(a) - quota(b))[0];
-  const prov = pick ? built.providers[pick.provider] : undefined;
-  if (pick && prov)
+  // SAV-ENG-009: the best three by quota, distinct models, so a rate limit on one doesn't drop the news item
+  const ranked = [...entries].sort((a, b) => quota(a) - quota(b));
+  const links: { provider: LlmProvider; model: string }[] = [];
+  for (const e of ranked) {
+    const p = built.providers[e.provider];
+    if (p && !links.some((l) => l.model === e.model)) links.push({ provider: p, model: e.model });
+    if (links.length === 3) break;
+  }
+  const pick = ranked[0];
+  if (pick && links.length)
     return {
-      clef: new ShimClef(prov, pick.model),
-      clairic: new ShimClairic(prov, pick.model),
-      label: `llm:${pick.source}/${pick.model}`,
+      clef: new ShimClef(new ModelChain(links), pick.model),
+      clairic: new ShimClairic(new ModelChain(links), pick.model),
+      label: `llm:${pick.source}/${pick.model}${links.length > 1 ? ` (+${links.length - 1} fallback)` : ""}`,
     };
   return { clef: null, clairic: null, label: "off" };
 }
@@ -867,4 +912,17 @@ export function clefNotice(label: string): { ok: boolean; level: "ok" | "degrade
     level: "off",
     text: "Clef is off: no Cloudflare AI key and no LLM. News triage, structure, the judge and catalyst facts are skipped; rule strategies still trade.",
   };
+}
+
+/** ADR-113: apply the confirmed preset; an unknown or unconfirmed one falls back to Standard (never throws at boot). */
+export function safePreset(
+  d: Doctrine,
+  p: { name: string; accepted_at: number | null } | undefined,
+): Doctrine {
+  if (!p || p.name === STANDARD || p.accepted_at === null) return d;
+  try {
+    return applyPreset(d, p.name);
+  } catch {
+    return d;
+  }
 }

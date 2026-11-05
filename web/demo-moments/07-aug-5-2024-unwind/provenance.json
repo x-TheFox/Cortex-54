@@ -1,0 +1,146 @@
+{
+ "teardown": "07-aug-5-2024-unwind",
+ "title": "Aug 5 2024 unwind: the worst day, and a breaker that cost money",
+ "claims_register_row": "T7",
+ "label": "Historical replay (simulated). Not live trading, not a forecast, not typical results.",
+ "episode_id": "07-aug-5-2024-unwind",
+ "run_id": "moments:07-aug-5-2024-unwind:2024-07-20..2024-08-20:earnings-off:doctrine-d224fcae3985",
+ "run_command": "pnpm -s exec tsx scripts/audit/moments.ts --episode 07-aug-5-2024-unwind --from 2024-07-20 --to 2024-08-20 --asset SPY,BTC/USD --arena all --equity 1000 --earnings off --out docs/audit/fintwit-teardowns/07-aug-5-2024-unwind",
+ "window": {
+  "from": "2024-07-20",
+  "to": "2024-08-20"
+ },
+ "arena": "all",
+ "preset": "standard",
+ "strategies": "shipped (rule strategies; no court, no models)",
+ "equity0": 1000,
+ "doctrine_sha256": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "doctrine_sha256_in_journal": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "earnings_calendar": "off: the replay's earnings stand-in (largest overnight gap per stock and quarter) marks market-wide crash days as earnings in this window, which is hindsight; this run uses no earnings calendar, so single stocks may be held through real reports.",
+ "cassette_hash": null,
+ "cassette_note": "Deterministic replay: no model calls, so no cassette. Rerunning run_command reproduces every price, size, time, P&L and the journal chain head; only the random bits of UUIDv7 contract ids differ between runs.",
+ "journal_sha256": "aef2890ffcb1251ddf866219373aa4c28813235b5e7183fb8ce79dfda23d1e1d",
+ "journal_chain": {
+  "ok": true,
+  "rows": 514,
+  "head": "efa2095c92180c067d83e10afd7818be8c200cd19f356386e5c2853909a2c227"
+ },
+ "simulated_T": "2024-08-05T15:00:00Z",
+ "decision": "Four dip-buys from Friday 2024-08-02 (IWM, GOOGL, MSFT, JPM) all hit their broker stops at Monday's open: −$33.21, −3.3% on the day. Four stop-outs in 24 h tripped RED and locked entries for 24 h; the 7 setups refused during the lock would all have reached their targets.",
+ "rule_that_fired": "Broker-side stops; RED breaker (4 stop-outs in 24 h) → flatten + 24 h PAPER lock; ADR-116 shadow trades of the refused setups",
+ "metrics": [
+  {
+   "name": "IWM stop P&L (cents)",
+   "value": -848,
+   "path": "rows[seq=383].payload.pnl_cents"
+  },
+  {
+   "name": "GOOGL stop P&L (cents)",
+   "value": -902,
+   "path": "rows[seq=388].payload.pnl_cents"
+  },
+  {
+   "name": "JPM stop P&L (cents)",
+   "value": -679,
+   "path": "rows[seq=393].payload.pnl_cents"
+  },
+  {
+   "name": "MSFT stop P&L (cents)",
+   "value": -892,
+   "path": "rows[seq=398].payload.pnl_cents"
+  },
+  {
+   "name": "RED reason",
+   "value": "4 stop-outs in 24h",
+   "path": "rows[seq=403].payload.reasons[0]"
+  },
+  {
+   "name": "daily loss at RED",
+   "value": 0.03325944525089254,
+   "path": "rows[seq=403].payload.dailyLoss"
+  },
+  {
+   "name": "unlock postmortem",
+   "value": "Automatic PAPER recovery after 24h cooldown. 4 exit(s) in the 24h before the lock and since (reasons: STOP_BROKER), net $-33.21. Counted against the LIVE graduation gate.",
+   "path": "rows[seq=442].payload.postmortem"
+  },
+  {
+   "name": "worst day",
+   "value": -0.03325944525089253,
+   "path": "summary.worstDay"
+  },
+  {
+   "name": "account 2024-08-05 00:00",
+   "value": 1019.56,
+   "path": "curve[t=2024-08-05T00:00:00Z].eq"
+  },
+  {
+   "name": "account 2024-08-06 00:00",
+   "value": 985.65,
+   "path": "curve[t=2024-08-06T00:00:00Z].eq"
+  },
+  {
+   "name": "refused during lock: outcome",
+   "value": "TARGET",
+   "path": "shadows[1].outcome"
+  },
+  {
+   "name": "refused during lock: net R (7 setups)",
+   "value": 4.635759374544539,
+   "path": "sum:shadows[1..7].r"
+  },
+  {
+   "name": "window return",
+   "value": -0.0050800000000000844,
+   "path": "summary.periodReturn"
+  },
+  {
+   "name": "window max drawdown",
+   "value": 0.036680726959551394,
+   "path": "summary.maxDrawdown"
+  },
+  {
+   "name": "SPY buy-and-hold return",
+   "value": 0.01934999999999998,
+   "path": "summary.hold.SPY.periodReturn"
+  },
+  {
+   "name": "SPY buy-and-hold max drawdown",
+   "value": 0.06720642964605282,
+   "path": "summary.hold.SPY.maxDrawdown"
+  },
+  {
+   "name": "BTC buy-and-hold return",
+   "value": -0.10833000000000004,
+   "path": "summary.hold.BTC/USD.periodReturn"
+  },
+  {
+   "name": "BTC buy-and-hold max drawdown",
+   "value": 0.2864769363002578,
+   "path": "summary.hold.BTC/USD.maxDrawdown"
+  }
+ ],
+ "media": [
+  "media/07-acct-16x9.png",
+  "media/07-feed-16x9.png",
+  "media/07-funnel-16x9.png",
+  "media/07-acct-4x5.png",
+  "media/07-feed-4x5.png",
+  "media/07-funnel-4x5.png"
+ ],
+ "media_feed_filter": "ALARMS",
+ "media_render": "web/mock-api.ts ?moment=NN (pnpm web:dev), Playwright Chromium 1600x900 and 1080x1350, browser clock fixed at simulated_T",
+ "limitations": [
+  "Simulated broker (test/sim/FakeBroker) on cached hourly crypto and daily stock bars; stocks follow an hourly path inside each session built from the daily bar, so intraday timing is approximate.",
+  "Rule strategies only: the replay runs no court and no models.",
+  "Today's 16-stock list and 13 coins, chosen in 2026 (survivorship / hindsight in the universe).",
+  "Stock stops fill at the open path price when the open gaps through them; real fills can be worse."
+ ],
+ "derived_figures": [
+  {
+   "name": "Aug 5 stop losses, total (dollars)",
+   "value": -33.21,
+   "formula": "(IWM stop P&L (cents) + GOOGL stop P&L (cents) + JPM stop P&L (cents) + MSFT stop P&L (cents)) / 100"
+  }
+ ]
+}

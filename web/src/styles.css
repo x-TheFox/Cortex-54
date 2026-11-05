@@ -2157,3 +2157,35 @@ code.mono {
 .ready-banner b {
   font-weight: 600;
 }
+
+/* SAV-UX-003: demo mode must be unmistakable */
+.demo-chip {
+  color: var(--amber);
+  border: 1px solid var(--amber);
+  border-radius: 3px;
+  padding: 0 5px;
+  letter-spacing: 0.06em;
+}
+
+/* audit SAV-HUB-009: a staged pack's contents and its broad-rule warning */
+.warntext {
+  color: var(--amber);
+  margin: 6px 0 0;
+}
+.pack-lines {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  max-height: 180px;
+  overflow: auto;
+}
+
+/* ADR-113: the preset warning and its typed confirmation */
+.preset-warn {
+  margin-top: 10px;
+  display: grid;
+  gap: 8px;
+  max-width: 72ch;
+}
+.preset-warn input {
+  margin-left: 8px;
+}

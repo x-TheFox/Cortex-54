@@ -33,7 +33,8 @@ export async function configChecks(
   c.push({
     name: "Trading account",
     ok: true,
-    detail: cfg.mode === "paper" ? "your Alpaca paper account" : "demo (simulated $54 on live crypto prices)",
+    detail:
+      cfg.mode === "paper" ? "your Alpaca paper account" : "demo (simulated $1,000 on live crypto prices)",
   });
   if (cfg.mode === "paper") {
     if (!k.ALPACA_PAPER_KEY_ID || !k.ALPACA_PAPER_SECRET)
