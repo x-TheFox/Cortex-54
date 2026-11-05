@@ -164,6 +164,10 @@ jobs:
           '
       - name: Build the app
         shell: bash
+        env:
+          # Tauri skips the Finder layout of the DMG on CI unless told otherwise; without it the installer window has no
+          # background, no arrow and no first-open hint (SAV-INS-002).
+          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
         run: |
           pnpm exec tauri build --target ${{ matrix.target }} \
             --config desktop/src-tauri/tauri.conf.json --config desktop/src-tauri/tauri.release.conf.json

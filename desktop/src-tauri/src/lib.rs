@@ -142,6 +142,17 @@ fn packaged() -> bool {
         .unwrap_or(false)
 }
 
+/// Audit SAV-UPD-001: opened straight from the installer window or Downloads, macOS runs a read-only copy (App
+/// Translocation, or the mounted DMG), so an update can never be written in place.
+fn read_only_copy() -> bool {
+    std::env::current_exe()
+        .map(|p| {
+            let s = p.to_string_lossy().to_string();
+            s.contains("/AppTranslocation/") || s.starts_with("/Volumes/")
+        })
+        .unwrap_or(false)
+}
+
 /// The cockpit itself: the app's bundled page and the local brain. Everything else is an outside link.
 fn is_local(u: &Url) -> bool {
     match u.scheme() {
@@ -244,7 +255,13 @@ pub fn run() {
             let update = MenuItem::with_id(
                 app,
                 "update",
-                if packaged() { "Updates: install the next MSIX" } else { "Up to date" },
+                if packaged() {
+                    "Updates: install the next MSIX"
+                } else if read_only_copy() {
+                    "Move Savant to Applications to get updates"
+                } else {
+                    "Up to date"
+                },
                 false,
                 None::<&str>,
             )?;
@@ -262,6 +279,7 @@ pub fn run() {
                     &quit,
                 ],
             )?;
+            let update_click = update.clone();
             let tray = TrayIconBuilder::with_id("pill")
                 .icon(app.default_window_icon().cloned().expect("app icon"))
                 .tooltip("Savant · starting")
@@ -285,7 +303,10 @@ pub fn run() {
                             // signed update (minisign key in tauri.conf.json); the brain stops with the app and the
                             // new version starts it again
                             let app = app.clone();
+                            let item = update_click.clone();
                             tauri::async_runtime::spawn(async move {
+                                let _ = item.set_text("Installing update…");
+                                let _ = item.set_enabled(false);
                                 if let Ok(Some(u)) = match app.updater() {
                                     Ok(up) => up.check().await,
                                     Err(e) => Err(e),
@@ -294,6 +315,8 @@ pub fn run() {
                                         app.restart();
                                     }
                                 }
+                                // audit SAV-UPD-001: never fail silently; the download page always has the newest app
+                                let _ = item.set_text("Update failed: get it from getsavant.pro/download");
                             });
                         }
                         "quit" => app.exit(0),
@@ -306,7 +329,7 @@ pub fn run() {
             let up_handle = app.handle().clone();
             let up_item = update.clone();
             tauri::async_runtime::spawn(async move {
-                if packaged() {
+                if packaged() || read_only_copy() {
                     return;
                 }
                 loop {

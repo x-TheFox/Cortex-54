@@ -255,10 +255,19 @@ async function cron(env: SentinelEnv, now: number): Promise<void> {
       `📵 SENTINEL: the brain's Discord messages are failing (${discordFailStreak} in a row). Check the bot token and channel permissions.`,
     );
   const staleAfter = Number(env.STALE_ALERT_MINUTES) || 3;
-  if (age <= staleAfter) return;
-  const minute = new Date(now).getUTCMinutes();
-  if ((age >= staleAfter && age < staleAfter + 1) || minute % 15 === 0) {
+  // Audit SAV-OPS-005: an unreachable brain or one that never pulsed has an infinite age and used to wait for the next
+  // quarter hour. Alert on the first stale tick, then every 15 minutes, remembering the last alert in KV (one read a
+  // minute, one write per alert: inside the free tier).
+  const kv = env.STATE ?? env.FLAGS;
+  const KEY = "sentinel:stale_alert_at";
+  const last = Number((await kv.get(KEY)) ?? 0);
+  if (age <= staleAfter) {
+    if (last) await kv.delete(KEY);
+    return;
+  }
+  if (now - last >= 15 * 60_000) {
     await alert(env, `🚨 SENTINEL: Savant heartbeat missing — ${detail}`);
+    await kv.put(KEY, String(now));
   }
 
   // 3. Brain dead too long with LIVE exposure → flatten LIVE (fail closed, U6).
