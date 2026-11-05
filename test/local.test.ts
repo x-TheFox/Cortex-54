@@ -188,7 +188,7 @@ describe("keyless sandbox broker (ADR-064)", () => {
     m.set("BTC/USD", 105.5, 105.6);
     const reopened = new SimBroker(sql, new FakeMarketData(m), 54);
     expect(await reopened.positions()).toEqual([]);
-    expect(Number((await reopened.account()).cash)).toBeCloseTo(54 - 10.01 + 10.55, 2);
+    expect(Number((await reopened.account()).cash)).toBeCloseTo(54 - 10.01 + 10.5, 2); // the resting sell fills at its 105 limit, not the 105.5 gap (SAV-ENG-002);
     await expect(
       b.submitOrder({
         symbol: "AAPL",
