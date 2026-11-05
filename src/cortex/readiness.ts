@@ -17,7 +17,15 @@ export interface ReadinessInput {
   /** the court has at least one usable model */
   modelsOk: boolean;
   /** the PAPER account as the brain sees it (null until the first pulse) */
-  account: { mode: string; modeReason: string | null; locked: boolean; reconciledAt: number | null } | null;
+  account: {
+    mode: string;
+    modeReason: string | null;
+    locked: boolean;
+    reconciledAt: number | null;
+    /** breaker band; ORANGE allows no new entries (SAV-ENG-001) */
+    breaker?: string;
+    account?: string;
+  } | null;
   /** no pulse yet, or no regime data yet: the first market scan is still running */
   warmingUp: boolean;
 }
@@ -71,6 +79,15 @@ export function readiness(i: ReadinessInput): Readiness {
       "Locked after a big loss",
       a.modeReason ?? "The loss lock holds new trades until it clears.",
       "controls",
+    );
+  if (a?.breaker === "ORANGE")
+    return held(
+      "Paused after a drawdown",
+      a.account === "LIVE"
+        ? "The account is far enough below its high point that new trades are paused; open positions keep their stops. Once it holds no positions, write a short note in Controls to start fresh."
+        : "The account is far enough below its high point that new trades are paused; open positions keep their stops. If it sits with no positions for a day, practice trading starts fresh by itself.",
+      "controls",
+      a.account === "LIVE" ? "amber" : "info",
     );
   if (i.warmingUp || !a || a.reconciledAt === null)
     return held(

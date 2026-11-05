@@ -16,6 +16,7 @@ import { atr, ema, rsi, sma } from "./indicators.ts";
 export const TREND_ID = "CRYPTO_TREND_V1";
 export const RSI2_ID = "EQUITY_RSI2_PULLBACK_V1";
 export const TOM_ID = "CRYPTO_TURN_OF_MONTH_V1";
+export const TREND_CORE_ID = "CRYPTO_TREND_CORE_V1";
 
 export interface TrendParams {
   lookbacks: number[];
@@ -56,6 +57,84 @@ function params<T>(d: Doctrine, id: string): T | null {
 export const trendParams = (d: Doctrine) => params<TrendParams>(d, TREND_ID);
 export const rsi2Params = (d: Doctrine) => params<Rsi2Params>(d, RSI2_ID);
 export const tomParams = (d: Doctrine) => params<TomParams>(d, TOM_ID);
+export const trendCoreParams = (d: Doctrine) => params<TrendCoreParams>(d, TREND_CORE_ID);
+
+/**
+ * CRYPTO_TREND_CORE_V1 (audit round 2, ADR-106): long-only time-series momentum with volatility-scaled risk. Enter when
+ * the close is above its `sma_trend`-day average and the `momentum_days` return is positive, while BTC closes above its
+ * `regime_sma`-day average; stop `atr_stop_multiple` × ATR below, trailed as a chandelier from the best close (per-strategy
+ * `exits`); leave when the close falls below the trend average or the stop is hit. It earns from a few long runs
+ * (average win ≫ average loss), not from a high win rate, so its doctrine prior and conviction ask for the rung's full
+ * per-trade risk; the sizer's caps (risk, concentration, cash, heat, venue minimum) still bind.
+ */
+export interface TrendCoreParams {
+  sma_trend: number;
+  momentum_days: number;
+  atr_period: number;
+  atr_stop_multiple: number;
+  target_atr: number; // informational far target (contracts need one); exits are the trail and the trend break
+  regime_sma: number;
+  max_hold_hours: number;
+  max_new_per_run: number;
+  prior_win_prob: number;
+  conviction: number;
+}
+
+/** True when `closes` (completed daily closes) are above their `n`-day simple average. */
+export function aboveSma(closes: number[], n: number): boolean | null {
+  const m = sma(closes, n);
+  const last = closes.at(-1);
+  return m === null || last === undefined ? null : last > m;
+}
+
+export function trendCoreSignal(
+  i: RuleInput & { btcCloses: number[] },
+  p: TrendCoreParams,
+): Signal & { strength?: number } {
+  const regime = aboveSma(i.btcCloses, p.regime_sma);
+  if (regime !== true)
+    return {
+      contract: null,
+      reason: regime === null ? "no BTC regime history" : "BTC below its regime average",
+    };
+  const done = completedBars(i.bars, i.now);
+  const closes = done.map((b) => b.c);
+  const a = atr(done, p.atr_period);
+  const m = sma(closes, p.sma_trend);
+  const past = closes.at(-1 - p.momentum_days);
+  const last = closes.at(-1);
+  if (a === null || m === null || past === undefined || last === undefined || !(a > 0) || !(past > 0))
+    return { contract: null, reason: "not enough bars" };
+  const mom = last / past - 1;
+  if (!(last > m)) return { contract: null, reason: `below the ${p.sma_trend}-day average` };
+  if (!(mom > 0)) return { contract: null, reason: `${p.momentum_days}-day return not positive` };
+  const stop = roundPrice(i.bid - p.atr_stop_multiple * a, i.tick, "down");
+  const target = roundPrice(i.bid + p.target_atr * a, i.tick, "up");
+  if (!(Number(stop) > 0)) return { contract: null, reason: "stop would be non-positive" };
+  const strength = mom / (a / last); // momentum per unit of volatility ranks the slots
+  return {
+    strength,
+    reason: "trend core",
+    contract: contractFrom(i, {
+      arena: "CRYPTO",
+      strategy: TREND_CORE_ID,
+      thesis: `${i.symbol} is above its ${p.sma_trend}-day average with a ${(mom * 100).toFixed(1)}% ${p.momentum_days}-day return while BTC holds above its ${p.regime_sma}-day average; trail ${p.atr_stop_multiple}×ATR. Invalid below ${stop}.`,
+      receipts: [
+        { id: "momentum", metric: `return_${p.momentum_days}d`, value: Math.round(mom * 10_000) / 10_000 },
+        { id: "sma_trend", metric: `sma_${p.sma_trend}`, value: m },
+        { id: "atr", metric: `atr_${p.atr_period}`, value: a },
+      ],
+      bear: "Trend-following loses small and often in chop and on reversals; its profit comes from a few long runs. The stop is wide by design. No court review.",
+      stop,
+      target,
+      maxHold: p.max_hold_hours,
+      regimeTrigger: `close below the ${p.sma_trend}-day average, or BTC below its ${p.regime_sma}-day average`,
+      winProb: p.prior_win_prob,
+      conviction: p.conviction,
+      atr: a,
+    }),
+  };
+}
 
 /** Strength used to rank trend candidates: the mean of the lookback returns. */
 export function trendStrength(closes: number[], lookbacks: number[]): number | null {

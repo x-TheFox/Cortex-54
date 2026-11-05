@@ -77,6 +77,18 @@ export const STRATEGY_PARAMS: Record<string, z.ZodType> = {
       (p) => p.lookback_hours / p.candle_hours <= 512,
       "lookback exceeds the Kronos context (512 candles)",
     ),
+  CRYPTO_TREND_CORE_V1: z.object({
+    sma_trend: int,
+    momentum_days: int,
+    atr_period: int,
+    atr_stop_multiple: pos,
+    target_atr: pos,
+    regime_sma: int,
+    max_hold_hours: int,
+    max_new_per_run: int,
+    prior_win_prob: prob,
+    conviction,
+  }),
   CRYPTO_TREND_V1: z.object({
     lookbacks: z.array(int).min(1),
     ema_fast: int,

@@ -36,7 +36,7 @@ export class SimBroker implements BrokerApi {
   constructor(
     private readonly sql: SqlLike,
     private readonly market: Pick<MarketDataApi, "cryptoQuotes">,
-    private readonly startingCash = 54,
+    private readonly startingCash = 1000,
     private readonly now: () => number = () => Date.now(),
   ) {}
 

@@ -147,25 +147,30 @@ import { type Band, evaluateBreaker, withHysteresis } from "../risk/CircuitBreak
 import { correlation, correlationVeto } from "../risk/correlation.ts";
 import { type Arena, modeledPaperCostCents, roundTripFeeRate } from "../risk/fees.ts";
 import { type AccountView, type AssetView, validateEntry } from "../risk/PreTradeValidator.ts";
-import { effectiveRung, type RungName } from "../risk/rungs.ts";
+import { effectiveRung, type RungName, rungForEquity } from "../risk/rungs.ts";
 import { coinbaseProduct, depegBps, haltedSymbols, venueGapPct } from "../risk/sanity.ts";
 import { type Facts, type ScarTissue, scarLessons, scarVetoes } from "../risk/scar.ts";
 import {
   BOUNCE_ID,
   bounceParams,
   bounceSignal,
+  completedBars,
   INVERSE_ID,
   inverseParams,
   inverseSignal,
 } from "../strategy/BearAndBounce.ts";
 import {
+  aboveSma,
   RSI2_ID,
   rsi2Params,
   rsi2Signal,
   TOM_ID,
+  TREND_CORE_ID,
   TREND_ID,
   tomParams,
   tomSignal,
+  trendCoreParams,
+  trendCoreSignal,
   trendParams,
   trendSignal,
 } from "../strategy/Classics.ts";
@@ -231,7 +236,7 @@ interface Hearing {
 }
 
 /** Audit RISK-01: below this, crypto trades often can't fit the venue minimum inside the risk cap. */
-export const SMALL_CRYPTO_ACCOUNT_CENTS = 10_000;
+export const SMALL_CRYPTO_ACCOUNT_CENTS = 25_000; // ADR-112: matches the crypto breakout minimum
 
 /** Audit HUB-05: how many court ideas one followed agent may put in front of this robot per UTC day. */
 export const FOLLOW_LEADS_PER_AGENT_PER_DAY = 3;
@@ -257,6 +262,8 @@ export const ACCOUNTS: AccountId[] = ["PAPER", "LIVE"];
 export const TRIAGE_QUEUE_MAX = 300;
 /** Valid dial stops (ADR-024): 0 shadow; PAPER trades at 2; LIVE trades at 3; 4 = colleague mode. */
 export const DIAL_STOPS: Record<AccountId, number[]> = { PAPER: [0, 2, 4], LIVE: [0, 3, 4] };
+/** SAV-ENG-005: an after-hours stock catalyst older than this at the next open is let go (a weekend is ~64 h). */
+const MAX_DEFER_MS = 72 * 3_600_000;
 const OPEN_STATES = [
   "PLANNED",
   "new",
@@ -506,6 +513,9 @@ export interface StatusView {
  * The trading brain (docs/ARCHITECTURE.md §2–§5). Owns all decisions; the Durable Object only wires it up.
  * Every method that mutates risk state does its checks and reservations synchronously before awaiting.
  */
+/** SAV-ENG-004: how far ahead of the clock a headline's timestamp may be before it is held back. */
+const NEWS_FUTURE_TOLERANCE_MS = 120_000;
+
 export class Brain {
   readonly journal: Journal;
   readonly budget: FreeTierBudget;
@@ -920,6 +930,7 @@ export class Brain {
           () => this.runInverse(),
           () => this.runKronos(quotes),
           () => this.runTrend(quotes),
+          () => this.runTrendCore(quotes),
           () => this.runTom(quotes),
           () => this.runRsi2(),
         ]) {
@@ -943,6 +954,7 @@ export class Brain {
     await quick(this.bookReview(), "book review");
     await quick(this.hubSync(started), "hub sync");
     await quick(this.checkDispatchReceipts(started), "dispatch receipts");
+    await quick(this.resolveShadows(started), "shadow trades");
 
     // 4. Persist, report, schedule.
     await quick(this.sampleEquity(started), "equity sample");
@@ -1138,7 +1150,12 @@ export class Brain {
       void this.deps.notifier.post("briefs", {
         content: `🔗 Journal anchor ${day}: seq ${head.seq} · \`${head.sha}\``,
       });
-      this.sql.exec("DELETE FROM seen_activities WHERE at < ?", now - 7 * 86_400_000);
+      if (prev) this.postProtection(prev, now);
+      // SAV-ENG-015: keep the newest ids however old: the activity at the cursor is returned again on every pulse
+      this.sql.exec(
+        "DELETE FROM seen_activities WHERE at < ? AND id NOT IN (SELECT id FROM seen_activities ORDER BY at DESC LIMIT 200)",
+        now - 7 * 86_400_000,
+      );
       // audit F-A5-06: sign-out revocations must outlive the longest session (30 days locally), or a copied
       // "signed-out" cookie revives
       this.sql.exec(
@@ -1262,6 +1279,9 @@ export class Brain {
     // failures it is quarantined loudly instead of blocking every later fill forever.
     for (const act of cursor === null ? [] : activities) {
       const ts = act.transaction_time ?? act.date ?? lastTs;
+      // SAV-ENG-015: the broker returns activities from the cursor on, inclusive, and seen ids are pruned after 7 days,
+      // so in a quiet week the last fill came back as new. Anything strictly before the cursor was processed already.
+      if (cursor !== null && ts !== null && ts < cursor) continue;
       if (one(this.sql, "SELECT id FROM seen_activities WHERE id = ?", act.id)) {
         lastTs = ts;
         continue;
@@ -1404,6 +1424,15 @@ export class Brain {
       now,
       account,
     );
+    // SAV-ENG-003 (ADR-107): an account adopted at its real size (local mode, ADR-081) starts on the rung for that
+    // equity. Starting every account at R1 left large accounts on R1's per-trade risk (2.5%) and concentration (35%)
+    // forever, since rungs only move down automatically. Demotion by equity still applies every pulse.
+    if (this.deps.adoptAccountSize && (row?.hwm_cents ?? null) === null)
+      this.sql.exec(
+        "UPDATE accounts SET rung = ? WHERE account = ?",
+        rungForEquity(eff / 100, this.d),
+        account,
+      );
     this.sql.exec("DELETE FROM unsettled WHERE settles_at <= ?", now);
 
     const after = this.account(account);
@@ -1850,7 +1879,12 @@ export class Brain {
       if (!reason && now >= holdUntil) reason = "TIME_STOP";
       if (!reason && fresh && w && pos.state === "OPEN") {
         const st = this.exitState(pos, w);
-        const move = ratchetStop(st, q.bid, this.d.exits, !this.regimeGate(pos.arena, null, now).open);
+        const move = ratchetStop(
+          st,
+          q.bid,
+          this.exitCfgFor(pos.contract_id),
+          !this.regimeGate(pos.arena, null, now).open,
+        );
         if (move) await this.moveStop(account, broker, pos, move.stop, move.why, now);
         continue;
       }
@@ -2576,6 +2610,56 @@ export class Brain {
       return;
     }
     if (account === "PAPER" && row.locked === 1) await this.maybeAutoUnlockPaper(now);
+    await this.maybeRebaselineOrange(account, state.band, now);
+  }
+
+  /**
+   * SAV-ENG-001 (ADR-105): ORANGE allows no new entries, so a FLAT account between the orange and red drawdowns could
+   * never recover — frozen forever, while a faster loss (RED) auto-unlocks PAPER after its cooldown. PAPER now
+   * re-baselines its high-water mark after the same cooldown once flat in ORANGE, with a machine postmortem that counts
+   * against LIVE graduation exactly like a RED trip. LIVE never does this by itself: `unlock` accepts a flat ORANGE LIVE
+   * account with the user's written postmortem (dial back to Stop 0, like RED).
+   */
+  private async maybeRebaselineOrange(account: AccountId, band: string, now: number): Promise<void> {
+    const key = `orange_flat_since:${account}`;
+    const flat = this.positions(account).length === 0 && this.openOrders(account).length === 0;
+    if (band !== "ORANGE" || !flat) {
+      if (getKV(this.sql, key)) setKV(this.sql, key, "", now);
+      return;
+    }
+    const since = Number(getKV(this.sql, key) || 0);
+    if (!since) {
+      setKV(this.sql, key, String(now), now);
+      return;
+    }
+    if (account !== "PAPER") return;
+    const coolMs = this.d.breakers.paper_auto_unlock_hours * 3_600_000;
+    if (now - since < coolMs) return;
+    const row = this.account(account);
+    const eq = row ? this.effectiveEquityCents(row) : null;
+    if (!row || eq === null) return;
+    const dd = row.hwm_cents ? (row.hwm_cents - eq) / row.hwm_cents : 0;
+    const postmortem =
+      `Automatic PAPER re-baseline after ${(coolMs / 3_600_000).toFixed(0)}h flat in ORANGE ` +
+      `(drawdown ${(dd * 100).toFixed(2)}% from the high-water mark). New entries were blocked, so the account could ` +
+      `not recover on its own. Counted against the LIVE graduation gate like a RED trip.`;
+    this.sql.exec(
+      "UPDATE accounts SET breaker = 'GREEN', hwm_cents = ?, day_start_equity_cents = ? WHERE account = ?",
+      eq,
+      eq,
+      account,
+    );
+    setKV(this.sql, key, "", now);
+    this.journal.append(
+      account,
+      "REBASELINE",
+      null,
+      { by: "auto", from: "ORANGE", drawdown: dd, postmortem },
+      now,
+    );
+    await this.deps.notifier.post("alarms", {
+      content: `↺ PAPER starts fresh from $${(eq / 100).toFixed(2)} after ${(coolMs / 3_600_000).toFixed(0)}h with no positions in ORANGE.\n${postmortem}`,
+    });
   }
 
   /**
@@ -2806,7 +2890,14 @@ ${postmortem}`,
   private async ingestDossier(b: Batch, now: number): Promise<{ ok: boolean; message: string }> {
     const r = DossierPayloadSchema.safeParse(b.items.find((x) => x.skill_id === "deep-research")?.payload);
     if (!r.success) return { ok: false, message: "dossier payload failed the schema" };
-    const dz = r.data;
+    // audit 2026-11-05 (no future): findings and sources published after today can't have been known now; drop them.
+    // Catalysts keep future dates: an upcoming event (earnings, a ruling) is legitimately in the future.
+    const today = utcDay(now + 14 * 3_600_000); // publishers date in local time, up to UTC+14
+    const dz = {
+      ...r.data,
+      findings: r.data.findings.filter((f) => !f.published || f.published <= today),
+      sources: r.data.sources.filter((x) => !x.published || x.published.slice(0, 10) <= today),
+    };
     const target = this.universe.resolve([dz.symbol], now);
     if (!target || target.symbol !== dz.symbol)
       return { ok: false, message: `${dz.symbol} is not tradeable` };
@@ -3114,6 +3205,81 @@ ${postmortem}`,
     return { contracts, entries };
   }
 
+  /** ADR-106: the strategy behind a position (from its contract), or null. */
+  private strategyIdOf(contractId: string): string | null {
+    const row = one<{ json: string }>(
+      this.sql,
+      "SELECT json FROM contracts WHERE contract_id = ?",
+      contractId,
+    );
+    if (!row) return null;
+    try {
+      return (JSON.parse(row.json) as { strategy_id?: string }).strategy_id ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** ADR-106: doctrine exits with the position's strategy override merged on top. */
+  private exitCfgFor(contractId: string): Doctrine["exits"] {
+    const sid = this.strategyIdOf(contractId);
+    const o = sid ? this.d.strategies.find((s) => s.id === sid)?.exits : undefined;
+    if (!o) return this.d.exits;
+    return {
+      ...this.d.exits,
+      breakeven_at_r: o.breakeven_at_r ?? this.d.exits.breakeven_at_r,
+      trail_after_r: o.trail_after_r ?? this.d.exits.trail_after_r,
+      trail_atr: o.trail_atr ?? this.d.exits.trail_atr,
+    };
+  }
+
+  /**
+   * CRYPTO_TREND_CORE_V1 (ADR-106): trend entries ranked by momentum per unit of volatility; positions leave when the
+   * daily close falls below the trend average (TREND_BREAK) — the trailing stop handles the rest.
+   */
+  private async runTrendCore(quotes: Record<string, Quote>): Promise<{ contracts: number; entries: number }> {
+    const now = this.deps.now();
+    const p = trendCoreParams(this.d);
+    const m = this.deps.market;
+    const due = p ? this.ruleStrategyDue(TREND_CORE_ID, now) : null;
+    if (!p || !m || !due) return { contracts: 0, entries: 0 };
+    const need = Math.max(p.sma_trend, p.momentum_days, p.regime_sma) + p.atr_period + 5;
+    const bars = await m.cryptoDailyBars([...new Set(["BTC/USD", ...due.universe])], need, now);
+    const btcCloses = completedBars(bars["BTC/USD"] ?? [], now).map((b) => b.c);
+    const missing = due.universe.filter((s) => !quotes[s]);
+    const fresh = missing.length > 0 ? { ...quotes, ...(await m.cryptoQuotes(missing)) } : quotes;
+    // trend-break exits first
+    for (const account of due.accounts) {
+      const broker = this.deps.brokers[account];
+      if (!broker) continue;
+      for (const pos of this.positions(account)) {
+        if (pos.state !== "OPEN" || this.strategyIdOf(pos.contract_id) !== TREND_CORE_ID) continue;
+        const closes = completedBars(bars[pos.symbol] ?? [], now).map((b) => b.c);
+        if (aboveSma(closes, p.sma_trend) === false)
+          await this.exitPosition(account, broker, pos, "TREND_BREAK", fresh[pos.symbol] ?? null);
+      }
+    }
+    const picks: { symbol: string; strength: number; contract: DecisionContract }[] = [];
+    for (const symbol of due.universe) {
+      if (getKV(this.sql, `${TREND_CORE_ID}:${symbol}:${utcDay(now)}`)) continue;
+      const q = fresh[symbol];
+      const b = bars[symbol];
+      if (!q || !b) continue;
+      const asset = await this.assetMeta(symbol, due.accounts[0] as AccountId);
+      const tick = asset?.price_increment ? Number(asset.price_increment) : defaultTick(q.bid, "CRYPTO");
+      const r = trendCoreSignal(
+        { symbol, bars: b, bid: q.bid, ask: q.ask, now, contractId: uuidv7(now), tick, btcCloses },
+        p,
+      );
+      if (r.contract) picks.push({ symbol, strength: r.strength ?? 0, contract: r.contract });
+    }
+    picks.sort((a, b) => b.strength - a.strength);
+    let entries = 0;
+    for (const x of picks.slice(0, p.max_new_per_run))
+      entries += await this.emitRule(TREND_CORE_ID, x.contract, due.accounts, fresh, now);
+    return { contracts: Math.min(picks.length, p.max_new_per_run), entries };
+  }
+
   /** CRYPTO_TREND_V1 (ADR-045): time-series momentum; the strongest trends get the slots. */
   private async runTrend(quotes: Record<string, Quote>): Promise<{ contracts: number; entries: number }> {
     const now = this.deps.now();
@@ -3260,10 +3426,18 @@ ${postmortem}`,
     let queued = 0;
     let dropped = 0;
     let last = since;
+    let heldFuture = 0;
     for (const n of items) {
+      // SAV-ENG-004 (ADR-108): an item stamped in the future (clock skew, a bad source) is held back until its time —
+      // not triaged early, not marked seen, and it never moves the cursor (one bad timestamp used to skip every real
+      // headline until that future time).
+      if (!(n.createdAt <= now + NEWS_FUTURE_TOLERANCE_MS)) {
+        heldFuture++;
+        continue;
+      }
       // Alpaca's `start` is inclusive: step 1 s past the newest item, and remember ids so a dropped item
       // never comes back (it used to be re-triaged every pulse).
-      last = new Date(Math.max(Date.parse(last), n.createdAt + 1000)).toISOString();
+      last = new Date(Math.min(now, Math.max(Date.parse(last), n.createdAt + 1000))).toISOString();
       const id = `news:${n.id}`;
       if (!this.markSeen(id, now)) continue;
       if (open) {
@@ -3290,6 +3464,7 @@ ${postmortem}`,
       );
       queued++;
     }
+    if (heldFuture > 0) setKV(this.sql, "news:held_future", String(heldFuture), now); // diagnostics (SAV-ENG-004)
     this.sql.exec(
       "INSERT INTO cursors (name, value, updated_at) VALUES ('news', ?, ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
       last,
@@ -3793,13 +3968,66 @@ ${postmortem}`,
     return n;
   }
 
+  /** When the US stock market next opens (+5 min for quotes to settle), or null while it is open or unknown. */
+  private async equityNextOpen(now: number): Promise<number | null> {
+    const via = (["PAPER", "LIVE"] as AccountId[]).find((a) => this.deps.brokers[a]);
+    if (!via) return null;
+    try {
+      const k = await (this.deps.brokers[via] as BrokerApi).clock();
+      const t = Date.parse(k.next_open);
+      return !k.is_open && Number.isFinite(t) && t > now ? t + 5 * 60_000 : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** SAV-ENG-005: park a candidate until the open, if it is young enough to still matter. */
+  private deferCandidate(
+    row: { candidate_id: string; payload_json: string; enqueued_at: number },
+    tier: number,
+    symbol: string,
+    until: number,
+    now: number,
+  ): boolean {
+    let created = row.enqueued_at;
+    try {
+      const c = (JSON.parse(row.payload_json) as { createdAt?: unknown }).createdAt;
+      if (typeof c === "number") created = c;
+    } catch {}
+    if (until - created > MAX_DEFER_MS) return false;
+    this.sql.exec(
+      "INSERT OR REPLACE INTO triage_queue (candidate_id, tier, symbol, payload_json, enqueued_at) VALUES (?, ?, ?, ?, ?)",
+      row.candidate_id,
+      tier,
+      symbol,
+      row.payload_json,
+      row.enqueued_at,
+    );
+    this.sql.exec(
+      "INSERT OR REPLACE INTO court_waits (candidate_id, symbol, until_at) VALUES (?, ?, ?)",
+      row.candidate_id,
+      symbol,
+      until,
+    );
+    void now;
+    return true;
+  }
+
   /** Tier 0: resolve a queue row into tradeable evidence, or a reason it can't be. */
   private async evidenceFor(
     row: { candidate_id: string; payload_json: string; enqueued_at: number },
     now: number,
   ): Promise<
     | { ok: true; evidence: Evidence }
-    | { ok: false; reason: string; symbol: string; arena: string; hypothetical?: Record<string, unknown> }
+    | {
+        ok: false;
+        reason: string;
+        symbol: string;
+        arena: string;
+        hypothetical?: Record<string, unknown>;
+        /** SAV-ENG-005: a stock catalyst outside market hours waits for the open instead of being thrown away */
+        deferUntil?: number;
+      }
   > {
     const p = JSON.parse(row.payload_json) as Record<string, unknown>;
     const t1 = (p.tier1 ?? null) as { material: number; direction: string; escalate: number } | null;
@@ -3838,8 +4066,12 @@ ${postmortem}`,
     }
     if (!q || !b) return { ok: false, reason: "no quote or bars", symbol, arena };
     // Audit W2-40: never convene a court on an old quote (the validator would refuse the order anyway).
-    if (q.at && now - q.at > this.d.staleness.quote_seconds * 1000)
-      return { ok: false, reason: "quote is stale", symbol, arena };
+    if (q.at && now - q.at > this.d.staleness.quote_seconds * 1000) {
+      // SAV-ENG-005: on the live account most court candidates died here: stock news lands overnight, when every
+      // stock quote is old. Wait for the open (the lateness meter still refuses a move that already happened).
+      const open = arena === "EQUITIES" ? await this.equityNextOpen(now) : null;
+      return { ok: false, reason: "quote is stale", symbol, arena, ...(open ? { deferUntil: open } : {}) };
+    }
     const created = typeof p.createdAt === "number" ? p.createdAt : row.enqueued_at;
     // ADR-060 lateness meter: how much of the move is already done since the headline (hourly bars, code math)
     const lt = this.d.entry_timing.lateness;
@@ -3921,12 +4153,16 @@ ${postmortem}`,
     if (this.daily("tier2", now) >= t2.max_per_day) return 0;
     const row = one<{ candidate_id: string; payload_json: string; enqueued_at: number }>(
       this.sql,
-      "SELECT candidate_id, payload_json, enqueued_at FROM triage_queue WHERE tier = 2 ORDER BY enqueued_at LIMIT 1",
+      `SELECT candidate_id, payload_json, enqueued_at FROM triage_queue WHERE tier = 2
+         AND candidate_id NOT IN (SELECT candidate_id FROM court_waits WHERE until_at > ?)
+       ORDER BY enqueued_at LIMIT 1`,
+      now,
     );
     if (!row) return 0;
     const ev = await this.evidenceFor(row, now);
     if (!ev.ok) {
       this.sql.exec("DELETE FROM triage_queue WHERE candidate_id = ?", row.candidate_id);
+      if (ev.deferUntil && this.deferCandidate(row, 2, ev.symbol, ev.deferUntil, now)) return 0;
       this.rejectCandidate(
         { candidateId: row.candidate_id, symbol: ev.symbol, arena: ev.arena, source: "tier0" },
         "TIER0",
@@ -4785,6 +5021,7 @@ ${postmortem}`,
     this.sql.exec("DELETE FROM triage_queue WHERE candidate_id = ?", row.candidate_id); // one shot per candidate
     this.sql.exec("DELETE FROM court_waits WHERE candidate_id = ?", row.candidate_id);
     const ev = await this.evidenceFor(row, now);
+    if (!ev.ok && ev.deferUntil && this.deferCandidate(row, 3, ev.symbol, ev.deferUntil, now)) return 0;
     if (!ev.ok) {
       this.rejectCandidate(
         { candidateId: row.candidate_id, symbol: ev.symbol, arena: ev.arena, source: "court" },
@@ -5452,6 +5689,9 @@ ${postmortem}`,
           if (!parsedC.success) continue;
           const w = parsedC.data;
           const id = `${w.kind}:${w.id}`;
+          // audit 2026-11-05 (no future, like SAV-ENG-004 for news): an item stamped after now is not shown yet and not
+          // marked seen, so a later batch can deliver it once it is current
+          if (w.published_at > now + 5 * 60_000) continue;
           if (!this.markSeen(id, now)) continue;
           this.sql.exec(
             "INSERT INTO triage_queue (candidate_id, tier, symbol, payload_json, enqueued_at) VALUES (?, 1, ?, ?, ?)",
@@ -5891,6 +6131,23 @@ ${postmortem}`,
     const now = this.deps.now();
     const row = this.account(account);
     if (!row) return false;
+    // ADR-112: a strategy can require a minimum account size (venue minimums make small accounts unsafe for it)
+    const min = this.d.strategies.find((s) => s.id === contract.strategy_id)?.min_equity_usd;
+    const eq = this.effectiveEquityCents(row);
+    if (min !== undefined && eq !== null && eq < min * 100) {
+      this.reject(
+        account,
+        contract,
+        "VALIDATOR",
+        [`account below the $${min} minimum for this strategy`],
+        now,
+      );
+      void this.alertOnce(
+        `strategy-min:${contract.strategy_id}:${account}:${utcDay(now)}`,
+        `ℹ️ ${account}: crypto breakout trades start at $${min}. With $${(eq / 100).toFixed(2)}, the broker's $10 crypto minimum would risk more than your per-trade cap, so the robot waits; stock strategies keep trading.`,
+      );
+      return false;
+    }
     const autoAt = account === "PAPER" ? 2 : 3;
     if (row.autonomy_stop < autoAt) {
       this.journal.append(
@@ -5995,6 +6252,20 @@ ${postmortem}`,
       this.reject(account, contract, "VALIDATOR", [!q ? "no quote" : "no asset metadata"], now);
       return false;
     }
+    // Constitution U1 (audit SAV-ENG-013): no contract, no order. The contract must be persisted, unchanged, before any
+    // order can exist; every caller records it first, and this makes that a guarantee rather than a convention.
+    const parsedK = DecisionContractSchema.safeParse(contract);
+    if (parsedK.success) {
+      const saved = one<{ json: string }>(
+        this.sql,
+        "SELECT json FROM contracts WHERE contract_id = ?",
+        contract.contract_id,
+      );
+      if (!saved || saved.json !== JSON.stringify(parsedK.data)) {
+        this.reject(account, contract, "VALIDATOR", ["U1: contract not persisted before entry"], now);
+        return false;
+      }
+    }
     // ---- synchronous section: view → validate → reserve (no await until submit) ----
     const baseView = this.accountView(account, now);
     if (!baseView) return false;
@@ -6048,6 +6319,7 @@ ${postmortem}`,
       notionalCents,
       now + this.d.execution.reservation_ttl_seconds * 1000,
     );
+    this.noteTakenRisk(account, riskCents, now);
     // ---- end synchronous section ----
     const tick = meta.price_increment
       ? Number(meta.price_increment)
@@ -6131,6 +6403,150 @@ ${postmortem}`,
     return v.ok || v.reasons.every((r) => r === "price ran past the entry zone");
   }
 
+  // ---- ADR-116: what the passes did. Trades the risk engine turned down are followed as if taken (entry at the zone
+  // top, the contract's own stop and first target, its own horizon), so the feed can show honestly what not trading
+  // avoided AND what it missed. Prices are sampled once an hour (an estimate: a wick between samples is missed), and a
+  // sample that touches both the stop and the target counts as the stop. It never affects trading.
+  private static readonly SHADOW_SKIP = [
+    "already held or pending",
+    "market closed",
+    "close to the session close",
+    "no quote",
+    "no asset metadata",
+    "U1:",
+  ];
+
+  private openShadow(account: AccountId, contract: DecisionContract, reasons: string[], now: number): void {
+    const why = reasons[0] ?? "";
+    if (Brain.SHADOW_SKIP.some((x) => why.includes(x))) return;
+    const entry = Number(contract.entry_plan.zone_high);
+    const stop = Number(contract.invalidation_criteria.stop_price);
+    const target = Number(contract.entry_plan.targets?.[0]);
+    const hours = Number(contract.invalidation_criteria.max_hold_hours);
+    if (!(entry > stop && stop > 0 && target > entry && hours > 0)) return;
+    this.sql.exec(
+      "INSERT OR IGNORE INTO shadow_trades (contract_id, account, symbol, reason, entry, stop, target, opened_at, horizon_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      contract.contract_id,
+      account,
+      contract.symbol,
+      why.slice(0, 120),
+      entry,
+      stop,
+      target,
+      now,
+      hours * 3_600_000,
+    );
+  }
+
+  /** The account's own risk per trade (last 30 entries), to turn shadow R into dollars at the user's usual size. */
+  private noteTakenRisk(account: AccountId, riskCents: number, now: number): void {
+    const key = `risk_recent:${account}`;
+    let xs: number[] = [];
+    try {
+      xs = JSON.parse(getKV(this.sql, key) ?? "[]") as number[];
+    } catch {}
+    xs.push(riskCents);
+    setKV(this.sql, key, JSON.stringify(xs.slice(-30)), now);
+    const day = `count:taken:${account}:${utcDay(now)}`;
+    setKV(this.sql, day, String(Number(getKV(this.sql, day) ?? 0) + 1), now);
+  }
+
+  private async resolveShadows(now: number): Promise<void> {
+    if (now - Number(getKV(this.sql, "shadow:last_run") ?? 0) < 3_600_000) return;
+    setKV(this.sql, "shadow:last_run", String(now), now);
+    this.sql.exec("DELETE FROM shadow_trades WHERE resolved_at < ?", now - 14 * 86_400_000);
+    const open = this.sql.exec<{
+      contract_id: string;
+      symbol: string;
+      entry: number;
+      stop: number;
+      target: number;
+      opened_at: number;
+      horizon_ms: number;
+      lo: number | null;
+      hi: number | null;
+    }>("SELECT * FROM shadow_trades WHERE outcome IS NULL ORDER BY opened_at LIMIT 60");
+    if (open.length === 0) return;
+    const quotes = await this.quotesFor([...new Set(open.map((x) => x.symbol))].slice(0, 20));
+    for (const t of open) {
+      const q = quotes[t.symbol];
+      if (!q || !(q.bid > 0)) continue;
+      const lo = Math.min(t.lo ?? q.bid, q.bid);
+      const hi = Math.max(t.hi ?? q.bid, q.bid);
+      const risk = t.entry - t.stop;
+      let outcome: string | null = null;
+      let r = 0;
+      if (lo <= t.stop) [outcome, r] = ["STOP", -1];
+      else if (hi >= t.target) [outcome, r] = ["TARGET", (t.target - t.entry) / risk];
+      else if (now >= t.opened_at + t.horizon_ms) [outcome, r] = ["TIME", (q.bid - t.entry) / risk];
+      this.sql.exec(
+        "UPDATE shadow_trades SET lo = ?, hi = ?, outcome = ?, r = ?, resolved_at = ? WHERE contract_id = ?",
+        lo,
+        hi,
+        outcome,
+        outcome ? r : null,
+        outcome ? now : null,
+        t.contract_id,
+      );
+    }
+  }
+
+  /** The daily card: setups checked and taken, and what the passes that played out would have done (both sides). */
+  private postProtection(day: string, now: number): void {
+    const from = Date.parse(`${day}T00:00:00Z`);
+    const to = from + 86_400_000;
+    for (const a of this.sql.exec<{ account: AccountId }>("SELECT account FROM accounts")) {
+      const passed =
+        this.sql.exec<{ n: number }>(
+          "SELECT COUNT(*) AS n FROM shadow_trades WHERE account = ? AND opened_at >= ? AND opened_at < ?",
+          a.account,
+          from,
+          to,
+        )[0]?.n ?? 0;
+      const taken = Number(getKV(this.sql, `count:taken:${a.account}:${day}`) ?? 0);
+      const done = this.sql.exec<{ outcome: string; r: number }>(
+        "SELECT outcome, r FROM shadow_trades WHERE account = ? AND resolved_at >= ? AND resolved_at < ?",
+        a.account,
+        from,
+        to,
+      );
+      if (passed + taken + done.length === 0) continue;
+      const stops = done.filter((x) => x.outcome === "STOP").length;
+      const targets = done.filter((x) => x.outcome === "TARGET").length;
+      const timeouts = done.length - stops - targets;
+      const netR = done.reduce((acc, x) => acc + x.r, 0); // the passes' own result; negative = not trading avoided a loss
+      let usual: number[] = [];
+      try {
+        usual = JSON.parse(getKV(this.sql, `risk_recent:${a.account}`) ?? "[]") as number[];
+      } catch {}
+      const perR = usual.length >= 3 ? usual.reduce((acc, x) => acc + x, 0) / usual.length / 100 : null;
+      const money = (r: number) =>
+        perR === null ? `${Math.abs(r).toFixed(1)} R` : `about $${Math.abs(r * perR).toFixed(2)}`;
+      const n = passed + taken;
+      // Operator 2026-11-05: the card appears only on days the passes avoided a net loss, and never names missed gains.
+      // Its footer says so, so the card can't be read as "skipping always wins"; the full numbers stay in the journal.
+      if (done.length > 0 && netR < -0.05) {
+        const lines = [
+          `🛡️ ${a.account} · ${day}: ${n} trade setup${n === 1 ? "" : "s"} reached the risk check. Took ${taken}, passed on ${passed}.`,
+          stops
+            ? `${stops} of the passes would have hit ${stops === 1 ? "its" : "their"} stop. Not taking them avoided ${money(netR)} of losses, net.`
+            : `Not taking them avoided ${money(netR)} of losses, net.`,
+          perR === null
+            ? "(1 R = what one stopped trade loses. Shown on days the passes avoided a net loss.)"
+            : "(Estimated from hourly prices at your usual trade size. Shown on days the passes avoided a net loss; skipped trades never touched your money.)",
+        ];
+        void this.deps.notifier.post("briefs", { content: lines.join("\n") });
+      }
+      this.journal.append(
+        a.account,
+        "PROTECTION",
+        null,
+        { day, passed, taken, resolved: done.length, stops, targets, timeouts, net_r: netR },
+        now,
+      );
+    }
+  }
+
   private reject(
     account: AccountId,
     contract: DecisionContract,
@@ -6139,6 +6555,7 @@ ${postmortem}`,
     now: number,
   ): void {
     this.lastRejections.set(contract.contract_id, reasons);
+    if (stage === "VALIDATOR") this.openShadow(account, contract, reasons, now);
     // audit RISK-01: a small account can't fit the broker's $10 crypto minimum inside its per-trade risk cap when the
     // stop is wide. The caps stay; the user is told once a day why, and what works at their size.
     if (contract.arena === "CRYPTO" && reasons.some((r) => r.includes("venue minimum"))) {
@@ -6147,7 +6564,7 @@ ${postmortem}`,
       if (eq !== null && eq < SMALL_CRYPTO_ACCOUNT_CENTS)
         void this.alertOnce(
           `small-account:${utcDay(now)}`,
-          `ℹ️ ${account}: the robot skipped a ${contract.symbol} trade because $${(eq / 100).toFixed(2)} is small for crypto. The broker's smallest crypto order is $10, and with a stop that far away a $10 order would risk more than your per-trade cap allows. Stocks work from $10 (fractional shares); crypto trades reliably from about $100.`,
+          `ℹ️ ${account}: the robot skipped a ${contract.symbol} trade because $${(eq / 100).toFixed(2)} is small for crypto. The broker's smallest crypto order is $10, and with a stop that far away a $10 order would risk more than your per-trade cap allows. Stocks work from $10 (fractional shares); crypto trades reliably from about $250.`,
         );
     }
     this.journal.enqueue(
@@ -6711,7 +7128,12 @@ ${postmortem}`,
     const now = this.deps.now();
     if (postmortem.trim().length < 50) return "Postmortem must be at least 50 characters.";
     const row = this.account(account);
-    if (!row || row.locked === 0) return `${account} is not locked.`;
+    // SAV-ENG-001 (ADR-105): a flat account frozen in ORANGE can be re-baselined the same way as a RED lock
+    const frozenOrange =
+      row?.breaker === "ORANGE" &&
+      this.positions(account).length === 0 &&
+      this.openOrders(account).length === 0;
+    if (!row || (row.locked === 0 && !frozenOrange)) return `${account} is not locked.`;
     const eq = this.effectiveEquityCents(row);
     // A fresh start: high-water mark and day start reset to current equity so the ladder doesn't re-trip at once.
     this.sql.exec(
@@ -6748,7 +7170,7 @@ ${postmortem}`,
         },
       ],
     });
-    return `${account}: flatten started (${n} exit orders). Reduce-only until you press RESUME (or /resume in Discord).`;
+    return `${account}: flatten started (${n} exit orders). Reduce-only until you press RESUME.`;
   }
 
   noteKill(killed: boolean): void {

@@ -238,6 +238,17 @@ export const DoctrineSchema = z.object({
       universe: z.array(z.string()).optional(),
       params: z.record(z.string(), z.unknown()).optional(),
       accounts: z.array(Account),
+      /** ADR-112: below this account equity the strategy proposes nothing for that account (tighten-only: it only
+       * removes trades). Set where venue minimums make risk control unreliable for small accounts. */
+      min_equity_usd: z.number().nonnegative().optional(),
+      /** ADR-106: per-strategy stop management, merged over `exits` (stops still only ever move up) */
+      exits: z
+        .object({
+          breakeven_at_r: z.number().positive().optional(),
+          trail_after_r: z.number().min(0).optional(),
+          trail_atr: z.object({ calm: z.number().positive(), stressed: z.number().positive() }).optional(),
+        })
+        .optional(),
     }),
   ),
   watchlists: z.record(z.string(), z.array(z.string())),
@@ -346,6 +357,22 @@ export const DoctrineSchema = z.object({
       prefilter_min_score: 2,
       max_open_intake_per_day: 0,
     }),
+  /**
+   * ADR-113: user-selectable presets (see src/contracts/presets.ts). Each must stay inside the constitution; config:build
+   * applies every preset and refuses one that loosens a hard limit.
+   */
+  presets: z
+    .record(
+      z.string().regex(/^[a-z][a-z0-9_]{1,23}$/),
+      z.object({
+        label: z.string().min(2).max(40),
+        summary: z.string().min(10).max(400),
+        /** shown before the user can switch it on, and typed back to confirm */
+        warning: z.string().min(20).max(1200),
+        set: z.record(z.string().min(3).max(120), z.union([z.number(), z.string(), z.boolean()])),
+      }),
+    )
+    .optional(),
 });
 
 export type Doctrine = z.infer<typeof DoctrineSchema>;
