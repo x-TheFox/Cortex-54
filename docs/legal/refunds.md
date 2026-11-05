@@ -8,8 +8,8 @@ effective: 2026-11-02
 
 **Version 2 · effective 2 November 2026**
 
-- **Try first.** Demo mode is free, and every paid plan starts with a **7-day free trial**. Cancel during the trial
-  and you are never charged.
+- **Try first.** Demo mode is free, and your first paid plan starts with a **7-day free trial** (one trial per customer). Cancel
+  during the trial and you are never charged.
 - **Cancel any time** from your account at getsavant.pro/account (or your Whop orders). Cancelling stops the next
   renewal; you keep access until the end of the period you already paid for.
 - **Refunds.** If you're charged and Savant isn't working for you, ask for a refund within **14 days of that charge**
@@ -17,7 +17,9 @@ effective: 2026-11-02
   where Savant didn't work as described and we couldn't fix it.
 - **Yearly plans** follow the same 14-day rule from the yearly charge.
 - **How to ask:** within the 14 days, press **Request refund** next to the charge at getsavant.pro/account and it
-  is refunded at once. After that, write to support. Refunds go back to the original payment method (Whop processes
+  is refunded at once. A charge from the last two or three days may still be settling with the payment processor; if
+  so, the page says so and the refund follows when it settles, still counted from the day you asked. After that, write
+  to support. Refunds go back to the original payment method (Whop processes
   the payment).
 - **What a refund means for the app:** the licence ends within a few hours. Demo mode keeps working; paper and live
   trading stop opening new positions while existing positions keep their stops and exits.

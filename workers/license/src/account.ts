@@ -1,4 +1,5 @@
 import {
+  boundMachine,
   deviceCredential,
   type Env,
   type Fetch,
@@ -130,14 +131,13 @@ function view(env: Env, m: Membership) {
     cancel_at_period_end: Boolean(m.cancel_at_period_end),
     manage_url: m.manage_url ?? null,
     license_key: paid ? (m.license_key ?? null) : null,
-    device:
-      typeof md.hwid === "string" && md.hwid
-        ? {
-            name: typeof md.device_name === "string" ? md.device_name : "A computer",
-            activated_at: typeof md.activated_at === "string" ? md.activated_at : null,
-            last_seen: typeof md.last_seen === "string" ? md.last_seen : null,
-          }
-        : null,
+    device: boundMachine(m)
+      ? {
+          name: typeof md.device_name === "string" ? md.device_name : "A computer",
+          activated_at: typeof md.activated_at === "string" ? md.activated_at : null,
+          last_seen: typeof md.last_seen === "string" ? md.last_seen : null,
+        }
+      : null,
     plan_id: planOf(m),
   };
 }
@@ -322,7 +322,7 @@ export async function accountRoutes(request: Request, env: Env, f: Fetch, url: U
         "outside_window",
         v.status !== "paid"
           ? "This payment wasn't collected, so there's nothing to refund."
-          : `Refunds are automatic within ${REFUND_DAYS} days of a charge. For this one, write to support from the help page and we'll look at it.`,
+          : `Refunds are automatic within ${REFUND_DAYS} days of a charge. For this one, email sam@getsavant.pro (or message Savant support from your Whop orders) and we'll look at it.`,
         409,
       );
     const reason = str(body, "reason", 500).replace(/[\r\n]+/g, " ");
@@ -340,12 +340,23 @@ export async function accountRoutes(request: Request, env: Env, f: Fetch, url: U
         }),
       },
     );
-    if (!res.ok)
+    if (!res.ok) {
+      // audit SAV-PAY-005: Whop refunds from the seller's settled balance, so a charge from the last few days can be
+      // refused with not_enough_balance. Say so plainly; the request is still inside the window.
+      const err = ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error;
+      console.warn(`refund refused by Whop: ${res.status} ${err?.code ?? "unknown"} (${id})`);
+      if (err?.code === "not_enough_balance")
+        return fail(
+          "refund_pending",
+          `This charge is still settling with the payment processor, so it can't be refunded automatically yet. You asked within the ${REFUND_DAYS}-day window, so it will be refunded: email sam@getsavant.pro (include this date), or press Request refund again in two or three days.`,
+          409,
+        );
       return fail(
         "upstream",
-        "The refund couldn't be issued right now. Try again in a minute, or write to support.",
+        "The refund couldn't be issued right now. Try again in a minute, or email sam@getsavant.pro.",
         502,
       );
+    }
     return json({
       ok: true,
       message: `Refunded ${v.amount} ${v.currency.toUpperCase()} to your original payment method. It usually shows within 5–10 business days. The licence ends within a few hours; demo mode keeps working.`,
@@ -367,8 +378,7 @@ export async function accountRoutes(request: Request, env: Env, f: Fetch, url: U
         "Your Whop account has no Savant plan yet. Start the 7-day free trial, then come back to this page.",
         402,
       );
-    const bound =
-      typeof m.metadata?.hwid === "string" && m.metadata.hwid ? (m.metadata.hwid as string) : null;
+    const bound = boundMachine(m);
     const elsewhere =
       bound && bound !== rec.machine ? String(m.metadata?.device_name ?? "another computer") : null;
     const cfNow = (request as { cf?: { country?: string } }).cf;

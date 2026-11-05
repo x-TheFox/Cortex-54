@@ -118,9 +118,16 @@ export const revokedOf = (m: Membership): string[] =>
     : [];
 
 /** Metadata with `hwid` added to the removed list (newest 20 kept) and the binding cleared. */
+/** The machine a key is bound to: set, non-empty, and not on the removed list (SAV-LIC-006). */
+export function boundMachine(m: Membership): string | null {
+  const hw = typeof m.metadata?.hwid === "string" && m.metadata.hwid ? (m.metadata.hwid as string) : null;
+  return hw && !revokedOf(m).includes(hw) ? hw : null;
+}
+
 export function revokeMachine(m: Membership, hwid: string | null): Record<string, unknown> {
   const list = hwid ? [hwid, ...revokedOf(m).filter((x) => x !== hwid)].slice(0, 20) : revokedOf(m);
-  return { ...m.metadata, hwid: null, device_name: null, revoked_hwids: list };
+  // Whop merges metadata and ignores null, so clear with "" (audit SAV-LIC-006)
+  return { ...m.metadata, hwid: "", device_name: "", revoked_hwids: list };
 }
 
 // ---- audit LIC-05: device sign-in hands the app a credential bound to its machine, never the licence key ----------

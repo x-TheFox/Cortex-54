@@ -8,6 +8,7 @@ import {
 } from "../../../src/license/format.ts";
 import { accountRoutes } from "./account.ts";
 import {
+  boundMachine,
   checkDeviceCredential,
   type Env,
   type Fetch,
@@ -123,7 +124,8 @@ export async function handle(
   }
   const m = await lookup(env, f, ref);
   if (m instanceof Response) return m;
-  const bound = typeof m.metadata?.hwid === "string" ? (m.metadata.hwid as string) : null;
+  // SAV-LIC-006: older removals left hwid set (Whop ignored the null); a bound machine on the removed list is removed
+  const bound = boundMachine(m);
   // audit LIC-04: a computer the customer removed never re-binds itself; it needs a fresh sign-in
   if (!bound && revokedOf(m).includes(machine) && url.pathname === "/v1/activate")
     return fail(
@@ -138,7 +140,7 @@ export async function handle(
     if (bound) {
       // a computer releasing itself is not "removed": it may activate again later
       const r = await whop(env, f, "PATCH", `/memberships/${m.id}`, {
-        metadata: { ...m.metadata, hwid: null, device_name: null },
+        metadata: { ...m.metadata, hwid: "", device_name: "" }, // "" clears; Whop ignores null (SAV-LIC-006)
       });
       if (!r.ok)
         return fail("upstream", "Couldn't release the key right now. Try again in a few minutes.", 502);

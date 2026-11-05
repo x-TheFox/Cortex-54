@@ -191,7 +191,15 @@ function payments(note: (m: string, ok: boolean) => void): HTMLElement {
     const list = (r.ok ? (r.payments as Payment[]) : []) ?? [];
     const days = Number(r.refund_days ?? 14);
     const rows = list.map((x) => {
-      const status = x.refunded ? "Refunded" : x.status === "paid" ? "Paid" : x.status.replace(/_/g, " ");
+      // a trial start is a $0 "payment" on Whop: show it as no charge, with nothing to refund (audit SAV-PAY-003)
+      const free = Number(x.amount) === 0;
+      const status = x.refunded
+        ? "Refunded"
+        : free
+          ? "No charge"
+          : x.status === "paid"
+            ? "Paid"
+            : x.status.replace(/_/g, " ");
       const action = x.refundable
         ? btn("Request refund", "btn-line btn-sm", async () => {
             const why = prompt(
@@ -205,7 +213,11 @@ function payments(note: (m: string, ok: boolean) => void): HTMLElement {
             );
             if (res.ok) await load();
           })
-        : h("span", { class: "fine" }, x.refunded ? "" : `Refunds after ${days} days: write to support`);
+        : h(
+            "span",
+            { class: "fine" },
+            x.refunded || free || x.status !== "paid" ? "" : `Refunds after ${days} days: write to support`,
+          );
       return h(
         "tr",
         {},
@@ -285,6 +297,16 @@ async function show(): Promise<void> {
             { class: "acct-note" },
             "No Savant plan on this Whop account yet. The demo works without one; paper and live trading need a plan. ",
             h("a", { href: "/#pricing" }, "Start the 7-day free trial →"),
+          ),
+        ]
+      : []),
+    // audit SAV-PAY-002: Whop lets one account buy the same product twice, and both renew
+    ...(paid.filter((p) => !p.cancel_at_period_end).length > 1
+      ? [
+          h(
+            "p",
+            { class: "acct-note acct-warn" },
+            "You have more than one Savant plan that renews, so you'd be charged for each. One plan covers one computer: cancel the one you don't need below. A charge in the last 14 days can be refunded from the table further down.",
           ),
         ]
       : []),

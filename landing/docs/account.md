@@ -32,7 +32,7 @@ When a plan ends, the app goes back to demo mode: open positions keep their stop
 
 ## Refunds
 
-A full refund within 14 days of your first payment, no questions asked. See the [refund policy](/legal/refunds.html);
+A full refund of any charge within 14 days of that charge, no questions asked. See the [refund policy](/legal/refunds.html);
 request it from **Manage billing** on your account page (Whop handles payments).
 
 ## Billing, invoices and payment methods
