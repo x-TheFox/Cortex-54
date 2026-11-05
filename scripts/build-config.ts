@@ -9,6 +9,7 @@ import { parse } from "yaml";
 import { CalibrationSchema } from "../src/contracts/calibration.ts";
 import { ConstitutionSchema } from "../src/contracts/constitution.ts";
 import { DoctrineSchema, doctrineViolations } from "../src/contracts/doctrine.ts";
+import { applyPreset } from "../src/contracts/presets.ts";
 import { ScarTissueSchema } from "../src/risk/scar.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -26,6 +27,15 @@ const scarTissue = ScarTissueSchema.parse(parse(scarRaw));
 const calibration = CalibrationSchema.parse(JSON.parse(calibrationRaw));
 
 const violations = doctrineViolations(doctrine, constitution);
+// ADR-113: every preset, applied, must pass the same check (a preset can never reach past the constitution)
+for (const name of Object.keys(doctrine.presets ?? {})) {
+  try {
+    for (const x of doctrineViolations(applyPreset(doctrine, name), constitution))
+      violations.push(`preset ${name}: ${x}`);
+  } catch (e) {
+    violations.push(`preset ${name}: ${(e as Error).message}`);
+  }
+}
 if (violations.length > 0) {
   console.error(`Doctrine violates the constitution:\n - ${violations.join("\n - ")}`);
   process.exit(1);

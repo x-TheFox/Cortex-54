@@ -31,4 +31,5 @@ code again.
 ## Getting help
 
 **Settings → Health → Support file** saves a report with no keys or account numbers in it. Send it to us from
-**Support** in your [Whop orders](https://whop.com/@me/settings/orders).
+**Support** in your [Whop orders](https://whop.com/@me/settings/orders), or email it to
+[sam@getsavant.pro](mailto:sam@getsavant.pro).

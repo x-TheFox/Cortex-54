@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { CONSTITUTION, CONSTITUTION_SHA256, DOCTRINE, DOCTRINE_SHA256 } from "../src/generated/config.ts";
@@ -69,6 +70,56 @@ function rungRows(): string {
     .join("\n");
 }
 
+/**
+ * SAV-MKT-002 / LEGAL_STRATEGY.md: the only performance numbers on the site. They come from landing/results.json, which
+ * scripts/build-results.py builds from committed replay records (each with its file hash), never typed by hand. Every
+ * period shows the drop next to the return and buy-and-hold beside both, under a hypothetical-performance disclosure.
+ */
+type Res = { annual: number; total: number; max_drop: number; worst_day?: number; trades?: number };
+type Period = {
+  id: string;
+  label: string;
+  short: boolean;
+  savant_1k: Res;
+  benchmarks: (Res & { label: string })[];
+};
+const RESULTS = JSON.parse(readFileSync(new URL("./results.json", import.meta.url), "utf8")) as {
+  periods: Period[];
+  hindsight: { stocks_today_list_annual: number; stocks_2018_list_annual: number };
+};
+const sp = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}%`;
+const drop = (x: number) => `−${(x * 100).toFixed(1)}%`;
+function resultRows(): string {
+  return RESULTS.periods
+    .map((p) => {
+      const ret = (r: Res) =>
+        p.short ? `${sp(r.total)} <small>in the period</small>` : `${sp(r.annual)} <small>a year</small>`;
+      const s = p.savant_1k;
+      const bench = p.benchmarks
+        .map((b) => `<td>${ret(b)}<br><small>worst drop ${drop(b.max_drop)}</small></td>`)
+        .join("");
+      return `<tr><th scope="row">${esc(p.label)}</th><td><b>${ret(s)}</b><br><small>worst drop ${drop(
+        s.max_drop,
+      )} · worst day ${sp(s.worst_day ?? 0)} · ${s.trades ?? 0} trades</small></td>${bench}</tr>`;
+    })
+    .join("\n");
+}
+/** Return per unit of worst drop, the comparison that matters for money you can't afford to lose (from results.json). */
+function resultEdge(): string {
+  const p = RESULTS.periods.find((x) => x.id === "2023-2025") ?? RESULTS.periods[0];
+  if (!p) return "";
+  const x = (r: Res) => (r.annual / r.max_drop).toFixed(1);
+  const [btc, spy] = p.benchmarks;
+  return `For each 1% of its worst drop, Savant earned ${x(p.savant_1k)}% a year in ${esc(p.label)}${btc ? `; holding Bitcoin, ${x(btc)}%` : ""}${spy ? `; the S&amp;P 500, ${x(spy)}%` : ""}. In the 2018–2022 bear years Bitcoin fell ${drop(RESULTS.periods[0]?.benchmarks[0]?.max_drop ?? 0)} at its worst; Savant ${drop(RESULTS.periods[0]?.savant_1k.max_drop ?? 0)}.`;
+}
+function strategyCounts(): { active: number; lab: number } {
+  const ss = DOCTRINE.strategies.filter((x) => x.arena !== "OPTIONS");
+  return {
+    active: ss.filter((x) => x.status === "ACTIVE").length,
+    lab: ss.filter((x) => x.status === "SHADOW").length,
+  };
+}
+
 function checkout(): { href: string; note: string } {
   const url = CHECKOUT_URL.trim();
   if (url && !/^https:\/\//.test(url)) throw new Error("landing: CHECKOUT_URL must be an https:// link");
@@ -136,6 +187,12 @@ function tokens(): Record<string, string> {
     CAL_N: String(f.calibration.min_outcomes_before_trusting),
     MIN_STOP_ATR: `${DOCTRINE.sizing.min_stop_atr_multiple}`,
     HURDLE: `${DOCTRINE.fees.hurdle_multiple}`,
+    RESULT_ROWS: resultRows(),
+    RESULT_HINDSIGHT_TODAY: sp(RESULTS.hindsight.stocks_today_list_annual),
+    RESULT_HINDSIGHT_2018: sp(RESULTS.hindsight.stocks_2018_list_annual),
+    RESULT_EDGE: resultEdge(),
+    STRATS_ACTIVE: String(strategyCounts().active),
+    STRATS_LAB: String(strategyCounts().lab),
     // ADR-101: structured data and the visible FAQ it describes
     JSON_LD: jsonLd(),
     FAQ_HTML: faqHtml(),

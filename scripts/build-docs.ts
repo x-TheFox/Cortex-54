@@ -14,6 +14,7 @@ const ORDER = [
   "live-trading",
   "community",
   "troubleshooting",
+  "results",
   "uninstall",
 ];
 const esc = (s: string) =>

@@ -45,6 +45,7 @@
         <a href="/impact/">Impact</a>
         <a href="/account/">Sign in</a>
       </nav>
+      <a class="btn btn-line btn-sm mast-price" href="#pricing">Pricing</a>
       <button class="btn btn-ink btn-sm" type="button" data-demo-open>Live demo</button>
     </header>
 
@@ -340,19 +341,19 @@
             </div>
             <label class="range">
               <span class="range-l">Conviction <output data-out="conviction">7</output><small>/10</small></span>
-              <input type="range" name="conviction" min="1" max="10" step="1" value="7" />
+              <input type="range" aria-label="Conviction, 1 to 10" name="conviction" min="1" max="10" step="1" value="7" />
             </label>
             <label class="range">
               <span class="range-l">Calibrated win probability <output data-out="pWin">0.66</output></span>
-              <input type="range" name="pWin" min="0.5" max="0.8" step="0.01" value="0.66" />
+              <input type="range" aria-label="Calibrated win probability" name="pWin" min="0.5" max="0.8" step="0.01" value="0.66" />
             </label>
             <label class="range">
               <span class="range-l">Bear lethality <output data-out="bear">0.40</output></span>
-              <input type="range" name="bear" min="0" max="1" step="0.01" value="0.4" />
+              <input type="range" aria-label="Bear lethality" name="bear" min="0" max="1" step="0.01" value="0.4" />
             </label>
             <label class="range">
               <span class="range-l">Stop distance <output data-out="stop">4.0%</output></span>
-              <input type="range" name="stop" min="1.5" max="8" step="0.1" value="4" />
+              <input type="range" aria-label="Stop distance, percent" name="stop" min="1.5" max="8" step="0.1" value="4" />
             </label>
             <div class="seg">
               <span class="range-l">Circuit breaker</span>
@@ -583,31 +584,43 @@
           </ul>
         </div>
 
-        <div class="exhibit lab" data-reveal>
-          <p class="exhibit-tag">Exhibit C · the graduation lab</p>
-          <h3>Nothing trades until it earns it.</h3>
+        <div class="exhibit lab results" data-reveal>
+          <p class="exhibit-tag">Exhibit C · the replays</p>
+          <h3>Steady in good years and bad.</h3>
           <p>
-            Every strategy is replayed over three years of history with fees and slippage charged and a multiple-testing
-            correction applied. Only a strategy that clears the bar may trade on paper; the rest stay in a separate lab
-            account, still measured, never trading your money. This is our own research, not live performance.
+            We replayed the engine exactly as it ships, hour by hour, on years of real prices, with fees, spreads and
+            slippage charged. It was tuned on 2018–2022 only, then checked once on data it had never seen. The drop always
+            sits next to the return, and holding the market sits beside both.
           </p>
           <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable table must be reachable by keyboard -->
-          <section class="table-wrap" tabindex="0" aria-label="Backtest results">
+          <section class="table-wrap" tabindex="0" aria-label="Simulated results">
             <table>
+              <caption class="sr-only">Simulated results of the shipped engine against buying and holding</caption>
               <thead>
-                <tr><th scope="col">Strategy</th><th scope="col">Trades</th><th scope="col">Win</th><th scope="col">Expectancy</th><th scope="col">Profit factor</th><th scope="col">Verdict</th></tr>
+                <tr><th scope="col">Period</th><th scope="col">Savant, Standard profile <small>(simulated $1,000)</small></th><th scope="col">Bitcoin, held</th><th scope="col">S&amp;P 500, held</th></tr>
               </thead>
               <tbody>
-                <tr class="v-pass"><th scope="row">RSI(2) pullback · equities</th><td>104</td><td>78%</td><td>+0.27R</td><td>2.51</td><td>Graduated → trades on paper</td></tr>
-                <tr><th scope="row">Breakout baseline · crypto</th><td>545</td><td>47%</td><td>+0.05R</td><td>1.17</td><td>Trades at small size while it proves itself</td></tr>
-                <tr class="v-lose"><th scope="row">Inverse-ETF breakout</th><td>109</td><td>46%</td><td>−0.06R</td><td>0.85</td><td>Below the bar → held in the lab</td></tr>
-                <tr class="v-lose"><th scope="row">Oversold bounce · crypto</th><td>184</td><td>44%</td><td>−0.08R</td><td>0.68</td><td>Below the bar → held in the lab</td></tr>
-                <tr class="v-lose"><th scope="row">Trend · crypto</th><td>174</td><td>43%</td><td>−0.08R</td><td>0.83</td><td>Below the bar → held in the lab</td></tr>
-                <tr class="v-lose"><th scope="row">Turn of month · crypto</th><td>70</td><td>46%</td><td>−0.14R</td><td>0.59</td><td>Below the bar → held in the lab</td></tr>
+                %%RESULT_ROWS%%
               </tbody>
             </table>
           </section>
-          <p class="note">Hypothetical backtest, run 2026-10-24 on historical data with modelled costs. Backtests and paper results are simulations and do not predict future results.</p>
+          <p class="note">
+            <b>Simulated (hypothetical) results, not live trading and not a forecast.</b> Standard profile, crypto and US
+            stocks in one cash account, starting at $1,000. %%RESULT_EDGE%% The stock list is today's large
+            companies, which flatters the past: with a list fixed in 2018, the stock side earned %%RESULT_HINDSIGHT_2018%%
+            a year in 2023–2025 instead of %%RESULT_HINDSIGHT_TODAY%%. %%STRATS_ACTIVE%% strategies trade; %%STRATS_LAB%%
+            more stay in the research lab until they pass the same test. <a href="#hypothetical">How to read these
+            numbers</a>.
+          </p>
+          <p class="note disclosure" id="hypothetical">
+            Hypothetical or simulated performance results have inherent limitations. Unlike an actual record, they do not
+            represent actual trading, and they may under- or over-state the effect of factors such as lack of liquidity,
+            fills, gaps and outages. They are prepared with the benefit of hindsight: the engine's settings were chosen
+            after seeing earlier data. No representation is made that any account will or is likely to achieve results
+            similar to those shown; real results will differ and you can lose money. Savant is software you run on your
+            own computer and your own broker account; it is not investment advice, and we never hold or manage your money.
+            Method, run records and every assumption: <a href="/docs/results/">results method</a>.
+          </p>
         </div>
       </section>
 
@@ -647,7 +660,7 @@
           </li>
           <li data-reveal>
             <h3>Watch it first</h3>
-            <p>First launch opens a working cockpit in a keyless demo: a simulated $54 on live crypto prices. No accounts,
+            <p>First launch opens a working cockpit in a keyless demo: a simulated $1,000 on live crypto prices. No accounts,
               nothing to set up.</p>
           </li>
           <li data-reveal>
@@ -684,21 +697,23 @@
             <article class="plan plan-main" data-reveal>
               <p class="plan-name">Yearly · %%EDITION%%</p>
               <p class="plan-price">%%PRICE_YEARLY%%<span> a year</span></p>
+              <p class="plan-tax">Plus local tax where it applies, shown at checkout before you pay.</p>
               <p>Paper and live trading, every update, every platform. About 29% less than paying monthly.</p>
               <a class="btn btn-ink" href="%%CHECKOUT_YEARLY%%" data-checkout-plan rel="noopener">Start %%TRIAL_DAYS%% days free <span aria-hidden="true">→</span></a>
             </article>
             <article class="plan" data-reveal>
               <p class="plan-name">Monthly · %%EDITION%%</p>
               <p class="plan-price">%%PRICE_MONTHLY%%<span> a month</span></p>
-              <p>Everything in yearly, month to month. Cancel any time from your Whop account.</p>
+              <p class="plan-tax">Plus local tax where it applies, shown at checkout before you pay.</p>
+              <p>Everything in yearly, month to month. Cancel any time from your account page.</p>
               <a class="btn btn-line" href="%%CHECKOUT_MONTHLY%%" data-checkout-plan rel="noopener">Start %%TRIAL_DAYS%% days free</a>
             </article>
           </div>
           <p class="fine get-fine">
             Checkout and payments are handled by Whop; your plan, computers and downloads live in
-            <a href="/account/">your account</a> here. You aren't charged during the trial;
-            cancel before it ends and you pay nothing. A full refund within 14 days of your first payment, no questions
-            (<a href="./legal/refunds.html">refund policy</a>). Prices in USD; tax may apply.
+            <a href="/account/">your account</a> here. You aren't charged during the trial
+            (one trial per customer); cancel before it ends and you pay nothing. A full refund within 14 days of any charge, no questions
+            (<a href="./legal/refunds.html">refund policy</a>). Prices in USD. Sales tax, VAT or GST is added at checkout where your country requires it.
           </p>
           <p class="fine get-fine">
             <a href="%%CHECKOUT_HREF%%" data-checkout>All plans on Whop</a> ·
@@ -765,7 +780,7 @@
           <a href="%%CHECKOUT_HREF%%" data-checkout>Get Savant</a> ·
           <a href="#pricing">Pricing</a> ·
           <a href="/account/">Your account</a> · <a href="/community/">Community</a> · <a href="/impact/">Impact</a> · <a href="/docs/">Docs</a> ·
-          <a href="#risk">Risks</a>
+          <a href="#risk">Risks</a> · <a href="mailto:sam@getsavant.pro">sam@getsavant.pro</a>
         </p>
         <p>
           <a href="./legal/terms.html">Terms</a> · <a href="./legal/eula.html">Licence (EULA)</a> ·
