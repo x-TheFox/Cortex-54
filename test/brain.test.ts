@@ -273,6 +273,36 @@ describe("Brain pulse (simulated Alpaca)", () => {
     });
   });
 
+  // F-057: a licence that lapses while a position is open holds new entries only. The position keeps its broker
+  // stop, a stop-out still exits, and the record names the licence, not the sentinel.
+  it("a lapsed licence with an open position keeps the stop, still exits, and says why", async () => {
+    breakout(t);
+    await t.brain.pulse();
+    t.advance(60_000);
+    t.market.set("SOL/USD", 101.99, 102);
+    t.paper.tick();
+    await t.brain.pulse();
+    expect(t.paper.positionsBySymbol.size).toBe(1);
+    t.kill.on = { accounts: ["ALL"], reason: "no valid licence" };
+    for (let i = 0; i < 3; i++) {
+      t.advance(HOUR);
+      await t.brain.pulse();
+    }
+    const stop = [...t.paper.orders.values()].find((o) => o.type === "stop_limit");
+    expect(stop?.status).toBe("new");
+    const seen = t.d1.db.prepare("SELECT payload_json FROM journal WHERE kind = 'KILL_SEEN'").get() as {
+      payload_json: string;
+    };
+    expect(seen.payload_json).toContain("no valid licence");
+    t.advance(60_000);
+    t.market.set("SOL/USD", 97.9, 97.95);
+    t.paper.tick();
+    await t.brain.pulse();
+    expect(t.paper.positionsBySymbol.size).toBe(0);
+    expect(t.sql.exec<{ reason: string }>("SELECT reason FROM exits")[0]?.reason).toBe("STOP_BROKER");
+    expect([...t.paper.orders.values()].filter((o) => o.side === "buy" && o.status === "new")).toHaveLength(0);
+  });
+
   it("audit W1-09: a kill that names only LIVE leaves PAPER trading; one naming PAPER stops it", async () => {
     breakout(t);
     t.kill.on = { accounts: ["LIVE"], reason: "LIVE daily loss" };

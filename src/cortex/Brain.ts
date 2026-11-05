@@ -813,7 +813,8 @@ export class Brain {
         await this.manageOrders(account, broker);
         await this.ensureProtectiveStops(account, broker);
         await this.applyBreaker(account, broker);
-        if (this.killedFor(account)) await this.cancelEntries(account, broker, "KILLED by sentinel");
+        if (this.killedFor(account))
+          await this.cancelEntries(account, broker, `KILLED (${this.killReason()})`);
         // audit F-A2-01R: every path into REDUCE_ONLY or PAUSED (auto issues, oversized equity, budget, operator)
         // takes resting entries down at once, not only the flatten path
         const mode = this.account(account)?.mode;
@@ -1094,6 +1095,16 @@ export class Brain {
     if (flag === false) return "CLEAR";
     const configured = ACCOUNTS.filter((a) => this.deps.brokers[a]);
     return configured.length === 0 || configured.every((a) => this.killedFor(a)) ? "KILLED" : "CLEAR";
+  }
+
+  /** Why the kill flag is up, as the flag said it (the sentinel's own flag names itself). */
+  private killReason(): string {
+    try {
+      const m = JSON.parse(getKV(this.sql, "kill_meta") ?? "{}") as { reason?: string | null };
+      return m.reason ?? "kill switch or sentinel";
+    } catch {
+      return "kill switch or sentinel";
+    }
   }
 
   /** True when the current kill flag covers this account. */

@@ -287,10 +287,15 @@ export class LocalCortex {
       // the local kill switch; on a licensed build, paper mode without a valid licence holds entries the same way
       // (exits and stops keep working: ADR-077)
       // ADR-087: and until the current terms are accepted, no new entries on a real broker account either
-      readKillFlag: async () =>
-        existsSync(join(home, "KILLED")) ||
-        ((cfg.mode === "paper" || Boolean(liveKey)) &&
-          (entriesBlocked(readLicense(home)) || loadConfig(home)?.terms?.version !== TERMS_VERSION)),
+      // F-057: say why, so the record and the FEED don't blame the sentinel for a lapsed licence
+      readKillFlag: async () => {
+        if (existsSync(join(home, "KILLED"))) return { accounts: ["ALL"], reason: "kill switch" };
+        if (cfg.mode !== "paper" && !liveKey) return false;
+        if (entriesBlocked(readLicense(home))) return { accounts: ["ALL"], reason: "no valid licence" };
+        if (loadConfig(home)?.terms?.version !== TERMS_VERSION)
+          return { accounts: ["ALL"], reason: "terms not accepted" };
+        return false;
+      },
       now,
       clef: o.overrides?.clef !== undefined ? o.overrides.clef : clef,
       clairic,
