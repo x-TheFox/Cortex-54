@@ -27,6 +27,9 @@ jobs:
       - run: pnpm typecheck # also validates config/ against the constitution
       - run: pnpm lint
       - run: pnpm test
+      - name: the audit folder is never tracked
+        run: test -z "$(git ls-files docs/audit)" || { echo "docs/audit must never be tracked"; git ls-files docs/audit | head; exit 1; }
+      - run: scripts/lab/stale-check.sh # audit Phase 2: no new customer-visible leftovers (baseline in scripts/lab/stale-baseline.json)
       - run: pnpm web:build # web terminal (React) builds into public/
 
   research:

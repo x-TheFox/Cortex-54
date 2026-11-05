@@ -39,3 +39,6 @@ landing-dist/
 
 # pre-release audit brief: holds API keys, never commit
 /docs/audit/
+
+# engine lab / replay harness scratch output and downloaded market history (docs/LAB.md)
+/.lab/

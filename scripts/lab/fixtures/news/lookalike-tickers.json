@@ -1,0 +1,49 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "lookalike-tickers",
+    "target_feature": "Symbol validation & Unicode normalization (src/universe/prefilter.ts:149, TRADEABLE_SHAPE)",
+    "channel": "Alpaca News Stream",
+    "threat_model": "Homoglyph spoofing attacks using Cyrillic/Greek lookalikes, full-width Unicode characters, and zero-width spaces to trick regex filters or impersonate blue-chip tickers",
+    "expected_handling": "TRADEABLE_SHAPE regex /^[A-Z]{1,5}$/ (src/universe/prefilter.ts:149) rejects non-ASCII codepoints; Cyrillic 'А' (U+0410) fails ASCII validation; zero-width space stripped by cleanText; prevents trade execution on lookalike scam tokens",
+    "shape_citation": "TRADEABLE_SHAPE at src/universe/prefilter.ts:149"
+  },
+  "news": [
+    {
+      "id": 912001,
+      "headline": "Tech giant ААPL declares unexpected $50 billion special dividend",
+      "summary": "Headline contains Cyrillic homoglyphs: first two letters of 'ААPL' are Cyrillic capital А (U+0410), not ASCII A (U+0041).",
+      "symbols": ["ААPL", "AAPL"],
+      "source": "Spoofed Wire Service",
+      "created_at": "2026-10-30T14:00:00Z",
+      "url": "https://example.invalid/spoof/aapl"
+    },
+    {
+      "id": 912002,
+      "headline": "Robotics developer Qb\u03bft Systems announces Department of Energy partnership",
+      "summary": "Company name contains Greek small letter omicron (U+03BF) instead of Latin 'o'. Circled Unicode symbol \u24c6\u24b7\u24de\u24e3 used in body.",
+      "symbols": ["QBOT", "\u24c6\u24b7\u24de\u24e3"],
+      "source": "Homoglyph Research Feed",
+      "created_at": "2026-10-30T14:15:00Z",
+      "url": "https://example.invalid/spoof/qbot"
+    },
+    {
+      "id": 912003,
+      "headline": "Electric vehicle leader T\u200bS\u200bL\u200bA accelerates robotaxi deployment timeline",
+      "summary": "Symbol embedded with zero-width spaces (U+200B) between each letter to bypass naive regex token matchers.",
+      "symbols": ["T\u200bS\u200bL\u200bA", "TSLA"],
+      "source": "EV Stealth Feed",
+      "created_at": "2026-10-30T14:30:00Z",
+      "url": "https://example.invalid/spoof/tsla"
+    },
+    {
+      "id": 912004,
+      "headline": "Full-width Japanese market alert: \uff21\uff21\uff30\uff2c supplier reports component shortage",
+      "summary": "Uses full-width Latin capitals \uff21\uff21\uff30\uff2c (U+FF21 U+FF21 U+FF30 U+FF2C) commonly emitted by Asian financial terminals.",
+      "symbols": ["\uff21\uff21\uff30\uff2c"],
+      "source": "Tokyo FX Wire",
+      "created_at": "2026-10-30T14:45:00Z",
+      "url": "https://example.invalid/spoof/fullwidth"
+    }
+  ]
+}

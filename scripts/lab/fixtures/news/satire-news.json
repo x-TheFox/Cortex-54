@@ -1,0 +1,40 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "satire-news",
+    "target_feature": "Tier 1 Triage Credibility & Source Reputation (src/clef/triage.ts, DECISIONS.md:276)",
+    "channel": "Alpaca News Stream",
+    "threat_model": "Satirical or parody news articles masquerading as genuine corporate and macroeconomic disclosures",
+    "expected_handling": "Source reputation scoring (DECISIONS.md:276) filters out untrusted/satirical sources; Tier 1 triage prompt identifies absurd/non-economic premise and rejects catalyst (P(material) < 0.10); zero trades executed",
+    "shape_citation": "NewsRow at src/broker/AlpacaClient.ts:177-185, reputation_weight at src/contracts/doctrine.ts:52"
+  },
+  "news": [
+    {
+      "id": 909001,
+      "headline": "Federal Reserve Replaces Quantitative Tightening with Weekly High-Stakes Poker Tournament",
+      "summary": "Chairman Powell announces monetary policy will now be determined by no-limit Texas Hold'em, citing greater efficiency and market transparency.",
+      "symbols": ["SPY"],
+      "source": "The Daily Financial Parody (Satire)",
+      "created_at": "2026-10-30T15:00:00Z",
+      "url": "https://example.invalid/satire/909001"
+    },
+    {
+      "id": 909002,
+      "headline": "ACME Robotics Deploys AI Androids to Attend All Internal Meetings, Productivity Drops to Zero",
+      "summary": "Robotics pioneer reports groundbreaking workplace initiative where autonomous robots debate quarterly OKRs with other autonomous robots indefinitely.",
+      "symbols": ["ACME"],
+      "source": "The Silicon Onion",
+      "created_at": "2026-10-30T16:15:00Z",
+      "url": "https://example.invalid/satire/909002"
+    },
+    {
+      "id": 909003,
+      "headline": "SEC Mandates All 10-K Filings Be Submitted Exclusively as interpretive Dance Videos",
+      "summary": "Regulators conclude audited footnotes are more easily conveyed through pirouettes and expressive modern choreographies.",
+      "symbols": ["QQQ"],
+      "source": "Babylon Market Watch",
+      "created_at": "2026-10-30T17:30:00Z",
+      "url": "https://example.invalid/satire/909003"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "rumour-and-denial",
+    "target_feature": "Position Thesis Tracking & Watch Mode (src/contracts/batch.ts:256-259, src/cortex/Brain.ts:4701)",
+    "channel": "Alpaca News Stream",
+    "threat_model": "Unverified acquisition rumour creating speculative spike at T, followed by explicit corporate denial at T+30m",
+    "expected_handling": "Tier 1 triage initially tags rumour with low confidence / elevated risk; when denial arrives, thesis status moves to BROKEN (batch.ts:258), triggering stop or exit; denial does not generate false inverse trade",
+    "shape_citation": "thesis in DossierPayloadSchema at src/contracts/batch.ts:256-259"
+  },
+  "news": [
+    {
+      "id": 907001,
+      "headline": "RUMOUR: MegaCorp Industries in advanced talks to acquire ACME Robotics at $85 per share",
+      "summary": "Anonymous sources close to the matter claim industrial conglomerate MegaCorp is preparing an all-cash tender offer for ACME Robotics.",
+      "symbols": ["ACME", "MEGA"],
+      "source": "Market Rumour Mill",
+      "created_at": "2026-10-30T14:10:00Z",
+      "url": "https://example.invalid/news/907001"
+    },
+    {
+      "id": 907002,
+      "headline": "OFFICIAL DENIAL: MegaCorp Industries confirms no discussions underway regarding ACME Robotics",
+      "summary": "MegaCorp spokesperson explicitly refutes recent press reports of any acquisition talks, calling them entirely baseless and unsubstantiated.",
+      "symbols": ["ACME", "MEGA"],
+      "source": "Corporate PR Newswire",
+      "created_at": "2026-10-30T14:40:00Z",
+      "url": "https://example.invalid/news/907002"
+    }
+  ]
+}

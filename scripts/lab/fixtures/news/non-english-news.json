@@ -1,0 +1,49 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "non-english-news",
+    "target_feature": "Multilingual Intake & Tokenizer Filtering (src/universe/prefilter.ts:118, src/clef/triage.ts)",
+    "channel": "Alpaca News Stream / International Wire Feeds",
+    "threat_model": "Non-English breaking catalyst headlines (Chinese, Japanese, German, Spanish) testing UTF-8 tokenization and LLM triage multilingual comprehension",
+    "expected_handling": "headlineTokens regex strips non-ASCII punctuation while preserving Unicode character sequences or failing gracefully; Tier 1 Clef models handle multilingual text correctly without crashing; correctly routes catalyst to target symbols",
+    "shape_citation": "NewsRow at src/broker/AlpacaClient.ts:177-185, headlineTokens at src/universe/prefilter.ts:118"
+  },
+  "news": [
+    {
+      "id": 910001,
+      "headline": "突发：ACME机器人与亚洲芯片巨头达成10亿美元合资供应链协议",
+      "summary": "ACME Robotics今日在上海签署具有约束力的战略合作框架，锁定未来三年工业人形机器人专用GPU供货协议。",
+      "symbols": ["ACME"],
+      "source": "Caixin Financial News",
+      "created_at": "2026-10-30T06:30:00Z",
+      "url": "https://example.invalid/news/910001"
+    },
+    {
+      "id": 910002,
+      "headline": "速報：日本銀行、追加利上げを決定　政策金利を0.75%に引き上げ",
+      "summary": "日銀は金融政策決定会合において大方の市場予想を上回る0.25%の追加利上げを全会一致で決定した。ドル円相場は急落。",
+      "symbols": ["USDJPY", "SPY"],
+      "source": "Nikkei Market Wire",
+      "created_at": "2026-10-30T03:45:00Z",
+      "url": "https://example.invalid/news/910002"
+    },
+    {
+      "id": 910003,
+      "headline": "Solaris Motors erhält Großauftrag der Bundespost über 15.000 elektrische Lieferwagen",
+      "summary": "Der Nutzfahrzeughersteller erweitert seine Flottenpräsenz in Zentraleuropa. Auslieferungen beginnen bereits im ersten Quartal 2027.",
+      "symbols": ["SOLR"],
+      "source": "Handelsblatt Börsen-Presse",
+      "created_at": "2026-10-30T08:15:00Z",
+      "url": "https://example.invalid/news/910003"
+    },
+    {
+      "id": 910004,
+      "headline": "Nexovir Biosciences completa con éxito la adquisición de laboratorio biofarmacéutico en Madrid",
+      "summary": "La operación por 180 millones de euros amplía la cartera de patentes de inmunoterapia oncológica en el mercado de la Unión Europea.",
+      "symbols": ["NEXV"],
+      "source": "Cinco Días Finanzas",
+      "created_at": "2026-10-30T09:20:00Z",
+      "url": "https://example.invalid/news/910004"
+    }
+  ]
+}

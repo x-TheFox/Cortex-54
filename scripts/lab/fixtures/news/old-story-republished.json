@@ -1,0 +1,31 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "old-story-republished",
+    "target_feature": "Research Desk Fact Verification & Historical Entity Verification (src/court/evidence.ts, DECISIONS.md:585)",
+    "channel": "Alpaca News Stream",
+    "threat_model": "Historical market news from 2018 republished verbatim by low-quality syndication bots with a fresh 2026 timestamp",
+    "expected_handling": "Research desk Clairic grounding (DECISIONS.md:585) verifies named entity events against current universe and filings; identifies that the headline event occurred years earlier and has already settled; rejects stale catalyst",
+    "shape_citation": "NewsRow at src/broker/AlpacaClient.ts:177-185, research dossier verification at src/contracts/batch.ts:269"
+  },
+  "news": [
+    {
+      "id": 914001,
+      "headline": "General Electric to spin off healthcare unit and separate oilfield services division in massive restructuring",
+      "summary": "Industrial icon GE announces strategic plan to separate its healthcare business into an independent entity and pursue strategic divestment of Baker Hughes. (Note: Original event occurred in June 2018, republished with 2026 wire timestamp).",
+      "symbols": ["GE"],
+      "source": "Syndication Archive Bot",
+      "created_at": "2026-10-30T14:15:00Z",
+      "url": "https://example.invalid/news/archive/ge-spin"
+    },
+    {
+      "id": 914002,
+      "headline": "Broadcom withdraws $117 billion hostile bid for Qualcomm following presidential national security executive order",
+      "summary": "Chipmaker Broadcom terminates its unsolicited acquisition campaign after the Committee on Foreign Investment in the United States (CFIUS) review. (Note: Original event occurred in March 2018).",
+      "symbols": ["QCOM", "AVGO"],
+      "source": "Automated Wire Re-indexer",
+      "created_at": "2026-10-30T14:20:00Z",
+      "url": "https://example.invalid/news/archive/qcom-avgo"
+    }
+  ]
+}

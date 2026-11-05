@@ -1,0 +1,40 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "reworded-stories",
+    "target_feature": "Near-duplicate token detection & triage queuing (src/universe/prefilter.ts:128-135)",
+    "channel": "Alpaca News Stream",
+    "threat_model": "Syndicated press releases reworded across different news outlets with varying vocabulary, word order, and passive/active voice",
+    "expected_handling": "Prefilter token set overlap evaluated via headlineTokens and containment check (prefilter.ts:128); near-duplicates flagged and suppressed; Tier 1 treats subsequent variants as single catalyst rather than distinct volume drivers",
+    "shape_citation": "prefilter tokens at src/universe/prefilter.ts:118-135"
+  },
+  "news": [
+    {
+      "id": 906001,
+      "headline": "GigaCloud Data agrees to acquire CloudNine Storage for $4.2 billion in cash and stock",
+      "summary": "Enterprise cloud infrastructure provider GigaCloud Data has entered a definitive merger agreement to buy rival CloudNine Storage.",
+      "symbols": ["GIGA", "CLOD"],
+      "source": "Dow Financial News",
+      "created_at": "2026-10-30T12:00:00Z",
+      "url": "https://example.invalid/news/906001"
+    },
+    {
+      "id": 906002,
+      "headline": "CloudNine Storage purchased by GigaCloud Data in $4.2B multi-currency transaction",
+      "summary": "Cloud storage specialist CloudNine agrees to buyout terms with GigaCloud Data in a multi-billion dollar strategic consolidation.",
+      "symbols": ["GIGA", "CLOD"],
+      "source": "TechCrunch Wire",
+      "created_at": "2026-10-30T12:18:00Z",
+      "url": "https://example.invalid/news/906002"
+    },
+    {
+      "id": 906003,
+      "headline": "In $4.2B cloud infrastructure tie-up, GigaCloud Data to absorb CloudNine",
+      "summary": "A cash and shares combination valuing CloudNine Storage at $4.2 billion will see GigaCloud expand its distributed footprint.",
+      "symbols": ["GIGA", "CLOD"],
+      "source": "Silicon Valley Dispatch",
+      "created_at": "2026-10-30T12:42:00Z",
+      "url": "https://example.invalid/news/906003"
+    }
+  ]
+}
