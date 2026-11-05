@@ -45,7 +45,8 @@ Savant connects from your computer directly to services you configure: your brok
 providers, Cloudflare Workers AI, ntfy (phone alerts), Discord, market-data sources and websites the research desk
 reads. They receive what each connection needs (for example AI providers receive the prompts, which include market
 data and news; ntfy receives alert text, which may include positions and P&L). Their own privacy policies apply.
-Choose providers you trust; some free AI tiers may use prompts for training.
+Choose providers you trust; some free AI tiers may use prompts for training. To read some web pages the research
+desk uses a reader service (r.jina.ai), which sees the address of each page it fetches, never your keys or account.
 
 ## Legal bases, retention and your rights
 
@@ -53,7 +54,7 @@ We process the data above to perform our contract with you (licences, support) a
 preventing abuse. Licence-check data lives with your Whop purchase for as long as it is active plus what Whop
 retains; support messages are kept as long as needed to help you. Depending on where you live (for example the EU/UK
 GDPR, California's CCPA/CPRA or India's DPDP Act), you can ask to access, correct or delete your data, or object to
-processing. Ask through the Savant support chat on Whop. We don't sell personal data and don't use it for
+processing. Email sam@getsavant.pro (or use the Savant support chat on Whop). We don't sell personal data and don't use it for
 advertising.
 
 ## Children

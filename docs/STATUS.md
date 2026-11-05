@@ -132,3 +132,14 @@ Moved from CLAUDE.md §11 on 2026-11-02. Append new dated entries here, not in C
   key routing and unlimited hearings (ADR-097), court replays + ELI5 (ADR-098), model catalog/benchmarks/chooser
   (ADR-099), billing on getsavant.pro (ADR-100), SEO (ADR-101), 20% impact pledge at /impact (ADR-102). Not deployed.
 - 2026-11-02: ADR-104 remaining audit items (ready-to-trade banner, auto cash-only paper, short tour, keychain by default, renames, site copy, privacy wording, api.getsavant.pro).
+- 2026-11-03: audit round 2 on `audit/pre-release` (local): ORANGE freeze fixed (ADR-105); trend-core strategy candidate (ADR-106). Not merged.
+- 2026-11-04: audit round 2: adopted accounts start on the rung for their size (ADR-107).
+- 2026-11-04: audit round 2: future-stamped headlines held back; news cursor never passes now (ADR-108).
+- 2026-11-04: ADR-109: the Mac installer window has a layout (drag arrow + first-open "Open Anyway" hint); the release build no longer skips the DMG layout on CI (SAV-INS-002).
+- 2026-11-04: ADR-110: after-hours stock catalysts wait for the open instead of dying on a stale quote (the live PAPER journal's largest rejection reason).
+- 2026-11-04: ADR-111: crypto breakout retuned on real-Brain replays: correlation guard 0.85 (was 0.7), conviction 8 (was 5), trail from 2.5R. Held-out $1k 13.4%/DD 4.1% (was 7.3%/2.8%). Not merged.
+- 2026-11-04: ADR-112: crypto breakout needs $250+ (per-strategy min_equity_usd); new demos start at a simulated $1,000. Not merged.
+- 2026-11-04: ADR-113: risk profiles Standard / Growth / Aggressive (doctrine presets inside the constitution, typed confirmation). Not merged.
+- 2026-11-04: ADR-114: stocks replayed in the real Brain for the first time; RSI(2) moves to 16 large names, 3-day exit, conviction 10 (stocks 0.3%→13.8%/yr tuning; combined 12.3%→20.1%; held-out combined 39%, ~30% after the hindsight control). SAV-ENG-009 model failover for Tier 1/2. Not merged.
+- 2026-11-05: ADR-115: capital routing tested (margin float excluded by the constitution; parity and regime tilts lost); accounts of $2,500–$25,000 may hold 10 positions (held-out $10k 33.9%→38.2%). Court on free keys: failover removed the timeouts; bars unchanged. Not merged.
+- 2026-11-05: ADR-116: daily 'what the passes did' card (shadow trades of refused entries, both sides shown). Final-round fixes: U1 guard, sentinel stale alert, LIVE gate counts PAPER RED trips, no-future gaps (world intel, dossier citations), website results from run records (LEGAL_STRATEGY.md). Not merged.

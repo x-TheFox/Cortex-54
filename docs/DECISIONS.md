@@ -1362,3 +1362,202 @@ apps) (STALE-02). Download aliases and a 404 that lists targets (WEB-01). Site c
 community counters hidden while the hub is young (MKT-06), privacy wording for sign-in codes, published fields and the
 impact page (LEG-04/05). Not done: notarization / Windows signing (INS-01), Whop sandbox (PAY-01), the 1.8 MB
 third-party notices page (WEB-04, served compressed).
+
+## ADR-105 — A flat account in ORANGE is never frozen (2026-11-03)
+**Context:** ORANGE (drawdown 6–10% from the high-water mark) allows no new entries, and the high-water mark resets only
+when a RED lock is unlocked. A flat account that slid slowly into ORANGE (less than the daily-loss trip per day) could
+therefore never trade again: equity can't move without positions, so it can neither recover to YELLOW nor fall to RED.
+A faster loss was better off (RED auto-unlocks PAPER after its cooldown, ADR-025). The cockpit still said "Ready to
+trade" (readiness ignored the breaker) and offered no control (UNLOCK showed only for RED). Audit SAV-ENG-001.
+**Decision:** PAPER re-baselines its high-water mark to current equity after `breakers.paper_auto_unlock_hours` flat
+in ORANGE, journaled as `REBASELINE` with a machine postmortem that counts against LIVE graduation like a RED trip.
+LIVE never re-baselines by itself: `unlock` accepts a flat LIVE account in ORANGE with the user's written postmortem
+(≥ 50 characters; the dial returns to Stop 0, as for RED), and the cockpit shows the box for it. Readiness reports
+"Paused after a drawdown" for ORANGE. No cap or band moves; the ladder still halves at YELLOW, stops entries at ORANGE
+and flattens at RED.
+
+## ADR-106 — CRYPTO_TREND_CORE_V1: trend-following with full-rung risk, per-strategy exits (2026-11-03)
+**Context:** pre-release audit round 2 (docs/audit/ENGINE.md, EXPERIMENTS.md). The shipped rule strategies risk ~0.5%
+per trade (conviction 5 × edge gate 0.4 on a 2–2.5% rung cap), exit trends after 72 h and lost money over 2018–2022 in
+the audit's simulator; a long-only time-series momentum strategy inside the same caps and breakers did far better on
+the tuning years and held up out of sample.
+**Decision:** a new deterministic strategy `CRYPTO_TREND_CORE_V1` (src/strategy/Classics.ts `trendCoreSignal`): above the
+`sma_trend` average with a positive `momentum_days` return while BTC is above its `regime_sma` average; stop
+`atr_stop_multiple` × ATR, trailed from the start by a per-strategy `exits` override (new optional doctrine field;
+stops still only move up); exit on a close below the trend average (TREND_BREAK). Its doctrine prior and conviction
+ask for the rung's full per-trade risk — the sizer's caps still bind. It ships as SHADOW; it becomes ACTIVE only on the
+audit branch after the real-Brain replay confirms the simulator, and the operator decides whether it ships.
+
+## ADR-107 — An adopted account starts on the rung for its size (2026-11-04)
+**Context:** the effective rung is the lower of the earned rung and the rung equity supports; the earned rung started
+at R1 and nothing ever raised it (RISK_DOCTRINE §7's graduation steps were never implemented). Lower rungs carry the
+*higher* per-trade risk and concentration caps (R1 2.5% / 35%; R5 1.0% / 20%), so since any account size became
+first-class (ADR-081) every account — $1,000 or $100,000 — sized on R1's caps, while the landing page's sizing exhibit
+shows the doctrine's rung for each size. Audit SAV-ENG-003.
+**Decision:** when local mode adopts an account at its real size (first sight, or a fresh start), its earned rung is set
+to `rungForEquity(equity)`. Demotion by equity is unchanged; the small-account graduation steps of §7 still describe how
+an account below $100 moves up (implementing them is a separate follow-up). The cloud deployment (no adoption) is
+unchanged.
+
+## ADR-108 — Headlines stamped in the future are held back (2026-11-04)
+**Context:** news intake moved its cursor to just past the newest item it received. One item with a timestamp ahead of
+the clock (a skewed source, a bad record) was triaged at once and pushed the cursor into the future, so every real
+headline before that time was skipped — the agent went silently blind to news. Found with the audit's future-canary
+replay (SAV-ENG-004).
+**Decision:** an item more than 2 minutes ahead of the clock is held back: not triaged, not marked seen, and it never
+moves the cursor, which can no longer pass "now". It is triaged normally once its time arrives. The held count is
+recorded for diagnostics.
+
+## ADR-109 — The Mac installer window explains itself (2026-11-04)
+**Context.** The DMG built on CI opened as a bare Finder window: Tauri skips the Finder layout step on CI unless
+`TAURI_BUNDLER_DMG_IGNORE_CI` is set, and no layout was configured. The app is not notarized (INS-01), so every new buyer
+meets "Savant was blocked to protect your Mac" on first open, and nothing in the installer told them so.
+**Decision.** A designed installer background (`desktop/dmg/background.html`, rendered to a 1x+2x TIFF by
+`scripts/build-dmg-background.sh`, committed) with the drag arrow and a one-line "first open only: Open Anyway" hint; the
+DMG layout in `tauri.conf.json`; `TAURI_BUNDLER_DMG_IGNORE_CI=true` on the release build step.
+**Consequences.** The macOS release job now runs Finder AppleScript; if a runner refuses it the build fails at that step,
+and removing the env line restores the old bare installer. Notarization (INS-01) is still the real fix for the block.
+
+
+## ADR-110 — After-hours stock catalysts wait for the open (2026-11-04)
+**Context.** The operator's live PAPER journal (read-only, 2026-10-24 → 11-04): of 554 candidate rejections, 127 (the
+largest single reason) were "quote is stale", all stocks, nearly all outside US market hours. Stock news lands
+overnight; every stock quote is old then; Tier 0 threw the candidate away before any model saw it. Only one candidate
+reached the bull in eleven days.
+**Decision.** When a stock candidate's quote is stale and the broker clock says the market is closed, the candidate is
+parked in `court_waits` until five minutes after the next open (Tier-2 and court queues both skip parked rows), unless
+the news would be older than 72 h by then. At the open it is re-evaluated in full: fresh quote, regime gate and the
+ADR-060 lateness meter, which still refuses a move that already happened. No new table; no change to any cap.
+**Test.** test/brain.test.ts "SAV-ENG-005" (fails on the old code).
+
+## ADR-111 — The crypto breakout takes the trades it was refusing (2026-11-04)
+**Context.** Operator: make the engine much more appealing; more risk is acceptable. Round-3 real-Brain replays
+(docs/audit/EXPERIMENTS.md §6) diagnosed what held the shipped breakout back: the correlation guard at ρ 0.7 treated
+almost every crypto pair as the same bet (≈ 205 of 377 rejections in 2021), risk per trade was ~0.4% (conviction 5 ×
+edge gate 0.4), and the 1.5R trail cut winners early.
+**Decision.** Doctrine only (constitution untouched; config:build checks): `sizing.correlation_guard.max_corr` 0.7 →
+0.85 (global), `CRYPTO_BREAKOUT_BASELINE_V1.conviction` 5 → 8, and the breakout's own `exits.trail_after_r` 2.5
+(other strategies keep the global 1.5). The "3 stop-outs in 24 h" RED trip stays: removing it lost money.
+**Evidence (simulated, fees net).** Tuning 2018–22 $1k 11.2%/DD 9.0% (shipped 4.7%/4.2%), $10k 8.0%/7.8% (3.6%/3.5%);
+held-out 2023-01→2025-06 $1k 13.4%/4.1% (7.3%/2.8%), $10k 12.9%/4.5% (4.8%/3.2%), positive in all three
+sub-periods; post-cutoff 2026-07→11 $1k 33.2%/1.6% annualised; worst day −3.3%; deflated Sharpe 0.91 over 473 trials.
+**Not covered.** $54 accounts breach the 12% drawdown floor with the shipped and the new settings alike (the $10
+crypto minimum forces up to 4× the risk size); operator decision (OPERATOR_STEPS §3.3). Equities, news and the court are
+not in these replays. Historical simulation, not a promise.
+
+## ADR-112 — The crypto breakout starts at $250; the demo starts at $1,000 (2026-11-04)
+*Operator decision.*
+**Context.** SAV-ENG-006: at $54 the $10 crypto order minimum forces trades up to 4× the risk size; real-Brain replays
+breach the constitution's 12% drawdown ceiling with the shipped and the ADR-111 settings alike, and tighten-only
+settings either stop trading or still breach. The operator chose a minimum account size.
+**Decision.** New optional doctrine field `strategies[].min_equity_usd` (tighten-only: it only removes trades). The
+crypto breakout sets 250. `Brain.route` refuses an entry below it with a journaled VALIDATOR reason and a once-a-day
+note to the user; stock strategies ($1 minimum) keep trading small accounts. The small-account crypto note now says
+$250 (was $100). New demos start with a simulated $1,000 (was $54) so the first thing a buyer sees is the engine
+working; existing demo homes keep their balance. Tests run on a doctrine with the minimum lifted (they exercise stops
+and exits on $54); the minimum is tested on the shipped doctrine.
+
+## ADR-113 — Risk profiles: Standard, Growth, Aggressive (2026-11-04)
+*Operator request; the constitution is unchanged.*
+**Context.** The operator asked for a "Growth / Aggressive" preset, then proposed three tiers (Shield / Core 20% DD /
+Apex 30%+ or Kelly) that go past the constitution, and gave the audit authority to test and decide.
+**Tested** (real-Brain replays, fees net, EXPERIMENTS.md §6; Core/Apex/Kelly with a research-only constitution
+override that never ships):
+| Profile | Constitution | Tuning 2018–22 $1k | Held-out 2023→25 $1k / $10k | Worst day | Sharpe | DSR |
+|---|---|---|---|---|---|---|
+| Standard (ADR-111) | inside | 11.2% / DD 9.0% | 13.4% / 12.9%, DD 4–5% | −2.6% | 1.67 | 0.91 |
+| **Growth** | inside | 17.3% / DD 7.2% | 22.4% / 25.7%, DD 5.5–7.4% | −4.0% | 1.71 | 0.94 |
+| **Aggressive** | inside | 33.7% / DD 20.0% | 50.7% / 59.9%, DD ~20% | −9.6% | 1.41 | 0.79 |
+| Core (operator) | beyond | 50.2% / DD 30.5% | 38% / 89%, DD 12–31% | −14.7% | 1.29 | — |
+| Apex (operator) | beyond | 72.2% / DD 46.7% | 46% / 110%, DD 14–38% | −16.0% | 1.51 | — |
+| Apex-Kelly | beyond | 85.6% / DD 57.7% | — | −18.2% | 1.34 | — |
+**Decision.** Ship Standard, Growth and Aggressive, all inside the constitution; do **not** loosen the constitution.
+Going past it bought return but no better return for the risk (Sharpe does not improve), while drawdowns reached 30–58%
+and single days −15% to −18%: overnight gaps jump stops, and the 12% red breaker trips and resets rather than capping
+the loss. The 50%+ headline exists inside the constitution (Aggressive), with honest warnings.
+**Mechanism.** `doctrine.presets` (named overrides). `config:build` applies every preset and refuses one that breaks a
+hard limit; the app applies the user's preset only after they type its name to confirm the warning (Settings →
+Trading → Risk profile); an unknown or unconfirmed preset falls back to Standard. Settings change only on the computer
+Savant runs on (not from a phone). Tests: test/presets.test.ts.
+**Not covered.** Crypto breakout only (equities and the court not in these replays); $250+ accounts (ADR-112); cloud
+mode keeps Standard. Showing these numbers in marketing is a legal question (BLINDSPOTS §8): historical simulations,
+never a promise.
+
+## ADR-114 — Stocks: RSI(2) pullback on 16 large names, 3-day exit, conviction 10 (2026-11-04)
+*Audit round 4 (SAV-ENG-010), operator: "add stocks, news and court to the scope and improve those too". Also
+SAV-ENG-009 (model failover for Tier 1/2). Constitution unchanged.*
+**Context.** Stocks had never been replayed in the real Brain. A new stock mode in `scripts/audit/brain-replay.ts`
+(`--arena equities|all`) replays daily adjusted bars with an hourly path through each regular session (open → first
+extreme → second extreme → close), market hours from the trading calendar, an equity posture stand-in (SPY vs its 200-day
+average) and an earnings stand-in (largest overnight gap per stock per quarter), so the 72 h blackout and pre-earnings
+exits apply. The shipped RSI(2) rule (4 index ETFs, 5-day exit, conviction 5) made **0.3%/yr** on 2018–22: 74 of 137
+exits on the stop, the correlation guard allowed about one index ETF at a time, and the inverse-ETF hedge lost money.
+**Tested** (EXPERIMENTS.md §7; 30 stock variants + 6 controls, selection on 2018–22 only; held-out opened once):
+| Setup | Tuning 2018–22 $1k / $10k | Held-out 2023→25 $1k / $10k | 2023 / 2024 / 2025-H1 | DSR |
+|---|---|---|---|---|
+| Shipped (4 ETFs, exit 5, c5) | 0.3% / 0.4% | 4.0% / 3.0%, DD 1–1.4% | +2 / +6 / +2% | — |
+| ETFs, exit 3, c10 (control) | 1.2% | 5.7% / 4.6% | | |
+| 2018's largest 7 + ETFs (control, no hindsight) | 8.7% | **18.6% / 14.8%**, DD ~4% | | |
+| **16 names, exit 3, c10 (shipped now)** | **13.8% / 10.2%**, DD 5–6% | 24.9% / 22.5%, DD 4.7–5.6% | +15 / +40 / +7% | 0.9999 |
+| Combined crypto (ADR-111) + shipped stocks | 12.3% / 8.7% | 16.4% / 15.9%, DD ~4% | +17 / +18 / +4% | 0.95 |
+| **Combined crypto + new stocks** | **20.1% / 17.9%**, DD 7–10% | **39.0% / 33.9%**, DD ~6% | +28 / +58 / +10% | 1.0 |
+Wider stops, looser RSI entries and longer holds all hurt; the levers were more names (diversified dips instead of one
+index at a time), taking the bounce faster (3-day average), and full conviction once the edge was there.
+**Decision.** `EQUITY_RSI2_PULLBACK_V1`: universe = the 16 names already on the watchlists (index ETFs + the catalyst
+mega-caps), `sma_exit` 3, `conviction` 10. The earnings calendar already covers every name in an equity strategy's
+universe, so the blackout works live. **Honest estimate:** the 16-name list is today's large caps, chosen knowing they
+did well; the 2018-only control says about 6 points of the held-out return is hindsight. Quote ~15–19%/yr for stocks
+alone and ~30%/yr combined (2023–25, simulated), not 25% / 39%.
+**SAV-ENG-009.** The Tier 1/2 stand-in sent every call to one free model, so a rate limit or timeout dropped the news
+item. `ModelChain` (src/clef/portable.ts) fails over to the next of the user's three best-quota models on a transport
+error and returns to the first after 15 minutes; schema failures stay rejections (CLAUDE.md §9). Test in pool.test.ts.
+**Caveats.** Daily bars with a modelled intraday path (stops trigger on the real range; the order of the high and low
+is assumed); fills at the quote with a 0.02% half-spread; earnings from a gap heuristic, not a calendar; no
+corporate-action or halt modelling. Combined runs share one cash balance (as live).
+
+## ADR-115 — Capital routing tested; accounts of $2,500–$25,000 may hold 10 positions (2026-11-05)
+*Operator directive "dynamic capital routing for the unified account" (EXPERIMENTS.md §7.1). Constitution unchanged.*
+**Context.** The operator saw stock cash idle most of the year and proposed margin float, inverse-volatility risk
+parity and regime-based allocation. The engine has no per-market allocation: crypto and stocks share one cash balance
+and one set of limits, so idle stock cash is already available to crypto. Margin is forbidden (constitution rule 3), and
+sizing is already risk ÷ stop distance with ATR-based stops, i.e. inverse volatility per trade.
+**Measured** (new replay diagnostics): about 25% of equity in use on average (crypto 4%, stocks 21%); under 5% cash
+free in 0.3% of hours; **the "max positions" limit rejected 461 stock and 379 crypto entries**, lack of cash about 50;
+39 of 282 stock entries were cap-bound. The shared limit is position slots, not cash.
+**Tested** (combined account, selection on 2018–22, held-out opened once per finalist):
+| Variant | Tuning | Held-out | Result |
+|---|---|---|---|
+| Base (ADR-111 + ADR-114) | $1k 20.1% / DD 9.9% / Sharpe 2.16; $10k 17.9% / 7.4% | $1k 39.0% / 6.4%; $10k 33.9% / 6.1% | — |
+| Risk parity (crypto c6) | 18.0% / 8.2% / 2.15 | — | rejected |
+| Regime tilts ×4 | 16.5–22.6%, Sharpe 1.88–2.16 | — | rejected (cutting stocks in risk-on regimes always hurt) |
+| 6 slots at $250–$2,500 | 26.1% / 7.9% / 2.30 | 38.7% / 7.6% / 3.17 | rejected (did not hold out of sample) |
+| **10 slots at $2,500–$25,000** | $10k 21.0% / 6.3% / 2.30 | **$10k 38.2% / 6.3% / 3.54**, every sub-period positive | **shipped** |
+**Decision.** `rungs.R4.max_positions` 6 → 10 (the constitution's maximum). R4 risks 1.5% per trade, so ten positions
+use at most 15% heat, under the 20% cap; every other limit is unchanged. Growth (2.5% per trade) is capped by the 20% heat
+limit at eight full-risk positions. No routing code ships; the `--tilt` flag stays a research tool in the replay.
+
+## ADR-116 — What the passes did: a daily card of the trades the robot turned down (2026-11-05)
+*Operator idea ("trades looked at today; rejecting them saved you this much") — the quiet-stretch and first-loss moments
+in PROMPT.md §4.2. Never affects trading.*
+**Context.** A cautious engine looks broken from outside: most days it watches and passes. Customers read silence as
+failure and churn.
+**Decision.** When the risk engine refuses a fully planned trade (entry, stop and target known), the Brain follows it as
+a shadow trade in hot SQLite (`shadow_trades`, hot schema v11): checked once an hour against the quote, closed at its
+stop, its target or its own time limit (a sample touching both counts as the stop). Skips that aren't choices (already
+held, market closed, no quote, no metadata, U1) are not followed. At each day roll a FEED card (BRIEFS) says how many
+setups reached the risk check, how many were taken and passed, how the passes that played out ended (stop / target / out
+of time), and the net, in risk units and, once the account has three real trades, in dollars at its own average risk per
+trade. **Revised by the operator (2026-11-05): the card is shown only on days the passes avoided a net loss and never
+names missed gains.** To keep the net impression honest (FTC; LEGAL_STRATEGY.md) its footer says "shown on days the
+passes avoided a net loss", so it can't be read as "skipping always wins". A `PROTECTION` journal row keeps every day's
+full numbers, both sides.
+**Evidence.** Three-month combined replay (Feb–Apr 2023, $1k): 99 passes, 96 resolved (5 stop, 39 target, 52 out of
+time), net −1.9 R: the passes, taken together, would have lost a little. Test: `test/protection.test.ts`.
+**Cost.** One quote request per hour for at most 20 symbols; no model calls.
+
+**ADR-114 addendum (2026-11-05, SAV-ENG-014).** The replay's earnings stand-in (largest overnight gap per stock per
+quarter) picked crash days as earnings days in market-wide crashes, so the replay sold stocks just before crashes. It
+now uses the largest gap relative to SPY's gap that day. Reruns of every published figure: combined $1k 2018–22 18.9%
+(was 20.1%), held-out 36.7% (39.0%), post 34.1% (unchanged); $10k 20.4% / 35.4%; stocks alone held-out 22.9% (24.9%),
+2018-list control 16.7% (18.6%). No blackout at all gives similar numbers (20.6% / 36.0%). The decision stands.
+

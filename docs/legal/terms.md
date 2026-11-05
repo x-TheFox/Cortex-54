@@ -1,7 +1,7 @@
 ---
 title: Savant — Terms of Service
-version: 1
-effective: 2026-10-27
+version: 2
+effective: 2026-11-05
 ---
 
 # Terms of Service
@@ -23,6 +23,12 @@ Savant is **not** a broker, an investment adviser, a portfolio manager, a fund o
 hold your money, your broker credentials or your positions, and we do not trade on your behalf: the software does,
 on your computer, under your control. Nothing in Savant, on the website or in our communications is investment,
 financial, tax or legal advice, or a recommendation to buy or sell anything.
+
+**Where Savant is offered.** Savant is the same general-purpose software for everyone; it is not tailored to your
+finances and we have no access to your accounts. Laws on automated trading software and on financial promotions differ
+by country. You may use Savant only where doing so is lawful for you, and you are responsible for checking that. Results
+shown on our website are **simulated** (see the results method page on the website), describe the past, and are not a
+forecast or an offer of any investment service.
 
 ## 2. Risk
 
@@ -125,4 +131,5 @@ rights you can't waive.
 
 ## 15. Contact
 
-Questions or notices: message the Savant support chat on Whop (from your Whop orders page).
+Questions or notices: email **sam@getsavant.pro**, or message the Savant support chat on Whop (from your Whop orders
+page).
