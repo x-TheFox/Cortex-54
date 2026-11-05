@@ -55,3 +55,37 @@ describe("landing page claims (ADR-084)", () => {
     }
   });
 });
+
+// SAV-MKT-002 / docs/RESULTS_POLICY.md: performance numbers only from landing/results.json, which traces each figure
+// to a committed replay record; always with the drop beside the return, benchmarks, and a hypothetical disclosure.
+describe("simulated results on the site (SAV-MKT-002)", () => {
+  const results = JSON.parse(readFileSync(new URL("../landing/results.json", import.meta.url), "utf8")) as {
+    label: string;
+    periods: { savant_1k: { source: string; sha256: string; max_drop: number }; benchmarks: unknown[] }[];
+  };
+  it("the results table is generated, never typed by hand", () => {
+    expect(html).toContain("%%RESULT_ROWS%%");
+    const exhibit = html.slice(html.indexOf("Exhibit C"), html.indexOf('id="hypothetical"'));
+    expect(exhibit).not.toMatch(/<td>\s*[+−-]?\d+(\.\d+)?%/); // no literal percentages in table cells
+  });
+  it("every figure traces to a committed run record with a matching hash", async () => {
+    const { createHash } = await import("node:crypto");
+    expect(results.label).toMatch(/simulated/i);
+    for (const p of results.periods) {
+      const raw = readFileSync(new URL(`../${p.savant_1k.source}`, import.meta.url));
+      expect(createHash("sha256").update(raw).digest("hex")).toBe(p.savant_1k.sha256);
+      expect(p.savant_1k.max_drop).toBeGreaterThan(0);
+      expect(p.benchmarks.length).toBe(2);
+    }
+  });
+  it("carries the hypothetical-performance disclosure and the not-advice line", () => {
+    expect(text).toMatch(/Hypothetical or simulated performance results have inherent limitations/);
+    expect(text).toMatch(/benefit of hindsight/);
+    expect(text).toMatch(/not investment advice/);
+    expect(html).toContain("%%RESULT_EDGE%%"); // return per worst drop, generated from results.json
+  });
+  it("never puts a return figure in the hero", () => {
+    const hero = html.slice(0, html.indexOf("</header>", html.indexOf('class="hero')) + 1 || 4000);
+    expect(hero).not.toMatch(/\d+(\.\d+)?\s?%\s*(a year|\/yr|annual|CAGR|returns?)/i);
+  });
+});

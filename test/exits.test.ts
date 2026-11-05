@@ -300,7 +300,14 @@ describe("exit engine in the pulse (ADR-059)", () => {
   });
 
   it("small trail steps move only the synthetic stop; the broker stop follows in ≥ 0.25 ATR steps", async () => {
-    const t = setup({ d: doctrineWith((x) => (x.exits.trail_after_r = 1.0)) });
+    const t = setup({
+      d: doctrineWith((x) => {
+        x.exits.trail_after_r = 1.0;
+        // ADR-111 gives the breakout its own trail start (2.5R); this test is about stop steps, so pin it to 1R
+        const b = x.strategies.find((s) => s.id === "CRYPTO_BREAKOUT_BASELINE_V1");
+        if (b) b.exits = { ...(b.exits ?? {}), trail_after_r: 1.0 };
+      }),
+    });
     await t.open();
     t.advance(60_000);
     t.market.set("SOL/USD", 107.0, 107.02); // +1.25R, under the target → chandelier 107 − 1.2 ATR

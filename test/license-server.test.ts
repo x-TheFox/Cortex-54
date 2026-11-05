@@ -14,6 +14,12 @@ import {
 import { machineId } from "../local/machine.ts";
 import { handle } from "../workers/license/src/index.ts";
 
+/** Whop's metadata PATCH, as measured on the sandbox (audit SAV-LIC-006): it merges, and a null value is ignored. */
+const whopMerge = (old: unknown, patch: object) => ({
+  ...((old as object) ?? {}),
+  ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== null)),
+});
+
 /**
  * ADR-086: the licence server against a fake Whop API, and the app's activation against the server. Real Ed25519 on
  * both sides (WebCrypto signs in the Worker, node:crypto verifies in the app), so a format drift fails here.
@@ -30,10 +36,7 @@ function fakeWhop(m: Record<string, unknown> | null) {
     calls.push({ method, path, body });
     if (!state.m) return new Response("{}", { status: 404 });
     if (method === "PATCH") {
-      state.m.metadata = {
-        ...((state.m.metadata as object) ?? {}),
-        ...(body as { metadata: object }).metadata,
-      };
+      state.m.metadata = whopMerge(state.m.metadata, (body as { metadata: object }).metadata);
       return Response.json(state.m);
     }
     return Response.json(state.m);
@@ -89,6 +92,16 @@ describe("licence server (ADR-086)", () => {
     expect(
       (await handle(post("/v1/activate", { key: "KEY-1234-5678", machine: M2 }), env(), w.f)).status,
     ).toBe(200);
+  });
+
+  it("SAV-LIC-006: a computer removed before the fix (hwid left set, on the removed list) is removed, and frees the key", async () => {
+    const w = fakeWhop(member("active", { hwid: M1, device_name: "Old Mac", revoked_hwids: [M1] }));
+    const again = await handle(post("/v1/activate", { key: "KEY-1234-5678", machine: M1 }), env(), w.f);
+    expect(again.status).toBe(403);
+    expect(((await again.json()) as { code: string }).code).toBe("removed_from_account");
+    const moved = await handle(post("/v1/activate", { key: "KEY-1234-5678", machine: M2 }), env(), w.f);
+    expect(moved.status).toBe(200);
+    expect((w.state.m?.metadata as { hwid?: string } | undefined)?.hwid).toBe(M2);
   });
 
   it("refuses inactive, unknown and other-product keys; a trial says so; tokens never outlive the paid period", async () => {
@@ -237,7 +250,7 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
       const m = ms.find((x) => path === `/memberships/${x.id}` || path === `/memberships/${x.license_key}`);
       if (!m) return new Response("{}", { status: 404 });
       if (method === "PATCH") {
-        if (body.metadata) m.metadata = { ...((m.metadata as object) ?? {}), ...body.metadata };
+        if (body.metadata) m.metadata = whopMerge(m.metadata, body.metadata);
         if (typeof body.cancel_at_period_end === "boolean")
           m.cancel_at_period_end = body.cancel_at_period_end;
       }
@@ -469,5 +482,36 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
       message: "This payment was already refunded.",
     });
     expect(refunds).toHaveLength(1);
+  });
+
+  it("SAV-PAY-005: a charge Whop can't refund yet (unsettled balance) gets a plain answer, not 'try again in a minute'", async () => {
+    const day = 86_400_000;
+    const pay = {
+      id: "pay_fresh",
+      status: "paid",
+      membership_id: "mem_alice",
+      user_id: "user_alice",
+      paid_at: new Date(Date.now() - day / 2).toISOString(),
+      total: { amount: "41.30" },
+      currency: "usd",
+    };
+    const base = whopWithUsers([alice]);
+    const f = async (u: string, i?: RequestInit) => {
+      const path = new URL(u).pathname.replace(/^\/api\/v1/, "");
+      if (path === "/payments/pay_fresh") return Response.json(pay);
+      if (path === "/payments/pay_fresh/refund")
+        return Response.json(
+          { error: { type: "bad_request", code: "not_enough_balance", message: "not enough funds" } },
+          { status: 400 },
+        );
+      return base.f(u, i);
+    };
+    const e = { ...accEnv(), DEVICES: kv() };
+    const r = await handle(as("alice", "/v1/account/refund", { payment: "pay_fresh" }), e, f);
+    expect(r.status).toBe(409);
+    const body = (await r.json()) as { code: string; message: string };
+    expect(body.code).toBe("refund_pending");
+    expect(body.message).toMatch(/still settling/);
+    expect(body.message).not.toMatch(/in a minute/);
   });
 });

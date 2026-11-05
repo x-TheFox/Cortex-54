@@ -49,6 +49,8 @@ export class FakeBroker implements BrokerApi {
   acts: AlpacaActivity[] = [];
   lastEquity: number;
   isOpen = true;
+  /** When the market next opens (ms); null means "now" (SAV-ENG-005 tests set it while closed). */
+  nextOpenAt: number | null = null;
   submitDelayMs = 0;
   failNextSubmit: string | null = null;
   calls: string[] = [];
@@ -185,7 +187,7 @@ export class FakeBroker implements BrokerApi {
     return {
       timestamp: this.iso(),
       is_open: this.isOpen,
-      next_open: this.iso(),
+      next_open: this.nextOpenAt !== null ? new Date(this.nextOpenAt).toISOString() : this.iso(),
       next_close: new Date(this.clockFn() + 6 * 3_600_000).toISOString(),
     };
   }

@@ -49,4 +49,18 @@ describe("ready to trade (audit UX-03/05/10)", () => {
       }),
     ).toMatchObject({ ready: false, level: "info", fix: null });
   });
+  it("ORANGE holds new entries, so the banner must not say ready (SAV-ENG-001)", () => {
+    const r = readiness({
+      ...base,
+      account: { mode: "NORMAL", modeReason: null, locked: false, reconciledAt: 1, breaker: "ORANGE" },
+    });
+    expect(r.ready).toBe(false);
+    expect(r.headline).toMatch(/drawdown/i);
+    expect(
+      readiness({
+        ...base,
+        account: { mode: "NORMAL", modeReason: null, locked: false, reconciledAt: 1, breaker: "YELLOW" },
+      }).ready,
+    ).toBe(true);
+  });
 });

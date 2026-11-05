@@ -22,7 +22,7 @@ import { Journal, verifyChain } from "../src/journal/Journal.ts";
 import type { AccountId } from "../src/lib/ids.ts";
 import { type ScarTissue, ScarTissueSchema } from "../src/risk/scar.ts";
 import type { Bar } from "../src/strategy/indicators.ts";
-import { constitution, doctrine, doctrineWith } from "./helpers.ts";
+import { constitution, doctrine, doctrineWith, shippedDoctrine } from "./helpers.ts";
 import { FakeBroker, FakeMarketData, Market } from "./sim/FakeBroker.ts";
 import { memoryD1, memorySql } from "./sim/sqlite.ts";
 
@@ -63,6 +63,8 @@ function setup(
     adoptAccountSize?: boolean;
     budgetScope?: "cloudflare" | "workers_ai" | "none";
     background?: boolean;
+    /** starting broker equity (default $54) */
+    equity?: number;
   } = {},
 ) {
   let now = T0;
@@ -71,8 +73,8 @@ function setup(
   market.bars["BTC/USD"] = rising(30, 100); // close above EMA20 → regime proxy risk-on
   market.bars["SOL/USD"] = flat(30, 100); // ATR ≈ 2, prior high 101
   market.set("SOL/USD", 100, 100.02);
-  const paper = new FakeBroker(market, 54, clock);
-  const live = new FakeBroker(market, 54, clock);
+  const paper = new FakeBroker(market, opts.equity ?? 54, clock);
+  const live = new FakeBroker(market, opts.equity ?? 54, clock);
   const sql = memorySql();
   for (const s of HOT_SCHEMA) sql.exec(s);
   const d1 = memoryD1();
@@ -113,6 +115,11 @@ function setup(
       now += ms;
       market.touch();
     },
+    now: () => now,
+    /** move the clock without refreshing quotes (SAV-ENG-005: a closed market's quotes go stale) */
+    setNow(ms: number) {
+      now = ms;
+    },
   };
 }
 
@@ -132,6 +139,26 @@ describe("Brain pulse (simulated Alpaca)", () => {
     const s = t.brain.status();
     expect(s.accounts.find((a) => a.account === "PAPER")?.equityUsd).toBe(54);
     expect(r.nextPulseSeconds).toBe(doctrine.cadence.pulse_seconds_flat);
+  });
+
+  it("ADR-112: the shipped crypto breakout waits until the account has $250; above it, it trades", async () => {
+    const small = setup({ d: shippedDoctrine, adoptAccountSize: true });
+    breakout(small);
+    const r = await small.brain.pulse();
+    expect(r.entries).toBe(0);
+    expect([...small.paper.orders.values()].filter((o) => o.side === "buy")).toHaveLength(0);
+    await small.brain.flushJournal();
+    const why = small.d1.db
+      .prepare("SELECT reason_codes FROM rejections WHERE stage = 'VALIDATOR'")
+      .all() as { reason_codes: string }[];
+    expect(why.some((x) => x.reason_codes.includes("below the $250 minimum"))).toBe(true);
+    expect(
+      small.notifier.sent.some((m) => JSON.stringify(m.msg).includes("crypto breakout trades start at $250")),
+    ).toBe(true);
+    const big = setup({ d: shippedDoctrine, adoptAccountSize: true, equity: 300 });
+    breakout(big);
+    const r2 = await big.brain.pulse();
+    expect(r2.entries).toBe(1);
   });
 
   it("breakout → RULE contract → sized passive entry → fill → broker stop", async () => {
@@ -408,6 +435,44 @@ describe("Brain pulse (simulated Alpaca)", () => {
     const r = await t.brain.pulse();
     expect(r.budgetMode).toBe("REDUCE_ONLY");
     expect(r.entries).toBe(0);
+  });
+
+  it("an adopted account sizes on the rung for its equity, not R1's looser caps (SAV-ENG-003)", async () => {
+    const big = setup({ adoptAccountSize: true });
+    big.paper.cash = 10_000; // a $10k paper account: doctrine rung R4 (1.5% per trade, 25% per position)
+    await big.brain.pulse();
+    expect(big.brain.status().accounts.find((a) => a.account === "PAPER")?.rung).toBe("R4");
+  });
+
+  it("a flat account in ORANGE is not frozen forever (SAV-ENG-001)", async () => {
+    await t.brain.pulse(); // first sync sets the high-water mark at $54
+    // a slow 7% slide (3.5% a day, under the 5% daily-loss trip): ORANGE (6–10%), flat, nothing to recover with
+    for (const step of [0.035, 0.035]) {
+      t.paper.cash -= 54 * step;
+      t.advance(86_400_000);
+      await t.brain.pulse();
+    }
+    expect(t.brain.status().accounts.find((x) => x.account === "PAPER")?.breaker).toBe("ORANGE");
+    for (let day = 0; day < 10; day++) {
+      t.advance(86_400_000);
+      await t.brain.pulse();
+    }
+    const a = t.brain.status().accounts.find((x) => x.account === "PAPER");
+    expect(a?.breaker).toBe("GREEN"); // re-baselined after the paper cooldown, journaled as REBASELINE
+    // ten days later a valid breakout must still be able to trade (at reduced size), or the account must have a
+    // documented way back that doesn't need a further loss
+    breakout(t);
+    t.advance(3_600_000); // the baseline strategy runs hourly
+    const r = await t.brain.pulse();
+    expect(r.contracts + r.entries).toBeGreaterThan(0);
+  });
+
+  it("a flatten reply speaks to a customer: no Discord command, no 'operator' (SAV-UX-001)", async () => {
+    breakout(t);
+    await t.brain.pulse();
+    const msg = await t.brain.flatten("PAPER", "you (app)");
+    expect(msg).toMatch(/RESUME/);
+    expect(msg).not.toMatch(/Discord|operator/i);
   });
 
   it("RED breaker flattens, locks, and needs a real postmortem to unlock", async () => {
@@ -707,6 +772,19 @@ describe("news intake (Phase 2)", () => {
     symbols,
     source: "benzinga",
     url: null,
+  });
+
+  it("a headline stamped in the future is held back and never blinds the cursor (SAV-ENG-004)", async () => {
+    const t = setup();
+    await t.brain.pulse();
+    // a bad or skewed timestamp ten days ahead…
+    t.market.news.push({ ...item("future", 0), createdAt: T0 + 10 * 86_400_000 });
+    t.advance(60_000);
+    expect((await t.brain.pulse()).newsQueued).toBe(0); // not triaged before its time
+    // …must not hide the real headline that arrives a minute later
+    t.market.news.push({ ...item("real", 0), createdAt: T0 + 90_000 });
+    t.advance(60_000);
+    expect((await t.brain.pulse()).newsQueued).toBe(1);
   });
 
   it("queues new headlines for watched symbols once, and moves the cursor", async () => {
@@ -1149,6 +1227,61 @@ describe("court end-to-end (Phase 3)", () => {
     expect(embeds.at(-1)?.fields?.at(-1)?.value).toContain("PAPER: entry order placed");
     const chars = JSON.stringify(embeds).length;
     expect(chars).toBeLessThan(8000);
+  });
+
+  it("SAV-ENG-005: a stock catalyst that arrives overnight waits for the open instead of dying on a stale quote", async () => {
+    const t = setup({ clef: new ScriptedClef(answers) });
+    const brain = t.brain as unknown as { triageTier2(): Promise<number> };
+    t.sql.exec(
+      "INSERT OR REPLACE INTO regime_state (arena, posture, score, ceiling, payload_json, as_of) VALUES ('EQUITIES', 'NEW_ENTRY_ALLOWED', 60, NULL, '{}', ?)",
+      t.now(),
+    );
+    t.market.bars.AAPL = rising(80, 200);
+    t.market.set("AAPL", 230, 230.05);
+    t.setNow(t.now() + 2 * 3_600_000); // the quote is now two hours old: the market closed
+    t.paper.isOpen = false;
+    const open = t.now() + 10 * 3_600_000;
+    t.paper.nextOpenAt = open;
+    t.sql.exec(
+      "INSERT INTO triage_queue (candidate_id, tier, symbol, payload_json, enqueued_at) VALUES ('cand-aapl', 2, 'AAPL', ?, ?)",
+      JSON.stringify({
+        symbols: ["AAPL"],
+        headline: "Apple raises guidance",
+        tier1: { material: 0.9, direction: "up", escalate: 2.4 },
+        createdAt: t.now(),
+      }),
+      t.now(),
+    );
+    await brain.triageTier2();
+    const rejected = async () => {
+      await t.brain.flushJournal();
+      return t.d1.db
+        .prepare("SELECT reason_codes FROM rejections WHERE candidate_id = 'cand-aapl'")
+        .all() as { reason_codes: string }[];
+    };
+    expect(t.sql.exec("SELECT candidate_id FROM triage_queue WHERE candidate_id = 'cand-aapl'")).toHaveLength(
+      1,
+    );
+    expect(
+      t.sql.exec<{ until_at: number }>("SELECT until_at FROM court_waits WHERE candidate_id = 'cand-aapl'")[0]
+        ?.until_at,
+    ).toBe(open + 5 * 60_000);
+    // still closed an hour later: the parked candidate isn't picked up
+    t.setNow(t.now() + 3_600_000);
+    await brain.triageTier2();
+    expect(t.sql.exec("SELECT candidate_id FROM triage_queue WHERE candidate_id = 'cand-aapl'")).toHaveLength(
+      1,
+    );
+    // the open: a fresh quote, and the candidate goes on to Tier 2
+    t.setNow(open + 6 * 60_000);
+    t.paper.isOpen = true;
+    t.paper.nextOpenAt = null;
+    t.market.set("AAPL", 231, 231.05);
+    await brain.triageTier2();
+    expect(
+      t.sql.exec("SELECT candidate_id FROM triage_queue WHERE candidate_id = 'cand-aapl' AND tier = 2"),
+    ).toHaveLength(0);
+    expect((await rejected()).some((r) => r.reason_codes.includes("quote is stale"))).toBe(false);
   });
 
   it("/court runs a session on demand and posts the card even when declined", async () => {

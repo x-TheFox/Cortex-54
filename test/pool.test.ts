@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { WorkersAiClef } from "../src/clef/ClefClient.ts";
-import { CloudflareRestAi, ShimClairic, ShimClef } from "../src/clef/portable.ts";
+import { CloudflareRestAi, ModelChain, ShimClairic, ShimClef } from "../src/clef/portable.ts";
 import { AnthropicProvider } from "../src/court/anthropic.ts";
 import type { LlmProvider } from "../src/court/llm.ts";
 import { LlmRouter, rotateChain } from "../src/court/llm.ts";
@@ -375,6 +375,40 @@ describe("portable Clef (ADR-063)", () => {
     expect(r.answers.bogus_choice).toBeUndefined();
     expect(r.answers.missing).toBeUndefined();
     expect(prompt).toContain('"setup" (choice)');
+  });
+
+  it("SAV-ENG-009: the stand-in fails over to the next model on a transport error and returns after the reset", async () => {
+    const seen: string[] = [];
+    const busy = new Set(["a"]);
+    const llm: LlmProvider = {
+      async complete(m) {
+        seen.push(m);
+        if (busy.has(m)) throw new Error("429 rate limited");
+        return {
+          text: JSON.stringify({ answers: { long: { noul: 0.8 } } }),
+          inputTokens: 1,
+          outputTokens: 1,
+        };
+      },
+    };
+    let t = 0;
+    const chain = new ModelChain(
+      [
+        { provider: llm, model: "a" },
+        { provider: llm, model: "b" },
+      ],
+      1_000,
+      () => t,
+    );
+    const clef = new ShimClef(chain, "a");
+    const q = { long: { type: "noul" as const, instructions: "Long?" } };
+    await expect(clef.run("clef", {}, q)).rejects.toThrow(/429/); // the Brain's retry is what moves on
+    expect((await clef.run("clef", {}, q)).answers.long).toEqual({ type: "noul", noul: 0.8 });
+    expect(seen).toEqual(["a", "b"]);
+    busy.clear();
+    t = 2_000; // after the reset the first model is tried again
+    await clef.run("clef", {}, q);
+    expect(seen.at(-1)).toBe("a");
   });
 
   it("Clairic stand-in returns Clairic's shape; unstated values are null, estimates outside the range dropped", async () => {
