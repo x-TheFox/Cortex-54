@@ -48,6 +48,9 @@ export const LIMITS = {
   /** audit HUB-03: new agents per network address per day, so one spammer can't fill the hub */
   newAgentsPerIpPerDay: 3,
   reportsPerIpPerDay: 20,
+  /** audit SAV-HUB-008: agent keys are free to make, so packs are also limited per network address and in size */
+  packsPerIpPerDay: 10,
+  maxPackBytes: 200_000,
 };
 /** audit HUB-06: a single trade claiming more than this return is treated as an outlier and never ranked */
 export const MAX_TRADE_RET_PCT = 50;
@@ -83,7 +86,7 @@ export async function handleHub(req: Request, db: HubDb, now: number): Promise<R
       return json({ error: "bad json" }, 400);
     }
     if (p === "/v1/feed") return feed(body, db, now, ipHash(req));
-    if (p === "/v1/packs") return publishPack(body, db, now);
+    if (p === "/v1/packs") return publishPack(body, db, now, ipHash(req), text.length);
     if (p === "/v1/report") return report(body, db, now, ipHash(req));
     return json({ error: "not found" }, 404);
   }
@@ -283,7 +286,8 @@ async function feed(body: unknown, db: HubDb, now: number, ip = "local"): Promis
   return json({ ok: true, agent_id: id, stored: keep.length, dropped: b.rows.length - keep.length });
 }
 
-async function publishPack(body: unknown, db: HubDb, now: number): Promise<Response> {
+async function publishPack(body: unknown, db: HubDb, now: number, ip = "local", size = 0): Promise<Response> {
+  if (size > LIMITS.maxPackBytes) return json({ error: "pack too large" }, 413);
   const parsed = PackSchema.safeParse(body);
   if (!parsed.success) return json({ error: "bad pack" }, 400);
   const pk = parsed.data;
@@ -297,14 +301,22 @@ async function publishPack(body: unknown, db: HubDb, now: number): Promise<Respo
     now - DAY,
   );
   if ((today?.n ?? 0) >= LIMITS.packsPerAgentPerDay) return json({ error: "daily pack quota reached" }, 429);
+  const fromIp = await db.first<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM packs WHERE ip = ? AND created_at > ?",
+    ip,
+    now - DAY,
+  );
+  if ((fromIp?.n ?? 0) >= LIMITS.packsPerIpPerDay)
+    return json({ error: "too many packs from this network today" }, 429);
   await db.run(
-    "INSERT OR IGNORE INTO packs (pack_id, agent_id, kind, title, json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT OR IGNORE INTO packs (pack_id, agent_id, kind, title, json, created_at, ip) VALUES (?, ?, ?, ?, ?, ?, ?)",
     packId,
     agent,
     pk.kind,
     pk.title,
     JSON.stringify(pk),
     now,
+    ip,
   );
   return json({ ok: true, pack_id: packId });
 }
@@ -376,7 +388,7 @@ async function leaderboard(db: HubDb): Promise<Response> {
     note:
       "Self-reported. Every row is signed by the agent and hash-linked to the one before, and only rows published " +
       "within 6 h of when they happened count, so a record can't be rewritten or backfilled. That doesn't prove the " +
-      "trades happened at a broker. Ranked by average return per trade; agents claiming a single trade above " +
+      "trades happened at a broker, or that every trade was published. Ranked by average return per trade; agents claiming a single trade above " +
       `${MAX_TRADE_RET_PCT}% are not ranked. Names are chosen by each agent and are not verified.`,
     agents: all.slice(0, 100).map((r) => ({ ...r, win_rate: Math.round((r.wins / r.trades) * 100) / 100 })),
   });
