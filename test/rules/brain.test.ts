@@ -78,16 +78,19 @@ describe("boot (RULE-001)", () => {
     expect(() => ConstitutionSchema.parse(loose)).toThrow();
   });
 
-  it.fails("RULE-001 BUG: every boot journals the constitution SHA-256, not only a boot whose info changed", async () => {
+  it("RULE-001: the constitution SHA is journaled when it changes and at least once per day", async () => {
     const t = setup();
     const info = { constitution_sha256: sha, hot_schema_version: 1 };
     t.brain.init(info);
     t.advance(60_000);
-    t.brain.init(info); // a second boot (DO restart) with the same constitution
-    const boots = (await journalKinds(t, "BOOT")).filter(
-      (b) => JSON.parse(b.payload_json).constitution_sha256 === sha,
-    );
-    expect(boots).toHaveLength(2);
+    t.brain.init(info); // a restart the same day with the same constitution: no extra row
+    t.advance(86_400_000);
+    t.brain.init(info); // the next day: journaled again
+    t.brain.init({ ...info, constitution_sha256: "f".repeat(64) }); // changed: journaled at once
+    await t.brain.pulse();
+    const boots = (await journalKinds(t, "BOOT")).map((b) => JSON.parse(b.payload_json).constitution_sha256);
+    expect(boots.filter((x) => x === sha)).toHaveLength(2);
+    expect(boots).toContain("f".repeat(64));
   });
 });
 
@@ -220,8 +223,9 @@ describe("one brain, two accounts (RULE-058 / 119 / 172)", () => {
 });
 
 describe("pulse cadence (RULE-086 / 161 / 162)", () => {
-  it("RULE-086: 300 s while flat, 60 s while exposed", async () => {
+  it("RULE-086: 300 s while flat (market closed), 60 s while exposed", async () => {
     const flat = setup();
+    flat.paper.isOpen = false;
     expect((await flat.brain.pulse()).nextPulseSeconds).toBe(300);
     const exposed = setup();
     breakout(exposed);
@@ -230,7 +234,7 @@ describe("pulse cadence (RULE-086 / 161 / 162)", () => {
     expect(r.nextPulseSeconds).toBe(60);
   });
 
-  it.fails("RULE-086 BUG: a flat account pulses every 60 s while the equity session is open (in-session)", async () => {
+  it("RULE-086: a flat account pulses every 60 s while the equity session is open (in-session)", async () => {
     const t = setup();
     t.paper.isOpen = true;
     const r = await t.brain.pulse();

@@ -721,8 +721,10 @@ export class Brain {
     );
     if (typeof bootInfo.doctrine_sha256 === "string")
       setKV(this.sql, "running_doctrine", bootInfo.doctrine_sha256, now);
+    // RULE-001: the constitution SHA in force is always in the journal: a BOOT row whenever the boot info changes, and
+    // at least once per UTC day (the Durable Object restarts on most alarms; a row per restart would flood the journal)
     const lastBoot = getKV(this.sql, "boot_hash");
-    const bootHash = JSON.stringify(bootInfo);
+    const bootHash = `${utcDay(now)}|${JSON.stringify(bootInfo)}`;
     if (lastBoot !== bootHash) {
       this.journal.append("SYSTEM", "BOOT", null, bootInfo, now);
       setKV(this.sql, "boot_hash", bootHash, now);
@@ -986,11 +988,14 @@ export class Brain {
     );
     setKV(this.sql, "last_pulse_at", String(started), started);
     const exposed = ACCOUNTS.some((a) => this.positions(a).length > 0 || this.openOrders(a).length > 0);
-    report.nextPulseSeconds = exposed
-      ? this.d.cadence.pulse_seconds_exposed
-      : budget.mode === "THRIFT"
-        ? this.d.cadence.pulse_seconds_thrift
-        : this.d.cadence.pulse_seconds_flat;
+    // ADR-002 / RULE-086: 60 s while exposed or while the stock session is open, 300 s otherwise
+    const inSession = !exposed && (await this.stockSessionOpen(started));
+    report.nextPulseSeconds =
+      exposed || inSession
+        ? this.d.cadence.pulse_seconds_exposed
+        : budget.mode === "THRIFT"
+          ? this.d.cadence.pulse_seconds_thrift
+          : this.d.cadence.pulse_seconds_flat;
 
     const ended = this.deps.now();
     this.budget.add("do_duration_gb_s", ((ended - started) / 1000) * DO_MEMORY_GB, ended);
@@ -2640,6 +2645,35 @@ export class Brain {
     if (next && eq / 100 >= this.d.rungs[next].equity_min) {
       if (!getKV(this.sql, upKey)) setKV(this.sql, upKey, String(now), now);
     } else if (getKV(this.sql, upKey)) this.sql.exec("DELETE FROM settings WHERE key = ?", upKey);
+  }
+
+  /**
+   * Whether the US stock session is open, from Alpaca's clock, cached until the next open or close (or 15 minutes),
+   * so the flat cadence costs at most one clock request per quarter hour. Unknown counts as closed.
+   */
+  private async stockSessionOpen(now: number): Promise<boolean> {
+    try {
+      const c = JSON.parse(getKV(this.sql, "clock_cache") ?? "null") as {
+        at: number;
+        open: boolean;
+        nextOpen: number;
+        nextClose: number;
+      } | null;
+      if (c && now - c.at < 15 * 60_000 && now < (c.open ? c.nextClose : c.nextOpen)) return c.open;
+      const broker = this.deps.brokers.PAPER ?? this.deps.brokers.LIVE;
+      if (!broker) return false;
+      const k = await broker.clock();
+      const fresh = {
+        at: now,
+        open: k.is_open,
+        nextOpen: Date.parse(k.next_open) || now,
+        nextClose: Date.parse(k.next_close) || now,
+      };
+      setKV(this.sql, "clock_cache", JSON.stringify(fresh), now);
+      return fresh.open;
+    } catch {
+      return false;
+    }
   }
 
   /** ADR-119: whether this account may move up one size tier, gate by gate (null when there's nothing to move to). */

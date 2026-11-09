@@ -322,7 +322,10 @@ describe("watchlist universe (RULE-221)", () => {
     for (const s of u) expect(s).toMatch(/^[A-Z]+\/USD$/);
   });
 
-  it.fails("RULE-221 BUG: equities_catalyst watches 12 mega-cap equities", () => {
-    expect(strat("EQUITY_CATALYST_COURT_V1")?.universe ?? []).toHaveLength(12);
+  // the 12 are the `equities_catalyst` watchlist; the court strategy's own universe adds ETFs and crypto-linked shares
+  it("RULE-221: equities_catalyst watches 12 mega-cap equities", () => {
+    const w = (d as unknown as { watchlists: Record<string, string[]> }).watchlists.equities_catalyst ?? [];
+    expect(w).toHaveLength(12);
+    expect(new Set(w).size).toBe(12);
   });
 });

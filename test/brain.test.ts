@@ -132,6 +132,7 @@ describe("Brain pulse (simulated Alpaca)", () => {
   });
 
   it("reconciles a flat account and does nothing without a breakout", async () => {
+    t.paper.isOpen = false; // flat and the stock session closed: the slow cadence (ADR-002)
     const r = await t.brain.pulse();
     expect(r.accounts.PAPER?.ok).toBe(true);
     expect(r.contracts).toBe(0);
