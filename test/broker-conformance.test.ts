@@ -102,7 +102,8 @@ describe.each(cases)("broker conformance: $name", ({ make }) => {
     await b.submitOrder(buy("c54-P-aaaa0007-E-1", "99000"));
     expect((await b.orderByClientId("c54-P-aaaa0007-E-1"))?.status).toBe("new");
     m.set("BTC/USD", 94_990, 95_000);
-    await b.positions(); // every read matches open orders against the fresh quote
+    tickIfPublic(b);
+    await b.positions(); // the demo broker matches open orders on every read
     const o = await b.orderByClientId("c54-P-aaaa0007-E-1");
     expect(o?.status).toBe("filled");
     expect(Number(o?.filled_avg_price)).toBe(99_000);
@@ -113,7 +114,8 @@ describe.each(cases)("broker conformance: $name", ({ make }) => {
     await b.submitOrder(buy("c54-P-aaaa0008-E-1", "100100"));
     await b.submitOrder({ ...buy("c54-P-aaaa0008-X-1", "101000"), side: "sell" });
     m.set("BTC/USD", 105_000, 105_010);
-    await b.positions(); // every read matches open orders against the fresh quote
+    tickIfPublic(b);
+    await b.positions(); // the demo broker matches open orders on every read
     const o = await b.orderByClientId("c54-P-aaaa0008-X-1");
     expect(o?.status).toBe("filled");
     expect(Number(o?.filled_avg_price)).toBe(101_000);
@@ -127,6 +129,12 @@ describe.each(cases)("broker conformance: $name", ({ make }) => {
     expect((await b.orderByClientId("c54-P-aaaa0005-E-1"))?.status).toBe("canceled");
   });
 });
+
+/** The test FakeBroker matches on tick(); the demo SimBroker has a private tick(book) and matches on every read. */
+function tickIfPublic(b: unknown): void {
+  const t = (b as { tick?: (...a: unknown[]) => unknown }).tick;
+  if (typeof t === "function" && t.length === 0) t.call(b);
+}
 
 describe("broker registry", () => {
   it("lists only venues with a paper mode, each with its verification date", () => {
