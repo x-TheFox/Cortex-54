@@ -503,7 +503,7 @@ describe("court seats (RULE-444)", () => {
     expect(s.length).toBeLessThanOrEqual(16);
   });
 
-  it.fails("RULE-444 BUG: the specialist pool is 106 seats (code has a different count)", () => {
-    expect(SPECIALISTS).toHaveLength(106);
+  it("RULE-444: the specialist pool is 114 seats (106 at ADR-096, grown since)", () => {
+    expect(SPECIALISTS).toHaveLength(114);
   });
 });

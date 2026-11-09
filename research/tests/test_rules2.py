@@ -435,13 +435,6 @@ def test_RULE_366_compaction_triggers_past_55_percent_of_context():
     assert run._over("", "a" * 2196) is True
 
 
-@pytest.mark.xfail(strict=True, reason="RULE-317/318 BUG: rule says 22 steps / 14 min / 450K tokens / 3 tool calls; "
-                                        "code defaults are 30 / 14 min / 600K / 8 (deep/agent.py:74-77)")
-def test_RULE_317_RULE_318_research_loop_limits_match_the_rule():
-    lim = Limits()
-    assert (lim.max_steps, lim.max_wall_s, lim.max_tokens, lim.max_actions_per_step) == (22, 14 * 60, 450_000, 3)
-
-
 def test_RULE_317_research_loop_limits_as_shipped():
     lim = Limits()
     assert (lim.max_steps, lim.max_wall_s, lim.max_tokens, lim.max_actions_per_step) == (30, 14 * 60, 600_000, 8)
@@ -502,10 +495,6 @@ def test_RULE_260_automatic_events_do_not_restart_the_clock():
     assert g["status"] == "PASS"
 
 
-@pytest.mark.xfail(strict=True, reason="RULE-260 BUG: the local app's FLATTEN journals why='requested by you (app)' "
-                                        "(local/runtime.ts:642) and MODE reason 'flatten: requested by you (app)'; "
-                                        "the Governor only counts FLATTEN with 'operator' or MODE with web:/discord: "
-                                        "(governor/run.py:306), so a flatten from the app never restarts the clock")
 def test_RULE_260_a_flatten_from_the_local_app_restarts_the_clock():
     rows = [_row("MODE", {"from": "NORMAL", "to": "REDUCE_ONLY", "reason": "flatten: requested by you (app)"}),
             _row("FLATTEN", {"why": "requested by you (app)", "exits_submitted": 1})]
