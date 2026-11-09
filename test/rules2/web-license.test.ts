@@ -29,6 +29,7 @@ function brain(): WebBrain {
     resume: () => "resumed",
     setDial: () => "dial",
     unlock: () => "unlocked",
+    promoteRung: () => "promoted",
     flatten: async () => "flattened",
     court: async (s) => s,
     why: (s) => s,

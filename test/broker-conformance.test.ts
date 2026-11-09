@@ -102,8 +102,7 @@ describe.each(cases)("broker conformance: $name", ({ make }) => {
     await b.submitOrder(buy("c54-P-aaaa0007-E-1", "99000"));
     expect((await b.orderByClientId("c54-P-aaaa0007-E-1"))?.status).toBe("new");
     m.set("BTC/USD", 94_990, 95_000);
-    (b as { tick?: () => void }).tick?.();
-    await b.positions();
+    await b.positions(); // every read matches open orders against the fresh quote
     const o = await b.orderByClientId("c54-P-aaaa0007-E-1");
     expect(o?.status).toBe("filled");
     expect(Number(o?.filled_avg_price)).toBe(99_000);
@@ -114,8 +113,7 @@ describe.each(cases)("broker conformance: $name", ({ make }) => {
     await b.submitOrder(buy("c54-P-aaaa0008-E-1", "100100"));
     await b.submitOrder({ ...buy("c54-P-aaaa0008-X-1", "101000"), side: "sell" });
     m.set("BTC/USD", 105_000, 105_010);
-    (b as { tick?: () => void }).tick?.();
-    await b.positions();
+    await b.positions(); // every read matches open orders against the fresh quote
     const o = await b.orderByClientId("c54-P-aaaa0008-X-1");
     expect(o?.status).toBe("filled");
     expect(Number(o?.filled_avg_price)).toBe(101_000);
