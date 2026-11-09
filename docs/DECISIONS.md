@@ -638,7 +638,7 @@ REST and the Jina reader work; NIM `nemotron-3-ultra` answers JSON in ≈3 s; Op
 **Decision:** a micro-harness in `research/cortex_research/deep/` (GitHub Actions, `research.yml` job `dossier`):
 - *Agent loop* (`agent.py`): the model drives — each step it thinks, writes notes (claim + source URL + date + stance)
   and picks up to 3 tool calls, or finishes. It is told today's date and that its memory is stale. The harness only
-  bounds the loop (22 steps, 14 min, 450K tokens), keeps context small (running notebook + latest results), and when
+  bounds the loop (22 steps, 14 min, 450K tokens at first; shipped defaults are 30 steps, 14 min, 600K tokens, 8 tool calls per step — research/cortex_research/deep/agent.py), keeps context small (running notebook + latest results), and when
   the budget ends makes one write-up call from the notebook.
 - *Tools* (`tools.py`, read-only): web_search, news_search, read_url (direct fetch, Jina fallback; local addresses
   refused), wikipedia, sec_filings (EDGAR), market_snapshot and company_news (Alpaca, LAB key).
@@ -1300,7 +1300,7 @@ further, may use read-only tools (calc, evidence, web/news search, read a page, 
 the hearing ends when one full round rests (NO_OBJECTION, shown as courtroom phrasing), the bull withdraws, or at the
 hard cutoff (30 min wrap-up call, 35 min cutoff; the Clef jury rules on the record as it stands). The record is compacted
 automatically. Core seats: bull, bear, quant, risk, macro, Devil's Advocate, Execution & Fee Auditor, Evidence Clerk; up
-to 6 specialists from a pool of 106, shortlisted by the case and picked by Clef. Open court runs in the background in
+to 6 specialists from a pool of 106 (114 by 2026-11-09), shortlisted by the case and picked by Clef. Open court runs in the background in
 the app (never inside a pulse) and the next pulse hands the record to the jury and routes; the cloud brain keeps the
 bounded hearing. An OS power assertion keeps the computer awake during hearings (Settings: hearings / always / never).
 

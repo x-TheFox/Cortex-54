@@ -122,6 +122,15 @@ export function jobFor(
   };
 }
 
+/** RULE-439: research jobs never need GitHub credentials, so they don't inherit them from the app's environment. */
+const NOT_FOR_JOBS =
+  /^(GITHUB_TOKEN|GH_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_PAT|CLOUDFLARE_API_TOKEN|WHOP_API_KEY)$/;
+export function childEnv(env: NodeJS.ProcessEnv): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(env)) if (v !== undefined && !NOT_FOR_JOBS.test(k)) out[k] = v;
+  return out;
+}
+
 export class LocalJobs implements WorkflowDispatcher {
   private readonly running = new Map<string, ChildProcess>();
   readonly log: { at: number; key: string; event: string }[] = [];
@@ -144,7 +153,7 @@ export class LocalJobs implements WorkflowDispatcher {
     const out = createWriteStream(join(logs, `${spec.key.replace(/[^a-z0-9-]/gi, "_")}.log`), { flags: "a" });
     out.write(`\n=== ${new Date().toISOString()} ${spec.cmd} ${spec.args.join(" ")}\n`);
     const child = this.spawner(spec.cmd, spec.args, {
-      env: { ...process.env, ...spec.env },
+      env: { ...childEnv(process.env), ...spec.env },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout?.pipe(out);

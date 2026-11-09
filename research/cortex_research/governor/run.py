@@ -304,8 +304,8 @@ def gate_status(journal: list[dict], trades: list[dict], rejections: list[dict],
         p = jload(r["payload_json"], {}) or {}
         k = r["kind"]
         if k in ("KILL_SEEN", "COURT_REQUEST", "RESET") or (k == "UNLOCK" and p.get("by") != "auto") or (k == "DIAL") or (
-            k == "MODE" and ("discord:" in str(p.get("reason", "")) or "web:" in str(p.get("reason", "")))
-        ) or (k == "FLATTEN" and "operator" in str(p.get("why", ""))):
+            k == "MODE" and any(t in str(p.get("reason", "")) for t in ("discord:", "web:", "requested by you"))
+        ) or (k == "FLATTEN" and any(t in str(p.get("why", "")) for t in ("operator", "requested by you"))):
             interventions.append(r["ts"])
     since = max([min(boots)] + interventions) if boots else now
     days = (now - since) / 86_400_000
