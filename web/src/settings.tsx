@@ -923,6 +923,12 @@ export function ModelsSection({ s, save, saving }: { s: SettingsView; save: Save
         limits last longer) and falls back to the next when one fails. <b>Two or more models</b> from
         different companies work best.
       </p>
+      <p className="cost">
+        Free tiers come with the provider's terms. Google's free Gemini tier may use your prompts to improve
+        its models and isn't offered to people in the EU, EEA, Switzerland or the UK: use a paid Gemini key
+        there, or another provider. Use keys from your own account only; making extra accounts to raise free
+        limits breaks most providers' terms. Savant sends models news and market data, never your broker keys.
+      </p>
       <PoolStatus s={s} />
       {single && (
         <label className="toggle warn">

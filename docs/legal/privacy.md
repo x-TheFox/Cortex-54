@@ -45,7 +45,7 @@ Savant connects from your computer directly to services you configure: your brok
 providers, Cloudflare Workers AI, ntfy (phone alerts), Discord, market-data sources and websites the research desk
 reads. They receive what each connection needs (for example AI providers receive the prompts, which include market
 data and news; ntfy receives alert text, which may include positions and P&L). Their own privacy policies apply.
-Choose providers you trust; some free AI tiers may use prompts for training. To read some web pages the research
+Choose providers you trust; some free AI tiers may use prompts for training (Google's free Gemini tier does, and Google doesn't offer it to people in the EU, EEA, Switzerland or the UK). Savant sends AI models news, market data and its own reasoning, never your broker keys or licence key. To read some web pages the research
 desk uses a reader service (r.jina.ai), which sees the address of each page it fetches, never your keys or account.
 
 ## Legal bases, retention and your rights
