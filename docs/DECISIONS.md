@@ -1578,22 +1578,18 @@ fails CI until the version is bumped or, for a change that only lowers risk, the
 ratification trades); `test/risk-rules.test.ts`.
 **Rollback.** Revert the commit; LIVE then trades on its old ratification after an update (not recommended).
 
-## ADR-118 — Windows installers signed with Azure Artifact Signing (2026-11-09)
+## ADR-118 — Windows code signing deferred (2026-11-09)
 **Context.** Unsigned Windows installers meet SmartScreen's "Windows protected your PC → More info → Run anyway"
-(round 1 INS-01, BLINDSPOTS §1). The operator now has an Azure Artifact Signing account ("Savant", Basic tier, Korea
-Central) and asked for code signing to be set up. This is a paid service the operator chose; it is optional and the
-release still builds without it (the $0 rule keeps binding every default).
-**Decision.** The release workflow's Windows job installs `artifact-signing-cli` 0.12.0 and gives Tauri a
-`bundle.windows.signCommand`, so the app executable, bundled binaries and both installers are Authenticode-signed — only
-when all of `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` (secrets) and `AZURE_SIGNING_ENDPOINT`,
-`AZURE_SIGNING_ACCOUNT`, `AZURE_CERT_PROFILE` (variables) are set; otherwise the installers ship unsigned as before. The
-CI identity is a service principal (`savant-release-signing`) with only the "Artifact Signing Certificate Profile
-Signer" role, scoped to the signing account. The MSIX stays unsigned (its publisher must equal the certificate subject;
-see scripts/msix.ts) until the certificate profile's subject is known.
-**Operator step.** Complete identity validation in the Azure portal (Artifact Signing account → Identity validation),
-create a Public Trust certificate profile, and set the repository variable `AZURE_CERT_PROFILE` to its name. Until then
-Windows builds stay unsigned. The service principal's secret expires after one year (renew with
-`az ad app credential reset`).
+(round 1 INS-01, BLINDSPOTS §1). An Azure Artifact Signing account ("Savant", Basic tier) and a CI service principal with
+only the "Artifact Signing Certificate Profile Signer" role were created, but identity validation and a certificate
+profile were never completed.
+**Decision.** Withdrawn by the operator on 2026-11-09 ("scrapping code signing for now"). The release workflow has no
+Windows signing step; Windows installers ship unsigned as before and the download page keeps the "More info → Run anyway"
+note. Nothing in Azure was deleted.
+**To revive.** Complete identity validation, create a Public Trust certificate profile, and add a Windows step that
+installs `artifact-signing-cli` and sets `bundle.windows.signCommand` (the shape is in git history on `release/finish`).
+The repository secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_CLIENT_SECRET` and variables
+`AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT` are already set and unused; the secret expires after one year.
 
 ## ADR-119 — Size tiers move up only when the owner ratifies a passed gate (2026-11-09)
 **Context.** SAV-ENG-003 follow-up. Rungs (size tiers) only ever moved down. ADR-107 starts an adopted account on the

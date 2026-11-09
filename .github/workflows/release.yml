@@ -145,26 +145,6 @@ jobs:
             if [ -n "${!v}" ]; then { echo "$v<<__C54__"; echo "${!v}"; echo "__C54__"; } >> "$GITHUB_ENV"; n=$((n+1)); fi
           done
           echo "$n of 6 Apple values set (6 = signed and notarized; 0 = unsigned)"
-      - name: Windows code signing (Azure Artifact Signing; only when configured)
-        if: startsWith(matrix.os, 'windows')
-        shell: bash
-        env:
-          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
-          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
-          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
-          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
-          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
-          AZURE_CERT_PROFILE: ${{ vars.AZURE_CERT_PROFILE }}
-        run: |
-          # every value must be present, or the installers ship unsigned as before (SmartScreen shows "More info")
-          for v in AZURE_CLIENT_ID AZURE_CLIENT_SECRET AZURE_TENANT_ID AZURE_SIGNING_ENDPOINT AZURE_SIGNING_ACCOUNT AZURE_CERT_PROFILE; do
-            if [ -z "${!v}" ]; then echo "$v not set: Windows installers stay unsigned"; exit 0; fi
-          done
-          cargo install artifact-signing-cli --version 0.12.0 --locked
-          for v in AZURE_CLIENT_ID AZURE_CLIENT_SECRET AZURE_TENANT_ID AZURE_SIGNING_ENDPOINT AZURE_SIGNING_ACCOUNT AZURE_CERT_PROFILE; do
-            echo "$v=${!v}" >> "$GITHUB_ENV"
-          done
-          echo "WINDOWS_SIGN=1" >> "$GITHUB_ENV"
       # ADR-089: uv compiles the research package to bytecode for the shipped build
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - run: pnpm install --frozen-lockfile
@@ -178,17 +158,11 @@ jobs:
             const e = process.env;
             const signed = Boolean(e.TAURI_SIGNING_PRIVATE_KEY);
             const bundle = { createUpdaterArtifacts: signed };
-            // Windows: Tauri runs this on the app exe, the bundled binaries and the installers (%1 = the file)
-            if (e.WINDOWS_SIGN === "1")
-              bundle.windows = {
-                signCommand: `artifact-signing-cli -e ${e.AZURE_SIGNING_ENDPOINT} -a ${e.AZURE_SIGNING_ACCOUNT} -c ${e.AZURE_CERT_PROFILE} -d Savant %1`,
-              };
             require("fs").writeFileSync("desktop/src-tauri/tauri.release.conf.json", JSON.stringify({
               version: e.CORTEX_VERSION,
               bundle,
             }));
             console.log(signed ? "signed updater bundles" : "no TAURI_SIGNING_PRIVATE_KEY: installers only");
-            if (e.WINDOWS_SIGN === "1") console.log("Windows: Authenticode signing with Azure Artifact Signing");
           '
       - name: Build the app
         shell: bash
