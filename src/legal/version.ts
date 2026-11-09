@@ -3,4 +3,4 @@
  * first launch (ADR-087). Bump it whenever any of those documents changes in substance: the app then asks again and
  * holds new entries until the user accepts.
  */
-export const TERMS_VERSION = "2026-11-05"; // audit 2026-11-05: "Where Savant is offered" (LEGAL_STRATEGY.md)
+export const TERMS_VERSION = "2026-11-09"; // finish pass: refunds with no conditions, EU withdrawal route, contact page

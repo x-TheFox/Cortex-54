@@ -84,6 +84,15 @@ describe("simulated results on the site (SAV-MKT-002)", () => {
     expect(text).toMatch(/not investment advice/);
     expect(html).toContain("%%RESULT_EDGE%%"); // return per worst drop, generated from results.json
   });
+  it("the results switch (off by default) removes the whole exhibit and every result token", async () => {
+    const { resultsSwitch } = await import("../landing/vite.config.ts");
+    const off = resultsSwitch(html, false);
+    expect(off).not.toMatch(/%%RESULT_|Exhibit C|results:start|\/docs\/results\//);
+    expect(off.replace(/<[^>]+>/g, " ")).not.toMatch(/\d+(\.\d+)?\s?%\s*(a year|in the period)/i);
+    const on = resultsSwitch(html, true);
+    expect(on).toContain("%%RESULT_ROWS%%");
+    expect(on).not.toContain("results:start");
+  });
   it("never puts a return figure in the hero", () => {
     const hero = html.slice(0, html.indexOf("</header>", html.indexOf('class="hero')) + 1 || 4000);
     expect(hero).not.toMatch(/\d+(\.\d+)?\s?%\s*(a year|\/yr|annual|CAGR|returns?)/i);

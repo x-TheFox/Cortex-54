@@ -117,10 +117,11 @@ ${body}
 `;
 }
 
-export function buildDocs(src: string, out: string): string[] {
+export function buildDocs(src: string, out: string, skip: string[] = []): string[] {
   const pages = readdirSync(src)
     .filter((f) => f.endsWith(".md"))
-    .map((f) => f.replace(/\.md$/, ""));
+    .map((f) => f.replace(/\.md$/, ""))
+    .filter((p) => !skip.includes(p));
   const rendered = Object.fromEntries(
     pages.map((p) => [p, render(readFileSync(join(src, `${p}.md`), "utf8"))]),
   );

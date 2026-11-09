@@ -10,20 +10,33 @@ import { join } from "node:path";
 import { buildDocs } from "./build-docs.ts";
 import { buildLegal, page } from "./build-legal.ts";
 
+/**
+ * Decision (finish brief §4): no performance numbers on the public site until counsel answers LEGAL_STRATEGY §5. The
+ * results exhibit, the method page and results.json ship only when SAVANT_RESULTS=on; production builds leave it off
+ * (docs/RESULTS_POLICY.md says when and how to turn it on).
+ */
+const RESULTS_ON = process.env.SAVANT_RESULTS === "on";
+
 const run = (args: string[]) => execFileSync("pnpm", ["exec", ...args], { stdio: "inherit" });
 
 run(["vite", "build", "--config", "landing/vite.config.ts"]);
 run(["vite", "build", "--config", "web/vite.demo.config.ts", "--outDir", "../landing-dist/demo"]);
 for (const f of ["landing-dist/demo/_headers", "landing-dist/demo/sw.js"]) if (existsSync(f)) rmSync(f);
 buildLegal(["landing-dist/legal"]); // ADR-087: terms, EULA, privacy, refunds, risk
-buildDocs("landing/docs", "landing-dist/docs"); // ADR-093: install guide and help
+buildDocs("landing/docs", "landing-dist/docs", RESULTS_ON ? [] : ["results"]); // ADR-093: install guide and help
+if (!RESULTS_ON) rmSync("landing-dist/results.json", { force: true });
 // and the third-party notices, the same file every installer ships
 const tp = join(mkdtempSync(join(tmpdir(), "savant-tp-")), "THIRD_PARTY_NOTICES.md");
 execFileSync("pnpm", ["exec", "tsx", "scripts/third-party.ts", tp], { stdio: "inherit" });
 writeFileSync("landing-dist/legal/third-party.html", page(readFileSync(tp, "utf8")).html);
-// ADR-090: Vercel serves landing-dist as a static site; its headers, redirects and rewrites travel with it. Downloads
-// and updates go to the savant-downloads Worker (ADR-094), which knows where the release files are stored.
+// ADR-121: Cloudflare Workers static assets serve landing-dist (workers/site keeps the old vercel.json redirects,
+// rewrites and headers). vercel.json still travels along so the old Vercel project can be redeployed as a rollback,
+// but the Worker never serves it.
 copyFileSync("landing/vercel.json", "landing-dist/vercel.json");
+writeFileSync("landing-dist/.assetsignore", "vercel.json\n.assetsignore\n");
+console.log(
+  RESULTS_ON ? "results exhibit ON (SAVANT_RESULTS=on)" : "results exhibit off (no performance numbers)",
+);
 if (!existsSync("landing-dist/index.html") || !existsSync("landing-dist/demo/index.html")) {
   throw new Error("landing build incomplete");
 }

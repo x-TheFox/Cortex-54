@@ -1,12 +1,12 @@
 ---
 title: Savant — Terms of Service
-version: 2
-effective: 2026-11-05
+version: 3
+effective: 2026-11-09
 ---
 
 # Terms of Service
 
-**Version 1 · effective 27 October 2026**
+**Version 3 · effective 9 November 2026**
 
 These terms are an agreement between you and the publisher of Savant ("we", "us"). They cover the Savant desktop
 app, the Cortex agent inside it, the licence server, the website and any updates (together, "Savant"). By
@@ -62,8 +62,11 @@ plan is active. Demo mode can be used free of charge.
   terms and privacy policy also apply to your purchase.
 - Paid plans renew automatically (monthly or yearly) until you cancel. Each paid plan starts with a **7-day free
   trial** (one per customer); you are charged when the trial ends unless you cancel before.
-- You can cancel any time from your Whop orders. Cancellation stops future renewals; access continues to the end of
-  the period you paid for.
+- You can cancel any time from your account at getsavant.pro/account (or your Whop orders). Cancellation stops future
+  renewals; access continues to the end of the period you paid for.
+- If you are a consumer in the EU or UK you can withdraw from the contract with the **Withdraw from contract here**
+  button on your account page or at getsavant.pro/contact; you get a reference and a timestamped receipt at once (see
+  the Refund Policy).
 - Refunds are described in the [Refund Policy](refunds.html).
 - We may change prices for future periods with at least 14 days' notice; you can cancel before the change applies.
 - **Founder edition.** A subscription started at Founder edition (launch) pricing keeps that price for as long as it
@@ -131,5 +134,5 @@ rights you can't waive.
 
 ## 15. Contact
 
-Questions or notices: email **sam@getsavant.pro**, or message the Savant support chat on Whop (from your Whop orders
-page).
+Questions or notices: email **sam@getsavant.pro**, or use the form at getsavant.pro/contact (or **Help → Contact us**
+in the app).

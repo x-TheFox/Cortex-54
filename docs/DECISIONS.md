@@ -1621,3 +1621,20 @@ registration number or address is invented. Every mark is unregistered until cou
 (`docs/TRADEMARK_DOCKET.md`), so no ® anywhere.
 **Rollback.** Remove the badges; the plain headings underneath already stand on their own.
 
+## ADR-121 — getsavant.pro moves to Cloudflare; public results behind one switch, off (2026-11-09)
+**Context.** The site ran on Vercel's Hobby plan, whose terms forbid commercial use (audit W5-P-001); the DNS zone is
+already on Cloudflare. Separately, the operator decided that the public site shows no performance numbers until
+counsel answers LEGAL_STRATEGY §5, and the load report found `/updates/latest.json` fetched from GitHub on every request.
+**Decision.** The site is served by a new Worker `savant-site` (`workers/site/`) on Workers static assets (free,
+commercial use allowed): `landing-dist/` as assets with `auto-trailing-slash` (so `/demo` and `/legal` no longer
+break relative links, W4-B), the old `vercel.json` behaviour in a small Worker that runs first (www → apex, `/download`
+and `/buy` redirects, `/api`, `/hub`, `/updates` and `/downloads.json` through service bindings so the visitor's IP
+still reaches the rate limits, the same security headers plus `frame-ancestors 'self'`). A buyer-journey counter writes
+one Workers Analytics Engine point per view of a journey page (step, country, internal/external referrer; no cookie, no
+IP, no user agent), which answers "where do buyers drop off" for free. `pnpm deploy:landing` now deploys this Worker.
+The results exhibit, `/docs/results/` and `/results.json` ship only with `SAVANT_RESULTS=on`; production builds leave it
+off (`docs/RESULTS_POLICY.md`). The downloads Worker keeps each release's `latest.json` at the edge by tag. The old
+Vercel project is left in place (not deleted) as the rollback.
+**Rollback.** Point the apex and www DNS records back at Vercel and redeploy `landing-dist` there (`vercel.json` still
+travels in the build).
+

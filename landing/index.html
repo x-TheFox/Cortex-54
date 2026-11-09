@@ -59,7 +59,7 @@
             <span class="line"><span><em>Let code decide.</em></span></span>
           </h1>
           <p class="lede hero-lede">
-            Savant trades on its own, on an account of any size — ten dollars or ten figures. Language models find ideas and fight over them — an
+            Savant trades on its own, on an account of the size you choose: stocks from a few dollars, crypto from %%CRYPTO_MIN%%. Language models find ideas and fight over them — an
             advocate, a prosecutor from a different model family, a panel and a judge. Then plain code sizes the trade,
             eight rules no model can change decide what is allowed, and a kill switch sits outside all of it.
           </p>
@@ -387,10 +387,12 @@
 
         <div class="rungs" data-reveal>
           <div class="rungs-head">
-            <h3>Ten dollars or ten figures. <em>Same rules.</em></h3>
+            <h3>Small account or large. <em>Same rules.</em></h3>
             <p>
               Every limit is a share of the account, and the share shrinks as the account grows. The top rung has no
-              ceiling: at very large sizes, market liquidity — not the software — is what sets the limit.
+              ceiling: at very large sizes, market liquidity — not the software — is what sets the limit. Crypto needs at
+              least %%CRYPTO_MIN%%: below that, the exchange's smallest order would force trades bigger than these rules
+              allow, so a smaller account trades stocks only.
             </p>
           </div>
           <div class="table-wrap rungs-table">
@@ -584,6 +586,7 @@
           </ul>
         </div>
 
+        <!-- results:start -->
         <div class="exhibit lab results" data-reveal>
           <p class="exhibit-tag">Exhibit C · the replays</p>
           <h3>Steady in good years and bad.</h3>
@@ -622,6 +625,7 @@
             Method, run records and every assumption: <a href="/docs/results/">results method</a>.
           </p>
         </div>
+        <!-- results:end -->
       </section>
 
       <!-- ─────────────────────────── VIII · YOURS ─────────────────────────── -->
@@ -676,29 +680,28 @@
         </ol>
 
         <div class="plans" id="pricing">
-          <p class="plans-edition">%%EDITION%% · launch pricing, for a limited time</p>
+          <p class="plans-edition">%%EDITION%% · launch pricing</p>
           <h3 class="plans-title">One app, every platform. <em>Start with %%TRIAL_DAYS%% days free.</em></h3>
           <p class="plans-lede">
             You're early. This is the %%EDITION%%: Savant has just launched, and there will be rough edges while we
             smooth them out. Founders get a direct line to us and fixes shipped fast.
           </p>
           <p class="plans-lock">
-            <b>Founder pricing is yours for good.</b> Once Savant is settled and stable, the %%EDITION%% closes and
-            prices go up for new customers. Founders keep the price they joined at, permanently, for as long as their
-            subscription stays active, as thanks for backing us first.
+            <b>Founder pricing is yours for good.</b> There is no deadline. If prices for new customers change later,
+            founders keep the price they joined at for as long as their subscription stays active.
           </p>
           <div class="plans-grid" id="get">
             <article class="plan" data-reveal>
               <p class="plan-name">Demo</p>
               <p class="plan-price">Free</p>
-              <p>The full app on simulated money and live crypto prices. No broker account, no card.</p>
-              <a class="btn btn-line" href="%%CHECKOUT_DEMO%%" rel="noopener">Download the demo</a>
+              <p>The full app on simulated money and live crypto prices. No broker account, no card, no sign-up.</p>
+              <a class="btn btn-line" href="/docs/install/">Download the demo</a>
             </article>
             <article class="plan plan-main" data-reveal>
               <p class="plan-name">Yearly · %%EDITION%%</p>
               <p class="plan-price">%%PRICE_YEARLY%%<span> a year</span></p>
               <p class="plan-tax">Plus local tax where it applies, shown at checkout before you pay.</p>
-              <p>Paper and live trading, every update, every platform. About 29% less than paying monthly.</p>
+              <p>Paper and live trading, every update, every platform. %%YEARLY_SAVING%% less than paying monthly for a year.</p>
               <a class="btn btn-ink" href="%%CHECKOUT_YEARLY%%" data-checkout-plan rel="noopener">Start %%TRIAL_DAYS%% days free <span aria-hidden="true">→</span></a>
             </article>
             <article class="plan" data-reveal>
@@ -712,7 +715,7 @@
           <p class="fine get-fine">
             Checkout and payments are handled by Whop; your plan, computers and downloads live in
             <a href="/account/">your account</a> here. You aren't charged during the trial
-            (one trial per customer); cancel before it ends and you pay nothing. A full refund within 14 days of any charge, no questions
+            (one trial per customer); cancel before it ends and you pay nothing. A full refund of any charge within 14 days of that charge, no questions asked
             (<a href="./legal/refunds.html">refund policy</a>). Prices in USD. Sales tax, VAT or GST is added at checkout where your country requires it.
           </p>
           <p class="fine get-fine">

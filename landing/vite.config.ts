@@ -112,6 +112,21 @@ function resultEdge(): string {
   const [btc, spy] = p.benchmarks;
   return `For each 1% of its worst drop, Savant earned ${x(p.savant_1k)}% a year in ${esc(p.label)}${btc ? `; holding Bitcoin, ${x(btc)}%` : ""}${spy ? `; the S&amp;P 500, ${x(spy)}%` : ""}. In the 2018–2022 bear years Bitcoin fell ${drop(RESULTS.periods[0]?.benchmarks[0]?.max_drop ?? 0)} at its worst; Savant ${drop(RESULTS.periods[0]?.savant_1k.max_drop ?? 0)}.`;
 }
+/** ADR-112: the smallest account the crypto breakout trades (doctrine), shown wherever the site talks account size. */
+function cryptoMin(): string {
+  const mins = DOCTRINE.strategies
+    .filter((x) => x.arena === "CRYPTO" && x.status === "ACTIVE")
+    .map((x) => (x as { min_equity_usd?: number }).min_equity_usd ?? 0);
+  const m = Math.max(0, ...mins);
+  if (!m) throw new Error("landing: no crypto minimum in doctrine (ADR-112)");
+  return `$${m.toLocaleString("en-US")}`;
+}
+/** Yearly vs twelve monthly payments, from the prices in checkout.ts (never typed). */
+function yearlySaving(): string {
+  const n = (s: string) => Number(s.replace(/[^0-9.]/g, ""));
+  const save = 1 - n(PLANS.yearly.price) / (12 * n(PLANS.monthly.price));
+  return `About ${Math.round(save * 100)}%`;
+}
 function strategyCounts(): { active: number; lab: number } {
   const ss = DOCTRINE.strategies.filter((x) => x.arena !== "OPTIONS");
   return {
@@ -149,6 +164,8 @@ function tokens(): Record<string, string> {
     CHECKOUT_YEARLY: esc(PLANS.yearly.url),
     CHECKOUT_DEMO: esc(PLANS.demo.url),
     TRIAL_DAYS: String(TRIAL_DAYS),
+    CRYPTO_MIN: cryptoMin(),
+    YEARLY_SAVING: yearlySaving(),
     ORDERS_URL: esc(ORDERS_URL),
     RUNG_ROWS: rungRows(),
     CONSTITUTION_ARTICLES: constitutionHtml(),
@@ -199,12 +216,20 @@ function tokens(): Record<string, string> {
   };
 }
 
+/** The results switch (scripts/build-landing.ts): off strips the exhibit between the results markers. */
+export const RESULTS_ON = process.env.SAVANT_RESULTS === "on";
+export function resultsSwitch(html: string, on = RESULTS_ON): string {
+  return on
+    ? html.replace(/<!-- results:(?:start|end) -->\n?/g, "")
+    : html.replace(/<!-- results:start -->[\s\S]*?<!-- results:end -->\n?/g, "");
+}
+
 function fromConfig(): Plugin {
   return {
     name: "cortex-config-tokens",
     transformIndexHtml(html) {
       const t = tokens();
-      const out = html.replace(/%%([A-Z0-9_]+)%%/g, (m, k: string) => t[k] ?? m);
+      const out = resultsSwitch(html).replace(/%%([A-Z0-9_]+)%%/g, (m, k: string) => t[k] ?? m);
       const left = out.match(/%%[A-Z0-9_]+%%/g);
       if (left) throw new Error(`landing: unknown config tokens ${left.join(", ")}`);
       return out;
