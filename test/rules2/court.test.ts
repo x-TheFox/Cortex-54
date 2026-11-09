@@ -484,3 +484,22 @@ describe("research desk timing (RULE-321, 322, 367, 398)", () => {
     expect((await t.brain.pulse()).courtContracts).toBe(1);
   });
 });
+
+describe("stale quotes stop the court (RULE-343)", () => {
+  it("RULE-343: a case whose quote went stale is refused at Tier 0 before any LLM call", async () => {
+    const { r, calls, t } = await court({
+      beforePulse: (x) => {
+        // the clock moves 10 min without fresh quotes: the BTC quote is now older than the 180 s cap
+        x.setNow(x.now() + 10 * 60_000);
+      },
+    });
+    expect(r.courtContracts).toBe(0);
+    expect(calls).toHaveLength(0);
+    expect(rows(t, "SELECT * FROM journal WHERE kind = 'COURT'")).toHaveLength(0);
+    const why = rows<{ stage: string; reason_codes: string }>(
+      t,
+      "SELECT stage, reason_codes FROM rejections",
+    );
+    expect(why.some((w) => /stale/i.test(w.reason_codes))).toBe(true);
+  });
+});

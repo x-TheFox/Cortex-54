@@ -446,3 +446,67 @@ def test_RULE_317_research_loop_limits_as_shipped():
     lim = Limits()
     assert (lim.max_steps, lim.max_wall_s, lim.max_tokens, lim.max_actions_per_step) == (30, 14 * 60, 600_000, 8)
     assert DEPTHS["deep"].max_wall_s + DEPTHS["deep"].deep_wall_s == 128 * 60
+
+
+# ------------------------------------------------------------------------------------------------ setup screeners
+
+
+def test_RULE_257_screener_hits_need_score_70():
+    from cortex_research import screeners as SC
+
+    assert SC.MIN_SCORE == 70
+    rep = {"candidates": [
+        {"symbol": "SOLUSD", "setup_score": 69, "state": "ACTIONABLE_DAY1", "date": "2026-10-21"},
+        {"symbol": "SOLUSD", "setup_score": 70, "state": "ACTIONABLE_DAY1", "date": "2026-10-22"},
+        {"symbol": "SOLUSD", "setup_score": 95, "state": "REJECTED", "date": "2026-10-23"},
+    ]}
+    out = SC.candidates("stockbee-momentum-burst-screener", rep, {"SOLUSD": "SOL/USD"}, 1)
+    assert [c["score"] for c in out] == [70]
+    assert out[0]["symbol"] == "SOL/USD"
+
+
+# ---------------------------------------------------------------------------------- the 30-day autonomous clock
+
+
+def _gate_days(journal):
+    from cortex_research.governor.run import gate_status
+
+    now = 40 * DAY
+    rows = [{"kind": "BOOT", "ts": 0, "account": "SYSTEM", "payload_json": "{}"}] + journal
+    g = next(x for x in gate_status(rows, [], [], None, 0, now) if x["criterion"].startswith("(b) ≥30 days"))
+    return g
+
+
+def _row(kind, payload, ts=20 * DAY, account="PAPER"):
+    return {"kind": kind, "ts": ts, "account": account, "payload_json": json.dumps(payload)}
+
+
+@pytest.mark.parametrize("row", [
+    _row("KILL_SEEN", {}),
+    _row("COURT_REQUEST", {"by": "web:local"}),
+    _row("RESET", {"by": "op"}),
+    _row("UNLOCK", {"by": "web:local", "postmortem": "x" * 60}),
+    _row("DIAL", {"stop": 2, "by": "web:local"}),
+    _row("MODE", {"from": "NORMAL", "to": "PAUSED", "reason": "paused by web:local"}),
+    _row("MODE", {"from": "NORMAL", "to": "PAUSED", "reason": "paused by discord:42"}),
+    _row("FLATTEN", {"why": "operator web:42", "exits_submitted": 0}),  # cloud path (AgentCortexDO.flatten)
+])
+def test_RULE_260_every_operator_control_restarts_the_30_day_clock(row):
+    g = _gate_days([row])
+    assert g["status"] == "FAIL" and g["value"].startswith("20.0 days")
+
+
+def test_RULE_260_automatic_events_do_not_restart_the_clock():
+    g = _gate_days([_row("UNLOCK", {"by": "auto", "postmortem": "x"}),
+                    _row("MODE", {"from": "NORMAL", "to": "REDUCE_ONLY", "reason": "budget"})])
+    assert g["status"] == "PASS"
+
+
+@pytest.mark.xfail(strict=True, reason="RULE-260 BUG: the local app's FLATTEN journals why='requested by you (app)' "
+                                        "(local/runtime.ts:642) and MODE reason 'flatten: requested by you (app)'; "
+                                        "the Governor only counts FLATTEN with 'operator' or MODE with web:/discord: "
+                                        "(governor/run.py:306), so a flatten from the app never restarts the clock")
+def test_RULE_260_a_flatten_from_the_local_app_restarts_the_clock():
+    rows = [_row("MODE", {"from": "NORMAL", "to": "REDUCE_ONLY", "reason": "flatten: requested by you (app)"}),
+            _row("FLATTEN", {"why": "requested by you (app)", "exits_submitted": 1})]
+    assert _gate_days(rows)["status"] == "FAIL"
