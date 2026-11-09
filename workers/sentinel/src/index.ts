@@ -72,11 +72,21 @@ async function alert(env: SentinelEnv, content: string): Promise<void> {
   }).catch(() => undefined);
 }
 
+/**
+ * The sentinel's own copy of the kill (ADR-088): its STATE namespace when bound, otherwise a key of its own in FLAGS
+ * (SAV-OPS-003: STATE was never bound, so the copy silently didn't exist). Deleting the shared "killed" key alone
+ * doesn't clear it; only the sentinel's re-arm does.
+ */
+function own(env: SentinelEnv): { kv: KVNamespace; key: string } {
+  return env.STATE ? { kv: env.STATE, key: "killed" } : { kv: env.FLAGS, key: "sentinel_killed" };
+}
+
 /** Cancel all orders and close all positions on the given accounts, then set the kill flag. */
 async function killAll(env: SentinelEnv, accounts: Acct[], by: string, reason: string): Promise<string> {
   const record = JSON.stringify({ at: Date.now(), by, reason, accounts });
   await env.FLAGS.put("killed", record);
-  await env.STATE?.put("killed", record);
+  const o = own(env);
+  await o.kv.put(o.key, record);
   const results: string[] = [];
   for (const a of accounts) {
     if (!creds(env, a)) {
@@ -186,18 +196,20 @@ async function enforceKill(env: SentinelEnv, raw: string, now: number): Promise<
 async function rearm(env: SentinelEnv): Promise<string | null> {
   const prev = await env.FLAGS.get("killed");
   await env.FLAGS.delete("killed");
-  await env.STATE?.delete("killed");
+  const o = own(env);
+  await o.kv.delete(o.key);
   return prev;
 }
 
 async function cron(env: SentinelEnv, now: number): Promise<void> {
   let flag = await env.FLAGS.get("killed");
-  if (flag === null && env.STATE) {
+  if (flag === null) {
     // audit F-A5-03: the shared flag vanished while the sentinel's own record says killed → restore it
-    const own = await env.STATE.get("killed");
-    if (own !== null) {
-      await env.FLAGS.put("killed", own);
-      flag = own;
+    const o = own(env);
+    const mine = await o.kv.get(o.key);
+    if (mine !== null) {
+      await env.FLAGS.put("killed", mine);
+      flag = mine;
       await alert(
         env,
         "🚨 SENTINEL: the kill flag was removed without a re-arm; restored it. Check the brain.",

@@ -124,14 +124,14 @@ describe("heartbeat watchdog (ARCHITECTURE s12: older than STALE_ALERT_MINUTES (
     expect(w.alerts.some((a) => a.includes("heartbeat missing"))).toBe(true);
   });
 
-  // BUG: age=Infinity fails `age < staleAfter + 1`, so the first alert waits for a minute%15===0 slot (<=15 min late)
+  // SAV-OPS-005 (fixed): an unreachable brain has infinite age and used to miss the one-minute alert window
   it("alerts when the health fetch fails (brain unreachable) (SAV-OPS-005 fixed)", async () => {
     w.health = null;
     await tick(baseEnv());
     expect(w.alerts.some((a) => a.includes("heartbeat missing"))).toBe(true);
   });
 
-  // BUG: same Infinity-age gap as above (workers/sentinel/src/index.ts cron(), the `age >= staleAfter && age < staleAfter + 1` test)
+  // SAV-OPS-005 (fixed): same infinite-age case for a brain that never pulsed
   it("alerts when the brain has never pulsed (last_pulse_at null) (SAV-OPS-005 fixed)", async () => {
     w.health = { last_pulse_at: null };
     await tick(baseEnv());
@@ -257,6 +257,17 @@ describe("kill flag integrity (audit F-A5-03, W1-10)", () => {
     await state.put("killed", JSON.stringify({ at: 1, by: "x", reason: "r", accounts: [] }));
     await tick(env);
     expect(await flags.get("killed")).toContain('"by":"x"');
+    expect(w.alerts.some((a) => a.includes("restored"))).toBe(true);
+  });
+
+  // SAV-OPS-003: the deployed sentinel binds only FLAGS; its own copy must still exist and still restore the flag
+  it("without STATE bound, keeps its own copy in FLAGS and restores a deleted kill flag", async () => {
+    const env = baseEnv();
+    await sentinel.fetch(post("/kill", bearer("tick-secret")), env, ctx);
+    expect(await flags.get("sentinel_killed")).toBe(await flags.get("killed"));
+    await flags.delete("killed"); // something other than the sentinel's re-arm cleared it
+    await tick(env);
+    expect(await flags.get("killed")).not.toBeNull();
     expect(w.alerts.some((a) => a.includes("restored"))).toBe(true);
   });
 
