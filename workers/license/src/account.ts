@@ -357,9 +357,19 @@ export async function accountRoutes(request: Request, env: Env, f: Fetch, url: U
         502,
       );
     }
+    // REVERIFY 2026-11-09: a full refund leaves the Whop membership active (its key kept activating), so end the
+    // membership now; the licence then stops at the app's next check.
+    const c = await whop(env, f, "POST", `/memberships/${m.id}/cancel`, { cancellation_mode: "immediate" });
+    if (!c.ok) {
+      console.warn(`refunded ${id} but couldn't end ${m.id}: ${c.status}`);
+      return json({
+        ok: true,
+        message: `Refunded ${v.amount} ${v.currency.toUpperCase()} to your original payment method. It usually shows within 5–10 business days. Your plan couldn't be closed automatically; we'll close it by hand.`,
+      });
+    }
     return json({
       ok: true,
-      message: `Refunded ${v.amount} ${v.currency.toUpperCase()} to your original payment method. It usually shows within 5–10 business days. The licence ends within a few hours; demo mode keeps working.`,
+      message: `Refunded ${v.amount} ${v.currency.toUpperCase()} to your original payment method. It usually shows within 5–10 business days. Your plan has ended: the licence stops within a few hours; demo mode keeps working.`,
     });
   }
   if (p === "/v1/device/info" || p === "/v1/device/approve") {

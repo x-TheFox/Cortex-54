@@ -435,6 +435,7 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
       },
     };
     const refunds: { id: string; key: string | null }[] = [];
+    const cancels: { id: string; mode: string }[] = [];
     const base = whopWithUsers([
       alice,
       { ...alice, id: "mem_bob", user_id: "user_bob", license_key: "KEY-BOB" },
@@ -446,6 +447,11 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
         return Response.json({
           data: Object.values(pays).filter((x) => x.membership_id === url.searchParams.get("membership_id")),
         });
+      const cm = /^\/memberships\/(mem_\w+)\/cancel$/.exec(path);
+      if (cm && i?.method === "POST") {
+        cancels.push({ id: cm[1] as string, mode: JSON.parse(String(i.body)).cancellation_mode });
+        return Response.json({ id: cm[1], status: "canceled" });
+      }
       const m = /^\/payments\/(pay_\w+)(\/refund)?$/.exec(path);
       if (m) {
         const pay = pays[m[1] as string];
@@ -476,6 +482,9 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
     );
     expect(ok.status).toBe(200);
     expect(refunds).toEqual([{ id: "pay_new", key: "savant-refund-pay_new" }]);
+    // REVERIFY 2026-11-09: Whop leaves the membership active after a refund, so the server ends it at once
+    expect(cancels).toEqual([{ id: "mem_alice", mode: "immediate" }]);
+    expect(((await ok.json()) as { message: string }).message).toMatch(/plan has ended/);
     expect(
       await (await handle(as("alice", "/v1/account/refund", { payment: "pay_new" }), e, f)).json(),
     ).toMatchObject({
