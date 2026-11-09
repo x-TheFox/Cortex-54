@@ -134,6 +134,25 @@ describe("Savant downloads (ADR-094)", () => {
     expect(calls.filter((c) => c.includes("api.github.com")).length).toBe(1);
   });
 
+  it("keeps the update manifest at the edge: one GitHub fetch per release tag (load report)", async () => {
+    const store = new Map<string, Response>();
+    const fake = {
+      match: async (k: string) => store.get(k)?.clone(),
+      put: async (k: string, r: Response) => void store.set(k, r.clone()),
+    };
+    (globalThis as { caches?: unknown }).caches = { default: fake };
+    try {
+      const { f, calls } = fakeGitHub();
+      for (let i = 0; i < 3; i++) {
+        resetCache();
+        expect(await (await get("/updates/latest.json", f)).json()).toEqual({ version: V });
+      }
+      expect(calls.filter((c) => c.endsWith("/latest.json")).length).toBe(1);
+    } finally {
+      delete (globalThis as { caches?: unknown }).caches;
+    }
+  });
+
   it("serves exact versioned files, the updater manifest and info", async () => {
     const { f } = fakeGitHub();
     const u = await get(`/download/v${V}/Savant_${V}_darwin-aarch64.app.tar.gz`, f);
