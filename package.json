@@ -19,7 +19,7 @@
     "deploy:cortex": "pnpm config:build && pnpm web:build && wrangler deploy",
     "sentinel:dev": "wrangler dev -c workers/sentinel/wrangler.jsonc",
     "deploy:landing": "pnpm deploy:site",
-    "deploy:site": "pnpm config:build && SAVANT_RESULTS=off pnpm landing:build && wrangler deploy -c workers/site/wrangler.jsonc",
+    "deploy:site": "pnpm config:build && pnpm landing:build && wrangler deploy -c workers/site/wrangler.jsonc",
     "deploy:license": "wrangler deploy -c workers/license/wrangler.jsonc",
     "deploy:downloads": "wrangler deploy -c workers/downloads/wrangler.jsonc",
     "deploy:hub": "wrangler d1 migrations apply savant-hub --remote -c hub/wrangler.jsonc && wrangler deploy -c hub/wrangler.jsonc",

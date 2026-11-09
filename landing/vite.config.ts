@@ -216,8 +216,8 @@ function tokens(): Record<string, string> {
   };
 }
 
-/** The results switch (scripts/build-landing.ts): off strips the exhibit between the results markers. */
-export const RESULTS_ON = process.env.SAVANT_RESULTS === "on";
+/** The results switch (scripts/build-landing.ts; on unless SAVANT_RESULTS=off): off strips the exhibit. */
+export const RESULTS_ON = process.env.SAVANT_RESULTS !== "off";
 export function resultsSwitch(html: string, on = RESULTS_ON): string {
   return on
     ? html.replace(/<!-- results:(?:start|end) -->\n?/g, "")

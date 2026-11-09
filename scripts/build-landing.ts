@@ -11,11 +11,10 @@ import { buildDocs } from "./build-docs.ts";
 import { buildLegal, page } from "./build-legal.ts";
 
 /**
- * Decision (finish brief §4): no performance numbers on the public site until counsel answers LEGAL_STRATEGY §5. The
- * results exhibit, the method page and results.json ship only when SAVANT_RESULTS=on; production builds leave it off
- * (docs/RESULTS_POLICY.md says when and how to turn it on).
+ * ADR-121 / LEGAL_STRATEGY §5.1 (operator approved, 2026-11-09): the results exhibit, the method page and results.json
+ * ship by default. SAVANT_RESULTS=off takes every performance number off the site in one build (docs/RESULTS_POLICY.md).
  */
-const RESULTS_ON = process.env.SAVANT_RESULTS === "on";
+const RESULTS_ON = process.env.SAVANT_RESULTS !== "off";
 
 const run = (args: string[]) => execFileSync("pnpm", ["exec", ...args], { stdio: "inherit" });
 
@@ -35,7 +34,7 @@ writeFileSync("landing-dist/legal/third-party.html", page(readFileSync(tp, "utf8
 copyFileSync("landing/vercel.json", "landing-dist/vercel.json");
 writeFileSync("landing-dist/.assetsignore", "vercel.json\n.assetsignore\n");
 console.log(
-  RESULTS_ON ? "results exhibit ON (SAVANT_RESULTS=on)" : "results exhibit off (no performance numbers)",
+  RESULTS_ON ? "results exhibit on" : "results exhibit OFF (SAVANT_RESULTS=off): no performance numbers",
 );
 if (!existsSync("landing-dist/index.html") || !existsSync("landing-dist/demo/index.html")) {
   throw new Error("landing build incomplete");

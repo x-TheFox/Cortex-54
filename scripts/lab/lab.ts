@@ -703,8 +703,9 @@ function fromContract(
 }
 
 // ------------------------------------------------------------------ CLI
-export function loadDoctrine(): Doctrine {
-  return DoctrineSchema.parse(parse(readFileSync("config/doctrine.yaml", "utf8")));
+export function loadDoctrine(file = process.env.SAVANT_LAB_DOCTRINE || "config/doctrine.yaml"): Doctrine {
+  // SAVANT_LAB_DOCTRINE: replay an older doctrine (e.g. the pre-ADR-105 engine) on today's code, for comparisons
+  return DoctrineSchema.parse(parse(readFileSync(file, "utf8")));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

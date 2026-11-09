@@ -12,9 +12,9 @@
  * the rung's notional cap (+2% slack for price moves since entry), open positions ≤ rung max. Journal chain verified at
  * the end. Output: .lab/runs/brain-<variant>-<from>-<to>-<equity>.json
  */
+import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { OPEN_ORDER_STATUSES } from "../../src/broker/types.ts";
 import { applyPreset } from "../../src/contracts/presets.ts";
 import { Brain } from "../../src/cortex/Brain.ts";
 import { HOT_SCHEMA } from "../../src/cortex/hot-schema.ts";
@@ -67,13 +67,34 @@ for (const c of COINS) {
 // 200 → REDUCE_ONLY; below with the 50 under → CASH_PRIORITY), refreshed hourly like the research batch. Index and
 // inverse ETFs have no earnings, so the calendar is kept fresh and empty.
 const arena = arg("arena", "crypto");
+// finish-brief stress options (docs/LAB.md §stress). None changes an engine default; each only changes the world:
+//   --bars raw            unadjusted stock bars (Alpaca adjustment=raw) instead of split/dividend adjusted ones
+//   --stocklist 2018      single stocks limited to the large caps of early 2018 (ETFs unchanged): no hindsight list
+//   --fills strictA|strictB  resting limits fill only when price trades THROUGH them, every fill pays extra slippage
+//   --live-rules N        LIVE unlock rules: no automatic unlock after RED (or a flat ORANGE freeze); the owner
+//                         returns N days later, writes the postmortem and re-ratifies
+const barsMode = arg("bars", "adjusted");
+const stockList = arg("stocklist", "");
+const fillsMode = arg("fills", "");
+const liveRulesDays = Number(arg("live-rules", "0"));
+/** Large-cap stocks of early 2018 that the engine's stock list could hold (the audit's control list, EXPERIMENTS §7). */
+export const LIST_2018 = new Set(["AAPL", "MSFT", "AMZN", "GOOGL", "META", "JPM", "XOM"]);
+export const STRICT_FILLS: Record<string, { through: number; slip: number }> = {
+  strictA: { through: 0.0001, slip: 0.0005 }, // through by about one tick, +5 bps on every fill
+  strictB: { through: 0.001, slip: 0.002 }, // through by 0.1%, +20 bps on every fill
+};
+if (fillsMode && !STRICT_FILLS[fillsMode]) throw new Error(`--fills ${fillsMode}: use strictA or strictB`);
+if (stockList && stockList !== "2018") throw new Error("--stocklist: only 2018");
 const stocksOn = arena !== "crypto";
 const eqDaily: Record<string, Bar[]> = {};
 const eqByDay: Record<string, Map<number, Bar>> = {};
 if (stocksOn)
   for (const s of EQUITY) {
     try {
-      const bars = load(`alpaca-${s}-1d-all`).map((b) => ({ ...b, t: Math.floor(b.t / DAY) * DAY }));
+      const bars = load(`alpaca-${s}-1d-${barsMode === "raw" ? "raw" : "all"}`).map((b) => ({
+        ...b,
+        t: Math.floor(b.t / DAY) * DAY,
+      }));
       eqDaily[s] = bars;
       eqByDay[s] = new Map(bars.map((b) => [b.t, b]));
     } catch {
@@ -134,6 +155,11 @@ for (const s of d.strategies) {
   if (arena === "equities" && s.arena === "CRYPTO" && s.status === "ACTIVE") s.status = "SHADOW";
   if (arena === "crypto" && s.arena === "EQUITIES" && s.status === "ACTIVE") s.status = "SHADOW";
 }
+if (stockList === "2018")
+  for (const s of d.strategies)
+    if (s.arena === "EQUITIES" && Array.isArray(s.universe))
+      s.universe = s.universe.filter((x: string) => ETFS.has(x) || LIST_2018.has(x));
+if (liveRulesDays > 0) d.breakers.paper_auto_unlock_hours = 1e9; // LIVE: never unlocks itself (constitution U5)
 // sizing experiments on the shipped breakout: --conviction N --prior p (doctrine values; the sizer still caps)
 const conv = arg("conviction", "");
 const prior = arg("prior", "");
@@ -202,41 +228,33 @@ const tilt = (arg("tilt", "") || (sets.find(([k]) => k === "tilt")?.[1] ?? "").r
   .map(Number);
 const tag =
   arg("tag", "") ||
-  `${arena === "crypto" ? "" : `${arena}-`}${variant}${conv ? `-c${conv}` : ""}${prior ? `-p${prior}` : ""}`;
+  `${arena === "crypto" ? "" : `${arena}-`}${variant}${conv ? `-c${conv}` : ""}${prior ? `-p${prior}` : ""}` +
+    `${barsMode === "raw" ? "-raw" : ""}${stockList ? `-list${stockList}` : ""}${fillsMode ? `-${fillsMode}` : ""}` +
+    `${liveRulesDays ? `-live${liveRulesDays}d` : ""}`;
 
-// Fidelity (SAV-ENG-002): test/sim's FakeBroker fills a RESTING limit at the touched quote (e.g. the hour's low),
-// better than its limit. A real resting limit fills at its limit price. Patch the tick path only (orders marketable at
-// submission still fill at the quote, which is correct).
-{
-  const proto = FakeBroker.prototype as unknown as { tick(): void; match(o: unknown): void };
-  const origMatch = proto.match;
-  let resting = false;
-  proto.tick = function (this: { orders: Map<string, { status: string }> }) {
-    resting = true;
-    try {
-      for (const o of this.orders.values()) if (OPEN_ORDER_STATUSES.has(o.status)) origMatch.call(this, o);
-    } finally {
-      resting = false;
-    }
+// SAV-ENG-002 is fixed in test/sim/FakeBroker (a resting limit fills at its limit). --fills makes fills stricter still:
+// a resting limit needs the price to trade THROUGH it, and every fill pays extra slippage against the trader.
+if (fillsMode) {
+  const cfg = STRICT_FILLS[fillsMode] as { through: number; slip: number };
+  const proto = FakeBroker.prototype as unknown as {
+    match(o: unknown): void;
+    fill(o: unknown, qty: number, price: number): void;
   };
-  proto.match = function (
-    this: { market: { quotes: Record<string, { bid: number; ask: number }> } },
-    o: unknown,
-  ) {
-    const ord = o as { type: string; side: string; limit_price?: string; symbol: string };
-    if (!resting || ord.type !== "limit") return origMatch.call(this, o);
+  const origMatch = proto.match;
+  const origFill = proto.fill;
+  proto.match = function (this: { market: { quotes: Record<string, { bid: number; ask: number }> } }, o: unknown) {
+    const ord = o as { type: string; side: string; limit_price?: string; symbol: string; rested?: boolean };
     const q = this.market.quotes[ord.symbol];
-    if (!q) return;
-    const lim = Number(ord.limit_price);
-    const saved = { ...q };
-    // present the quote as the limit price when it is crossed, so the fill price is the limit
-    if (ord.side === "buy" && q.ask <= lim) this.market.quotes[ord.symbol] = { ...q, ask: lim };
-    if (ord.side === "sell" && q.bid >= lim) this.market.quotes[ord.symbol] = { ...q, bid: lim };
-    try {
-      origMatch.call(this, o);
-    } finally {
-      this.market.quotes[ord.symbol] = saved;
+    if (q && ord.type === "limit" && ord.rested) {
+      const lim = Number(ord.limit_price);
+      if (ord.side === "buy" && q.ask > lim * (1 - cfg.through)) return;
+      if (ord.side === "sell" && q.bid < lim * (1 + cfg.through)) return;
     }
+    return origMatch.call(this, o);
+  };
+  proto.fill = function (this: unknown, o: unknown, qty: number, price: number) {
+    const side = (o as { side: string }).side;
+    return origFill.call(this, o, qty, side === "buy" ? price * (1 + cfg.slip) : price * (1 - cfg.slip));
   };
 }
 
@@ -305,6 +323,9 @@ const entries: Record<string, { n: number; capBound: number }> = {
 };
 let prevHeld = new Set<string>();
 const started = Date.now();
+let lockedSince = 0;
+let lockedHours = 0;
+const ownerUnlocks: { at: string; lockedDays: number; msg: string }[] = [];
 for (now = from; now <= to; now += HOUR) {
   if (now % DAY === 0)
     for (const [sym, bars] of [...Object.entries(daily), ...Object.entries(eqDaily)])
@@ -356,6 +377,25 @@ for (now = from; now <= to; now += HOUR) {
   }
   await brain.pulse();
   pulses++;
+  if (liveRulesDays > 0) {
+    const row = sql.exec<{ locked: number; breaker: string }>(
+      "SELECT locked, breaker FROM accounts WHERE account = 'PAPER'",
+    )[0];
+    const flat = (await paper.positions()).length === 0;
+    const stuck = !!row && (row.locked === 1 || (row.breaker === "ORANGE" && flat));
+    if (stuck && lockedSince === 0) lockedSince = now;
+    if (!stuck) lockedSince = 0;
+    if (stuck && now - lockedSince >= liveRulesDays * DAY) {
+      const msg = brain.unlock(
+        "PAPER",
+        `Owner back after ${liveRulesDays} days: read the RED lock, checked the stops and fills, re-ratified the same rules.`,
+        "owner",
+      );
+      ownerUnlocks.push({ at: new Date(now).toISOString(), lockedDays: (now - lockedSince) / DAY, msg });
+      lockedHours += (now - lockedSince) / HOUR;
+      lockedSince = 0;
+    }
+  }
   // invariants
   const st = brain.status().accounts.find((a) => a.account === "PAPER");
   const eq = st?.equityUsd ?? paper.equity(); // net of the Brain's modeled paper fees and slippage
@@ -467,6 +507,26 @@ const exits = sql.exec<{ reason: string; pnl_cents: number | null }>("SELECT rea
 const byReason: Record<string, number> = {};
 for (const e of exits) byReason[e.reason] = (byReason[e.reason] ?? 0) + 1;
 const end = curve.at(-1)?.eq ?? equity0;
+/** Longest stretch, in days, below a previous equity high (time under water). */
+function underwater(c: { t: number; eq: number }[]): number {
+  let peak = -1;
+  let peakT = c[0]?.t ?? 0;
+  let worst = 0;
+  for (const x of c) {
+    if (x.eq >= peak) {
+      peak = x.eq;
+      peakT = x.t;
+    } else worst = Math.max(worst, (x.t - peakT) / DAY);
+  }
+  return worst;
+}
+function gitHead(): string {
+  try {
+    return execFileSync("git", ["rev-parse", "HEAD"]).toString().trim();
+  } catch {
+    return "unknown";
+  }
+}
 let peak = equity0;
 let mdd = 0;
 for (const c of curve) {
@@ -503,6 +563,11 @@ const out = {
   sets: Object.fromEntries(sets),
   tilt: tilt.length === 4 ? tilt : null,
   beyondConstitution: climits ? JSON.parse(climits) : null,
+  stress: { bars: barsMode, stockList: stockList || null, fills: fillsMode || null, liveRulesDays: liveRulesDays || null },
+  ownerUnlocks,
+  lockedDays: lockedHours / 24,
+  longestUnderwaterDays: underwater(curve),
+  commit: gitHead(),
   exits: exits.length,
   byReason,
   wins: exits.filter((e) => (e.pnl_cents ?? 0) > 0).length,

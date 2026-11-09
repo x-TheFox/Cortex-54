@@ -84,7 +84,7 @@ describe("simulated results on the site (SAV-MKT-002)", () => {
     expect(text).toMatch(/not investment advice/);
     expect(html).toContain("%%RESULT_EDGE%%"); // return per worst drop, generated from results.json
   });
-  it("the results switch (off by default) removes the whole exhibit and every result token", async () => {
+  it("the results switch (SAVANT_RESULTS=off) removes the whole exhibit and every result token", async () => {
     const { resultsSwitch } = await import("../landing/vite.config.ts");
     const off = resultsSwitch(html, false);
     expect(off).not.toMatch(/%%RESULT_|Exhibit C|results:start|\/docs\/results\//);
