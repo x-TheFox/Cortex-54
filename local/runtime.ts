@@ -44,6 +44,7 @@ import { pill, pillAuthorized, swiftbar } from "../src/web/pill.ts";
 import { snapshotDb } from "./backup.ts";
 import { healed, loadBench, loadCatalog, refreshCatalog } from "./catalog.ts";
 import { type LocalConfig, loadConfig } from "./config.ts";
+import { diskState, freeBytes } from "./disk.ts";
 import { runtimeChecks } from "./health.ts";
 import { LocalJobs } from "./jobs.ts";
 import { entriesBlocked, readLicense } from "./license.ts";
@@ -290,6 +291,7 @@ export class LocalCortex {
       // F-057: say why, so the record and the FEED don't blame the sentinel for a lapsed licence
       readKillFlag: async () => {
         if (existsSync(join(home, "KILLED"))) return { accounts: ["ALL"], reason: "kill switch" };
+        if (diskState(freeBytes(home)) === "hold") return { accounts: ["ALL"], reason: "disk nearly full" };
         if (cfg.mode !== "paper" && !liveKey) return false;
         if (entriesBlocked(readLicense(home))) return { accounts: ["ALL"], reason: "no valid licence" };
         if (loadConfig(home)?.terms?.version !== TERMS_VERSION)
@@ -406,6 +408,7 @@ export class LocalCortex {
     const paper = st.accounts.find((a) => a.account === "PAPER") ?? null;
     return readiness({
       killed: existsSync(join(this.o.home, "KILLED")),
+      diskFull: diskState(freeBytes(this.o.home)) === "hold",
       license: lic.required ? (lic.ok ? { required: true, ok: true } : lic) : { required: false, ok: true },
       realAccount: this.o.cfg.mode !== "demo",
       termsAccepted: loadConfig(this.o.home)?.terms?.version === TERMS_VERSION,

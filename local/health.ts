@@ -6,6 +6,7 @@ import { buildPool } from "../src/court/pool.ts";
 import { buildProviders } from "../src/court/providers.ts";
 import { DOCTRINE } from "../src/generated/config.ts";
 import type { LocalConfig } from "./config.ts";
+import { diskState, freeBytes, gb } from "./disk.ts";
 import { readLicense } from "./license.ts";
 import { clefNotice, resolveClef } from "./runtime.ts";
 
@@ -116,6 +117,22 @@ export async function configChecks(
         ? `${lic.license.licensee} · ${lic.license.plan}${lic.daysLeft === null ? "" : ` · ${lic.daysLeft} days left`}`
         : `${lic.reason}${cfg.mode === "paper" ? " Paper trading holds new entries (open positions keep their stops)." : " Demo mode works without one."}`,
       fix: "Install your licence file in SETTINGS, or `savant license install <file>`.",
+    });
+  // BLINDSPOTS §2: SQLite writes fail on a full disk; below 500 MB new trades wait
+  const free = freeBytes(home);
+  const ds = diskState(free);
+  if (free !== null)
+    c.push({
+      name: "Disk space",
+      ok: ds !== "hold",
+      warn: ds === "low",
+      detail:
+        ds === "hold"
+          ? `${gb(free)} free: new trades are on hold until there is more room (open positions keep their stops)`
+          : `${gb(free)} free`,
+      ...(ds !== "ok"
+        ? { fix: "Free up space on this computer (Savant needs about 2 GB to run comfortably)." }
+        : {}),
     });
   return c;
 }

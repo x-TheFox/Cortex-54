@@ -9,6 +9,8 @@ export type ReadyFix = "license" | "terms" | "models" | "account" | "controls" |
 export interface ReadinessInput {
   /** the local kill switch file exists */
   killed: boolean;
+  /** free disk space is below the hold line (local/disk.ts); optional for callers that can't tell */
+  diskFull?: boolean;
   /** licence: required on a licensed build; ok when valid */
   license: { required: boolean; ok: boolean; reason?: string | null };
   /** paper or live mode (the demo needs no licence or terms) */
@@ -54,6 +56,12 @@ export function readiness(i: ReadinessInput): Readiness {
       "Kill switch is on",
       "No new trades until you re-arm it (Settings → Controls). Open positions keep their stops.",
       "controls",
+    );
+  if (i.diskFull)
+    return held(
+      "Disk almost full: new trades wait",
+      "Savant needs room to record every trade. Free up space on this computer; open positions keep their stops.",
+      null,
     );
   if (i.realAccount && i.license.required && !i.license.ok)
     return held(

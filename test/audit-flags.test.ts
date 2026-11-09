@@ -31,6 +31,12 @@ describe("audit switches never reach a shipping build (§0.4)", () => {
       expect(build, `${name} must be replaced by esbuild define`).toContain(`"process.env.${name}"`);
   });
 
+  it("SAV-SEC-002: a release build fails when the brain bundle is missing instead of switching the tamper check off", () => {
+    const b = read("desktop/src-tauri/build.rs");
+    expect(b).toMatch(/PROFILE[\s\S]*"release"/);
+    expect(b).toMatch(/Err\(_\) if release => panic!/);
+  });
+
   it("no workflow or release script sets an audit or integrity-skip switch", () => {
     for (const f of [".github/workflows/release.yml", ".github/workflows/ci.yml", "package.json"]) {
       const s = read(f);

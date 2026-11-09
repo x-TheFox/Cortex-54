@@ -18,7 +18,15 @@ import { buildPool } from "../src/court/pool.ts";
 import { buildProviders } from "../src/court/providers.ts";
 import { CONSTITUTION_SHA256, DOCTRINE, SCAR_TISSUE } from "../src/generated/config.ts";
 import { agentIdOf, canonical, generateAgentKey, publicKeyOf } from "../src/hub/protocol.ts";
-import { backupFileName, homeFiles, makeBackup, openBackup, restoreInto, snapshotDb } from "./backup.ts";
+import {
+  backupFileName,
+  defaultBackupDir,
+  homeFiles,
+  makeBackup,
+  openBackup,
+  restoreInto,
+  snapshotDb,
+} from "./backup.ts";
 import {
   applyKeys,
   configPath,
@@ -678,7 +686,8 @@ async function main(): Promise<void> {
           db.close();
         } else files[f] = readFileSync(join(home, f));
       }
-      const file = opt("out") ?? join(process.cwd(), backupFileName());
+      // BLINDSPOTS §3: not wherever the shell happens to be (a backup once landed inside a git checkout)
+      const file = opt("out") ?? join(defaultBackupDir(), backupFileName());
       writeFileSync(file, makeBackup({ cfg, includeKeys: flag("keys"), passphrase: pass, files }), {
         mode: 0o600,
       });

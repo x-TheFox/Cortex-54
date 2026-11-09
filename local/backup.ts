@@ -1,6 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { gunzipSync, gzipSync } from "node:zlib";
@@ -199,4 +199,13 @@ export const backupFileName = (d = new Date()) =>
 
 export function homeFiles(home: string): FileName[] {
   return FILES.filter((f) => existsSync(join(home, f)));
+}
+
+/** Where `savant backup` writes when no --out is given: Documents if there is one, else the home folder. */
+export function defaultBackupDir(
+  home: string = homedir(),
+  exists: (p: string) => boolean = existsSync,
+): string {
+  const docs = join(home, "Documents");
+  return exists(docs) ? docs : home;
 }
