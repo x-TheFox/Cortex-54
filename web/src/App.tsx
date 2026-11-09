@@ -468,7 +468,14 @@ export function App() {
       {s && (
         <section className="overhead" aria-label="Overhead panel" data-guide="overhead">
           {s.accounts.map((a) => (
-            <AccountPanel key={a.account} a={a} run={run} busy={busy} gate={s.liveGate ?? null} />
+            <AccountPanel
+              key={a.account}
+              a={a}
+              run={run}
+              busy={busy}
+              gate={s.liveGate ?? null}
+              rules={s.liveRules ?? null}
+            />
           ))}
           <CourtPanel run={run} busy={busy} />
         </section>

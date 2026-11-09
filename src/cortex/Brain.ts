@@ -207,6 +207,7 @@ import {
   terminalLine,
 } from "./cards.ts";
 import { dueJobs, type WorkflowDispatcher } from "./dispatch.ts";
+import { RISK_RULES_CHANGES, RISK_RULES_VERSION, ratifiedRulesVersion } from "./risk-rules.ts";
 import { getKV, one, type SqlLike, type SqlValue, setKV } from "./store.ts";
 
 // the cards used to live here; existing importers keep working
@@ -458,6 +459,8 @@ export interface StatusView {
   budget: ReturnType<FreeTierBudget["snapshot"]>;
   /** ADR-083: the Governor's LIVE graduation gate, latest run (null until it has run) */
   liveGate: { at: number; rows: { criterion: string; status: string; value: string }[] } | null;
+  /** ADR-117: LIVE was ratified under older risk rules (null when LIVE isn't connected or has never been ratified) */
+  liveRules: { acknowledged: boolean; version: number; changes: string[] } | null;
   /** ADR-075: today's AI model calls per provider against its daily cap (what local mode's gauge shows) */
   modelUse: {
     worst: { provider: string; fraction: number };
@@ -6170,7 +6173,32 @@ ${postmortem}`,
       );
       return false;
     }
+    if (account === "LIVE" && !this.liveRulesAcknowledged()) {
+      // ADR-117: real money waits for the owner to ratify the risk rules this version ships (exits untouched)
+      this.journal.append(
+        account,
+        "SHADOW",
+        contract.contract_id,
+        {
+          symbol: contract.symbol,
+          stop: row.autonomy_stop,
+          held: "risk rules changed since LIVE was ratified",
+        },
+        now,
+      );
+      void this.alertOnce(
+        `live-rules:${RISK_RULES_VERSION}:${utcDay(now)}`,
+        "🔒 LIVE: this update changes how Savant trades (see what changed in the cockpit). New real-money trades wait until you ratify the new rules with RATIFY, twice, like the first time. Open positions keep their stops and exits.",
+      );
+      return false;
+    }
     return this.executeEntry(account, contract, quotes[contract.symbol] ?? null);
+  }
+
+  /** ADR-117: LIVE was ratified under the risk rules this version ships (fail closed when unknown). */
+  liveRulesAcknowledged(): boolean {
+    const v = ratifiedRulesVersion(getKV(this.sql, "live_ratified"));
+    return v !== null && v >= RISK_RULES_VERSION;
   }
 
   private async assetMeta(symbol: string, via: AccountId): Promise<AlpacaAsset | null> {
@@ -6888,6 +6916,14 @@ ${postmortem}`,
       lastPulseAt: last ? Number(last) : null,
       budget: this.budget.snapshot(now),
       modelUse: this.modelUse(now),
+      liveRules:
+        this.deps.brokers.LIVE && getKV(this.sql, "live_ratified")
+          ? {
+              acknowledged: this.liveRulesAcknowledged(),
+              version: RISK_RULES_VERSION,
+              changes: RISK_RULES_CHANGES[RISK_RULES_VERSION] ?? [],
+            }
+          : null,
       liveGate: (() => {
         try {
           return JSON.parse(getKV(this.sql, "live_gate") ?? "null");
@@ -7017,7 +7053,8 @@ ${postmortem}`,
       if (now - first < wait)
         return `Cooling off: confirm LIVE Stop ${stop} again in ${Math.ceil((first + wait - now) / 60_000)} min.`;
       this.sql.exec("DELETE FROM settings WHERE key = ?", key);
-      setKV(this.sql, "live_ratified", JSON.stringify({ stop, by, at: now }), now);
+      // ADR-117: the ratification covers the risk rules shipped now; a later risk-changing update asks again
+      setKV(this.sql, "live_ratified", JSON.stringify({ stop, by, at: now, rules: RISK_RULES_VERSION }), now);
     }
     this.sql.exec("UPDATE accounts SET autonomy_stop = ? WHERE account = ?", stop, account);
     this.journal.append(account, "DIAL", null, { stop, by, ratified }, now);

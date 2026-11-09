@@ -71,6 +71,8 @@ export interface StatusView {
   };
   /** ADR-083: the Governor's LIVE graduation gate (null until it has run) */
   liveGate?: { at: number; rows: { criterion: string; status: string; value: string }[] } | null;
+  /** ADR-117: LIVE was ratified under older risk rules */
+  liveRules?: { acknowledged: boolean; version: number; changes: string[] } | null;
   /** ADR-075: model calls today per provider (local mode's gauge) */
   modelUse?: {
     worst: { provider: string; fraction: number };

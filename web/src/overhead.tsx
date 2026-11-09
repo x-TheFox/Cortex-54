@@ -55,11 +55,14 @@ export function AccountPanel({
   run,
   busy,
   gate = null,
+  rules = null,
 }: {
   a: AccountView;
   run: Run;
   busy: boolean;
   gate?: Gate;
+  /** ADR-117: LIVE was ratified under older risk rules */
+  rules?: { acknowledged: boolean; version: number; changes: string[] } | null;
 }) {
   const [pending, setPending] = useState<number | null>(null);
   const [ratify, setRatify] = useState("");
@@ -138,6 +141,30 @@ export function AccountPanel({
               setPending(null);
             }}
           />
+        )}
+        {a.account === "LIVE" && rules && !rules.acknowledged && pending === null && a.autonomyStop > 0 && (
+          <div className="live-rules" role="status">
+            <p className="sub red">
+              🔒 New real-money trades are on hold: this update changes how Savant trades, and your LIVE
+              account was approved under the old rules. Open positions keep their stops and exits.
+            </p>
+            <ul className="ratify-gate">
+              {rules.changes.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+            <RatifyBox
+              stop={a.autonomyStop}
+              gate={gate}
+              value={ratify}
+              onChange={setRatify}
+              busy={busy}
+              onConfirm={() => {
+                void run("dial", { account: "LIVE", stop: a.autonomyStop, confirm: "RATIFY" });
+                setRatify("");
+              }}
+            />
+          </div>
         )}
         {pending !== null && !needsRatify && (
           <div className="ctl">

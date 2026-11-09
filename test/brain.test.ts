@@ -300,7 +300,9 @@ describe("Brain pulse (simulated Alpaca)", () => {
     await t.brain.pulse();
     expect(t.paper.positionsBySymbol.size).toBe(0);
     expect(t.sql.exec<{ reason: string }>("SELECT reason FROM exits")[0]?.reason).toBe("STOP_BROKER");
-    expect([...t.paper.orders.values()].filter((o) => o.side === "buy" && o.status === "new")).toHaveLength(0);
+    expect([...t.paper.orders.values()].filter((o) => o.side === "buy" && o.status === "new")).toHaveLength(
+      0,
+    );
   });
 
   it("audit W1-09: a kill that names only LIVE leaves PAPER trading; one naming PAPER stops it", async () => {
@@ -626,6 +628,40 @@ describe("autonomy policy (ADR-024/025)", () => {
     expect(t.brain.setDial("LIVE", 1, "test", true)).toMatch(/no approve-each-trade mode/);
     expect(t.brain.setDial("LIVE", 3, "test", false)).toMatch(/RATIFY/);
     expect(t.brain.setDial("LIVE", 3, "test", true)).toMatch(/Stop 3/);
+  });
+
+  // ADR-117: a LIVE account ratified before a risk-changing update holds new entries until the owner ratifies the
+  // rules this version ships; a ratification made now covers them and LIVE trades.
+  it("ADR-117: LIVE ratified under older risk rules holds entries until it is ratified again", async () => {
+    const t = setup({ live: true, d: doctrineWith(enableLive) });
+    t.sql.exec("UPDATE accounts SET autonomy_stop = 3 WHERE account = 'LIVE'");
+    t.sql.exec(
+      "INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES ('live_ratified', ?, 0)",
+      JSON.stringify({ stop: 3, by: "op", at: 0 }), // 0.1.9: no rules version
+    );
+    expect(t.brain.liveRulesAcknowledged()).toBe(false);
+    breakout(t);
+    await t.brain.pulse();
+    expect(t.live.orders.size).toBe(0);
+    const held = t.d1.db
+      .prepare("SELECT payload_json FROM journal WHERE kind = 'SHADOW' AND account = 'LIVE'")
+      .get() as { payload_json: string };
+    expect(held.payload_json).toContain("risk rules changed");
+    expect(t.paper.orders.size).toBeGreaterThan(0); // PAPER is not affected
+    expect(t.brain.setDial("LIVE", 3, "op", true)).toMatch(/RATIFY recorded/);
+    t.advance(11 * 60_000);
+    expect(t.brain.setDial("LIVE", 3, "op", true)).toMatch(/Stop 3/);
+    expect(t.brain.liveRulesAcknowledged()).toBe(true);
+  });
+
+  it("ADR-117: a ratification made on this version lets LIVE trade", async () => {
+    const t = setup({ live: true, d: doctrineWith(enableLive) });
+    t.brain.setDial("LIVE", 3, "op", true);
+    t.advance(11 * 60_000);
+    expect(t.brain.setDial("LIVE", 3, "op", true)).toMatch(/Stop 3/);
+    breakout(t);
+    await t.brain.pulse();
+    expect([...t.live.orders.values()].some((o) => o.side === "buy")).toBe(true);
   });
 
   it("boot migrates a retired Stop 1 dial: LIVE → 0, PAPER → 2", () => {

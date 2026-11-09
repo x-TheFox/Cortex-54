@@ -1561,3 +1561,36 @@ now uses the largest gap relative to SPY's gap that day. Reruns of every publish
 (was 20.1%), held-out 36.7% (39.0%), post 34.1% (unchanged); $10k 20.4% / 35.4%; stocks alone held-out 22.9% (24.9%),
 2018-list control 16.7% (18.6%). No blackout at all gives similar numbers (20.6% / 36.0%). The decision stands.
 
+
+## ADR-117 — A risk-changing update asks the LIVE owner again (2026-11-09)
+**Context.** ADR-111 to ADR-115 raise risk per trade, widen the stock list and allow more positions. A customer whose
+LIVE (real-money) account was ratified on 0.1.9 would take all of that on just by installing an update; constitution
+U8 wants real-money autonomy to rest on the owner's explicit ratification.
+**Decision.** `src/cortex/risk-rules.ts` carries `RISK_RULES_VERSION` (1 = up to 0.1.9, 2 = ADR-111…115) and a plain
+list of what changed. A LIVE ratification records the version it was given under. When LIVE was ratified under an older
+version (or the version is unknown), every new LIVE entry is journaled as SHADOW ("risk rules changed since LIVE was
+ratified") and a FEED alert explains it; the cockpit's LIVE panel lists the changes and offers the usual RATIFY box at
+the current stop (two confirmations, 10 minutes to 24 hours apart, fresh sign-in). Stops, exits, breakers, flatten and
+the kill switch are never held. PAPER is unaffected. A test pins a hash of the risk-relevant doctrine sections (accounts,
+rungs, breakers, sizing, strategies, universe, watchlists, exits, presets) to the version, so a release that changes them
+fails CI until the version is bumped or, for a change that only lowers risk, the pin is updated with a note here.
+**Tests.** `test/brain.test.ts` "ADR-117: …" (old ratification holds entries; re-ratifying releases them; a fresh
+ratification trades); `test/risk-rules.test.ts`.
+**Rollback.** Revert the commit; LIVE then trades on its old ratification after an update (not recommended).
+
+## ADR-118 — Windows installers signed with Azure Artifact Signing (2026-11-09)
+**Context.** Unsigned Windows installers meet SmartScreen's "Windows protected your PC → More info → Run anyway"
+(round 1 INS-01, BLINDSPOTS §1). The operator now has an Azure Artifact Signing account ("Savant", Basic tier, Korea
+Central) and asked for code signing to be set up. This is a paid service the operator chose; it is optional and the
+release still builds without it (the $0 rule keeps binding every default).
+**Decision.** The release workflow's Windows job installs `artifact-signing-cli` 0.12.0 and gives Tauri a
+`bundle.windows.signCommand`, so the app executable, bundled binaries and both installers are Authenticode-signed — only
+when all of `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`, `AZURE_TENANT_ID` (secrets) and `AZURE_SIGNING_ENDPOINT`,
+`AZURE_SIGNING_ACCOUNT`, `AZURE_CERT_PROFILE` (variables) are set; otherwise the installers ship unsigned as before. The
+CI identity is a service principal (`savant-release-signing`) with only the "Artifact Signing Certificate Profile
+Signer" role, scoped to the signing account. The MSIX stays unsigned (its publisher must equal the certificate subject;
+see scripts/msix.ts) until the certificate profile's subject is known.
+**Operator step.** Complete identity validation in the Azure portal (Artifact Signing account → Identity validation),
+create a Public Trust certificate profile, and set the repository variable `AZURE_CERT_PROFILE` to its name. Until then
+Windows builds stay unsigned. The service principal's secret expires after one year (renew with
+`az ad app credential reset`).
