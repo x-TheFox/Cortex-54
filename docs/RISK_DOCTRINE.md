@@ -103,6 +103,7 @@ customer decides when their own real money starts.
 |---|---|
 | LIVE Stop 0 → Stop 3 (real money switches on). *Advisory since ADR-083: the app shows each criterion; the operator's RATIFY is what switches LIVE on.* | **(a) Total implementation:** ROADMAP Phases 0–6 complete and merged (full funnel, learning loop, cockpit). **(b) Fully autonomous PAPER run:** ≥30 consecutive days with no operator intervention in trading (no /pause, /flatten, /unlock, kill), ≥25 closed trades, positive post-fee expectancy, profit factor > 1.2, zero rail violations, heartbeat ≥99.9%, calibrated Brier < 0.25, every RED trip self-recovered and reviewed. **(c)** Live kill drill passed. **(d)** Operator ratifies with `/dial account:LIVE stop:3 confirm:RATIFY` |
 | R1 → R2 | equity ≥ $100 (or operator deposit) + above |
+| *Shipped gate (ADR-119)* | *Every step up: equity at the next rung for 14 days, no RED in 30 days, ≥10 trades in 60 days net positive after fees; then the owner types RATIFY. The Sharpe and Monte Carlo tests below wait for the Governor to publish them to the app.* |
 | R2 → R3 | ≥1 YELLOW recovered cleanly, Sharpe (daily, 60 d) > 1.0, ≥2 strategies with positive expectancy |
 | R3 → R4 | Monte Carlo 5th-pct drawdown within RED band; p < 0.05 vs random entry timing (BH-FDR adjusted); cognitive cost $0 maintained |
 | Options live | sizer permits the smallest defined-risk spread (max loss ≤ per-trade risk) **and** shadow lab ≥30 options trades with positive post-fee expectancy |

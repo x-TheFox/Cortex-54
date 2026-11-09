@@ -147,7 +147,14 @@ import { type Band, evaluateBreaker, withHysteresis } from "../risk/CircuitBreak
 import { correlation, correlationVeto } from "../risk/correlation.ts";
 import { type Arena, modeledPaperCostCents, roundTripFeeRate } from "../risk/fees.ts";
 import { type AccountView, type AssetView, validateEntry } from "../risk/PreTradeValidator.ts";
-import { effectiveRung, type RungName, rungForEquity } from "../risk/rungs.ts";
+import {
+  effectiveRung,
+  nextRung,
+  type Promotion,
+  promotionGate,
+  type RungName,
+  rungForEquity,
+} from "../risk/rungs.ts";
 import { coinbaseProduct, depegBps, haltedSymbols, venueGapPct } from "../risk/sanity.ts";
 import { type Facts, type ScarTissue, scarLessons, scarVetoes } from "../risk/scar.ts";
 import {
@@ -491,6 +498,8 @@ export interface StatusView {
     /** ADR-081: what this account started from (its equity when Savant first saw it, or since the last fresh start) */
     startUsd: number;
     rung: RungName;
+    /** ADR-119: the next size tier and its gate, when the balance supports one (null otherwise) */
+    promotion: Promotion | null;
     autonomyStop: number;
     breaker: Band;
     locked: boolean;
@@ -2625,6 +2634,59 @@ export class Brain {
     }
     if (account === "PAPER" && row.locked === 1) await this.maybeAutoUnlockPaper(now);
     await this.maybeRebaselineOrange(account, state.band, now);
+    // ADR-119: remember since when the equity has supported the next rung up (the promotion gate's 14 days)
+    const upKey = `rung_up_since:${account}`;
+    const next = nextRung(rung);
+    if (next && eq / 100 >= this.d.rungs[next].equity_min) {
+      if (!getKV(this.sql, upKey)) setKV(this.sql, upKey, String(now), now);
+    } else if (getKV(this.sql, upKey)) this.sql.exec("DELETE FROM settings WHERE key = ?", upKey);
+  }
+
+  /** ADR-119: whether this account may move up one size tier, gate by gate (null when there's nothing to move to). */
+  rungPromotion(account: AccountId): Promotion | null {
+    const row = this.account(account);
+    if (!row) return null;
+    const eq = this.effectiveEquityCents(row);
+    if (eq === null) return null;
+    const now = this.deps.now();
+    const since = getKV(this.sql, `rung_up_since:${account}`);
+    const red = getKV(this.sql, `red_locked_at:${account}`);
+    const exits = this.sql
+      .exec<{ pnl_cents: number | null }>(
+        "SELECT pnl_cents FROM exits WHERE account = ? AND at >= ?",
+        account,
+        now - 60 * 86_400_000,
+      )
+      .map((x) => x.pnl_cents ?? 0);
+    return promotionGate(
+      {
+        earned: row.rung,
+        equityUsd: eq / 100,
+        upSince: since ? Number(since) : null,
+        lastRedAt: red ? Number(red) : null,
+        recentExitsCents: exits,
+        now,
+      },
+      this.d,
+    );
+  }
+
+  /** ADR-119 / RULE-026: the owner ratifies a move up one size tier; refused unless every gate passes. */
+  promoteRung(account: AccountId, by: string, ratified: boolean): string {
+    const p = this.rungPromotion(account);
+    if (!p) return `${account} is already on the size tier its balance supports.`;
+    if (!p.eligible)
+      return `${account} can't move up yet: ${p.gates
+        .filter((g) => !g.ok)
+        .map((g) => g.gate)
+        .join("; ")}.`;
+    if (!ratified) return `Moving ${account} up a size tier needs confirm:RATIFY.`;
+    const now = this.deps.now();
+    this.sql.exec("UPDATE accounts SET rung = ? WHERE account = ?", p.to, account);
+    this.sql.exec("DELETE FROM settings WHERE key = ?", `rung_up_since:${account}`);
+    this.journal.append(account, "RUNG_PROMOTED", null, { from: p.from, to: p.to, by, gates: p.gates }, now);
+    const r = this.d.rungs[p.to];
+    return `${account} moved up to size tier ${p.to}: up to ${r.max_positions} positions, ${(r.per_trade_risk * 100).toFixed(1)}% risk per trade, ${(r.max_position_notional * 100).toFixed(0)}% of the account per position at most.`;
   }
 
   /**
@@ -6975,6 +7037,7 @@ ${postmortem}`,
             hwmUsd: row.hwm_cents === null ? null : row.hwm_cents / 100,
             startUsd: this.startEquityUsd(account),
             rung: row.rung,
+            promotion: this.rungPromotion(account),
             autonomyStop: row.autonomy_stop,
             breaker: row.breaker,
             locked: row.locked === 1,

@@ -66,6 +66,7 @@ export function AccountPanel({
 }) {
   const [pending, setPending] = useState<number | null>(null);
   const [ratify, setRatify] = useState("");
+  const [promo, setPromo] = useState("");
   const [pm, setPm] = useState("");
   const paused = a.mode === "PAUSED";
   const stops = STOPS[a.account] ?? [];
@@ -165,6 +166,46 @@ export function AccountPanel({
               }}
             />
           </div>
+        )}
+        {a.configured && a.promotion && pending === null && (
+          <fieldset className="ratify" aria-label={`${a.account}: next size tier`}>
+            <p className="sub">
+              {a.promotion.eligible
+                ? `${a.account} can move up to size tier ${a.promotion.to}: more positions at once, smaller risk on each. It never moves up without you.`
+                : `Next size tier (${a.promotion.to}) opens when all of these hold:`}
+            </p>
+            <ul className="ratify-gate">
+              {a.promotion.gates.map((g) => (
+                <li key={g.gate}>
+                  {g.ok ? "✓" : "·"} {g.gate}
+                </li>
+              ))}
+            </ul>
+            {a.promotion.eligible && (
+              <>
+                <input
+                  className="field"
+                  aria-label="Type RATIFY to move up a size tier"
+                  value={promo}
+                  onChange={(e) => setPromo(e.target.value)}
+                  autoComplete="off"
+                  placeholder="RATIFY"
+                />
+                <button
+                  type="button"
+                  className="pb"
+                  disabled={busy || promo !== "RATIFY"}
+                  onClick={() => {
+                    void run("promote", { account: a.account, confirm: "RATIFY" });
+                    setPromo("");
+                  }}
+                >
+                  <span className="on-amber">RATIFY</span>
+                  <span className="on-white">{a.promotion.to}</span>
+                </button>
+              </>
+            )}
+          </fieldset>
         )}
         {pending !== null && !needsRatify && (
           <div className="ctl">

@@ -1594,3 +1594,19 @@ see scripts/msix.ts) until the certificate profile's subject is known.
 create a Public Trust certificate profile, and set the repository variable `AZURE_CERT_PROFILE` to its name. Until then
 Windows builds stay unsigned. The service principal's secret expires after one year (renew with
 `az ad app credential reset`).
+
+## ADR-119 — Size tiers move up only when the owner ratifies a passed gate (2026-11-09)
+**Context.** SAV-ENG-003 follow-up. Rungs (size tiers) only ever moved down. ADR-107 starts an adopted account on the
+rung for its size, but a small account that grows (a $54 start that reaches $300) stayed on R1: 2.5% risk per trade, 35%
+per position, 3 positions. Constitution U8 says capital-ladder promotions need ratification (RULE-026), and RISK_DOCTRINE
+§7 listed gates that no code evaluated.
+**Decision.** `promotionGate` (src/risk/rungs.ts, pure) offers exactly one rung up when the balance supports a higher
+rung, and marks it eligible when (1) the equity has stayed at the next rung's minimum for 14 days (the doctrine's two
+weekly reviews), (2) no RED lock in 30 days, and (3) at least 10 trades closed in the last 60 days with a positive net
+after fees. The cockpit shows each gate in plain words; when all pass, the owner types RATIFY (`promote`, also on
+Discord; LIVE and phones need a fresh sign-in) and the move is journaled as RUNG_PROMOTED. Rungs never move up by
+themselves; demotion by equity stays automatic every pulse. **Deviation from RISK_DOCTRINE §7:** the R2→R3 Sharpe /
+two-strategy test and the R3→R4 Monte Carlo test need the Governor's batch statistics; the shipped gate uses the three
+checks above for every step until the Governor publishes those numbers to the app. Each step still needs the owner.
+**Tests.** `test/promotion.test.ts`; `test/brain.test.ts` "ADR-119: …".
+**Rollback.** Revert the commit; accounts then stay on the rung they have (no promotion offered).

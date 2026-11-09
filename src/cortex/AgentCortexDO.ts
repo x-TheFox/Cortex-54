@@ -304,6 +304,11 @@ export class AgentCortexDO extends DurableObject<Env> {
     return this.brain.unlock(account, postmortem, by);
   }
 
+  promoteRung(account: AccountId, by: string, ratified: boolean): string {
+    this.begin();
+    return this.brain.promoteRung(account, by, ratified);
+  }
+
   async flatten(account: AccountId, by: string): Promise<string> {
     this.begin();
     const msg = await this.brain.flatten(account, `operator ${by}`);

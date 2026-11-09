@@ -36,6 +36,8 @@ export interface AccountView {
   /** ADR-081: where this account started (older brains don't send it: $54) */
   startUsd?: number;
   rung: string;
+  /** ADR-119: the next size tier and its gate (null when the balance doesn't support one) */
+  promotion?: { from: string; to: string; eligible: boolean; gates: { gate: string; ok: boolean }[] } | null;
   autonomyStop: number;
   breaker: Band;
   locked: boolean;

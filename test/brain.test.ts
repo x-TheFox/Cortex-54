@@ -664,6 +664,37 @@ describe("autonomy policy (ADR-024/025)", () => {
     expect([...t.live.orders.values()].some((o) => o.side === "buy")).toBe(true);
   });
 
+  // ADR-119 / RULE-026: a small account that has grown is offered the next size tier after its gate passes, and
+  // moves only when the owner ratifies it.
+  it("ADR-119: a grown account moves up one size tier only after the gate passes and the owner ratifies", async () => {
+    const t = setup({ equity: 300 });
+    await t.brain.pulse();
+    expect(t.brain.status().accounts.find((a) => a.account === "PAPER")?.rung).toBe("R1");
+    let p = t.brain.rungPromotion("PAPER");
+    expect(p?.to).toBe("R2");
+    expect(p?.eligible).toBe(false);
+    expect(t.brain.promoteRung("PAPER", "op", true)).toMatch(/can't move up yet/);
+    for (let i = 0; i < 10; i++)
+      t.sql.exec(
+        "INSERT INTO exits (account, symbol, contract_id, reason, pnl_cents, at) VALUES ('PAPER','SOL/USD',?, 'TARGET', 40, ?)",
+        `c${i}`,
+        t.now(),
+      );
+    t.advance(15 * 86_400_000);
+    await t.brain.pulse();
+    p = t.brain.rungPromotion("PAPER");
+    expect(p?.eligible).toBe(true);
+    expect(t.brain.promoteRung("PAPER", "op", false)).toMatch(/needs confirm:RATIFY/);
+    expect(t.brain.promoteRung("PAPER", "op", true)).toMatch(/moved up to size tier R2/);
+    expect(t.brain.status().accounts.find((a) => a.account === "PAPER")?.rung).toBe("R2");
+    // the next step (R3) starts its own 14 days
+    await t.brain.pulse();
+    expect(t.d1.db.prepare("SELECT COUNT(*) AS n FROM journal WHERE kind = 'RUNG_PROMOTED'").get()).toEqual({
+      n: 1,
+    });
+    expect(t.brain.rungPromotion("PAPER")?.eligible).toBe(false);
+  });
+
   it("boot migrates a retired Stop 1 dial: LIVE → 0, PAPER → 2", () => {
     const t = setup({ live: true });
     t.sql.exec("UPDATE accounts SET autonomy_stop = 1");

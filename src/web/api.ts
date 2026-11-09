@@ -133,7 +133,16 @@ export interface WebBrain extends OperatorBrain {
 /** LIVE ratification from the app needs a session this young */
 export const FRESH_LOGIN_MS = 10 * 60_000;
 /** Commands a Wi-Fi device may send only on a fresh sign-in (audit F-A6-02). Pause stays one tap: it only stops entries. */
-const LAN_FRESH_COMMANDS = new Set(["flatten", "kill", "rearm", "resume", "dial", "unlock", "ratify"]);
+const LAN_FRESH_COMMANDS = new Set([
+  "flatten",
+  "kill",
+  "rearm",
+  "resume",
+  "dial",
+  "unlock",
+  "ratify",
+  "promote",
+]);
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
@@ -453,7 +462,9 @@ export async function handleWeb(request: Request, env: WebEnv, b: WebBrain): Pro
     // within the last 10 minutes, so a copied long-lived cookie can't give real money autonomy.
     if (
       body.account === "LIVE" &&
-      ((body.name === "dial" && Number(body.stop) > 0) || body.name === "unlock") &&
+      ((body.name === "dial" && Number(body.stop) > 0) ||
+        body.name === "unlock" ||
+        body.name === "promote") &&
       sess.exp - ttl < Date.now() - FRESH_LOGIN_MS
     )
       return json(

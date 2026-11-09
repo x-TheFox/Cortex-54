@@ -637,6 +637,7 @@ export class LocalCortex {
       resume: (a, by) => b.resume(a, by),
       setDial: (a, s, by, r) => b.setDial(a, s, by, r),
       unlock: (a, pm, by) => b.unlock(a, pm, by),
+      promoteRung: (a, by, r) => b.promoteRung(a, by, r),
       flatten: async (a, by) => {
         // customer wording (SAV-UX-001): the reason shows in the FEED and the alert
         const m = await b.flatten(a, `requested by you (${by.replace(/^web:.*/, "app")})`);

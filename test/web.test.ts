@@ -43,6 +43,7 @@ function fakeBrain() {
     resume: () => "resumed",
     setDial: (a, s, _by, r) => `dial ${a} ${s} ${r}`,
     unlock: () => "unlocked",
+    promoteRung: () => "promoted",
     flatten: async () => "flattened",
     court: async (s) => `court ${s}`,
     why: (s) => `why ${s}`,

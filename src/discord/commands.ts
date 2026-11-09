@@ -44,6 +44,14 @@ export const CORTEX_COMMANDS = [
     ],
   },
   {
+    name: "promote",
+    description: "Move an account up one size tier once its gate passes (ADR-119)",
+    options: [
+      account,
+      { type: 3, name: "confirm", description: "Type RATIFY to move up a size tier", required: true },
+    ],
+  },
+  {
     name: "court",
     description: "Convene the bull-vs-bear court on a symbol now (all risk gates still apply; PAPER only)",
     options: [{ type: 3, name: "symbol", description: "e.g. BTC/USD, ETH/USD, NVDA, SPY", required: true }],
