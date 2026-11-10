@@ -57,7 +57,8 @@ const load = (n: string): Bar[] =>
 // commercial use, so a published number must come from an alpaca run (scripts/build-results.py refuses others).
 const cryptoData = arg("crypto-data", "binance");
 if (cryptoData !== "binance" && cryptoData !== "alpaca") throw new Error("--crypto-data binance|alpaca");
-const coinFile = (c: string, i: "1d" | "1h") => (cryptoData === "alpaca" ? `alpaca-${c}USD-${i}` : `binance-${c}USDT-${i}`);
+const coinFile = (c: string, i: "1d" | "1h") =>
+  cryptoData === "alpaca" ? `alpaca-${c}USD-${i}` : `binance-${c}USDT-${i}`;
 const daily: Record<string, Bar[]> = {};
 const hourly: Record<string, Map<number, Bar>> = {};
 for (const c of COINS) {
@@ -582,6 +583,9 @@ const risk = {
   worstDay: sorted[0] ?? 0,
   cvar95: tail.reduce((a, b) => a + b, 0) / tail.length,
   sharpe: sd > 0 ? (mean / sd) * Math.sqrt(365) : 0,
+  // JP-P4.2: what a trader asks next — how often it wins and how much the winners outweigh the losers (after costs)
+  grossWinCents: exits.reduce((a, e) => a + Math.max(0, e.pnl_cents ?? 0), 0),
+  grossLossCents: exits.reduce((a, e) => a + Math.min(0, e.pnl_cents ?? 0), 0),
   dailyMean: mean,
   dailySd: sd,
   days: rets.length,
