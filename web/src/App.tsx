@@ -351,6 +351,7 @@ export function App() {
         </div>
       )}
 
+      <h1 className="sr-only">Savant cockpit</h1>
       <section className="display" aria-label="Engine and warning display">
         <div className="glass ewd">
           <div className="ewd-acct">
@@ -457,6 +458,7 @@ export function App() {
             type="button"
             className="key"
             aria-pressed={page === p.id}
+            aria-label={`${p.title.split(" · ")[0]} (key ${(i + 1) % 10})`}
             onClick={() => setPage(p.id)}
           >
             <span>
