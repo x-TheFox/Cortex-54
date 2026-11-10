@@ -166,5 +166,9 @@ describe("Savant downloads (ADR-094)", () => {
     expect(info.version).toBe(V);
     expect(Object.keys(info.files)).toHaveLength(Object.keys(TARGETS).length);
     expect((await get("/download/v1.0.0/../../etc", f)).status).toBe(404);
+    // ADR-123: the app's "updated" card links to the notes under the product's own name
+    const n = await get("/notes/v0.3.0", f);
+    expect(n.status).toBe(302);
+    expect(n.headers.get("location")).toBe("https://github.com/o/bins/releases/tag/v0.3.0");
   });
 });

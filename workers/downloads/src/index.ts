@@ -5,6 +5,7 @@
  *   GET /download/v<version>/<file>   one exact file of one release (the in-app updater uses these)
  *   GET /updates/latest.json          the updater manifest of the latest release
  *   GET /info                         {version, published_at, files} for the website (sizes, version label)
+ *   GET /notes/v<version>             the release notes of that version (ADR-123: the app's "updated" card links here)
  *
  * The files are stored as release assets of a public, binary-only repository (RELEASES_REPO): free, with no bandwidth
  * cap. People never see that host: the bytes are streamed through this Worker under the product's own name, and the
@@ -292,6 +293,9 @@ export async function handle(req: Request, env: Env, f: Fetch = (u, i) => fetch(
       headers: { "content-type": "application/json", "cache-control": "public, max-age=300" },
     });
   }
+
+  m = /^\/notes\/v(\d+\.\d+\.\d+[0-9A-Za-z.-]*)$/.exec(p);
+  if (m) return Response.redirect(`https://github.com/${env.RELEASES_REPO}/releases/tag/v${m[1]}`, 302);
 
   if (p === "/info") {
     const release = await latest(env, f);

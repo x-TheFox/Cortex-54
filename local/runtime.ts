@@ -328,7 +328,7 @@ export class LocalCortex {
     // ADR-123: the first launch after an update says so once, in plain words, with a link to the notes
     this.brain.noteAppVersion(
       APP_VERSION,
-      `https://github.com/x-TheFox/savant-releases/releases/tag/v${APP_VERSION}`,
+      `https://dl.getsavant.pro/notes/v${APP_VERSION}`,
     );
   }
 
