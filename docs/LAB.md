@@ -32,7 +32,7 @@ on every position, caps held); the journal's hash chain is verified at the end. 
 `.lab/runs/brain-<tag>-<from>-<to>-<equity>.json` with CAGR, max drawdown, longest time under water, worst day, CVaR,
 Sharpe, exits by reason, P&L per strategy (`perStrategy`), why each RED lock fired (`redWhy`) and the git commit.
 
-Options: `--arena crypto|equities|all`, `--preset standard|growth|aggressive`, `--set path=value,…` (doctrine overrides,
+Options: `--arena crypto|equities|all`, `--preset standard|growth`, `--set path=value,…` (doctrine overrides,
 `s.<strategy>.<param>` for strategy parameters, `s.<strategy>.exits.<key>` for its exit settings, `s.<strategy>.status`),
 `--earnings idio|proxy|off`, `--tag`. `--variant shipped` replays the doctrine as it stands (always pass it, with
 `--from/--to`: the defaults are an old trend-core-only variant on the held-out window); `t4` is the trend core alone.
@@ -66,7 +66,7 @@ The world gets harder; the engine doesn't change.
 
 ```bash
 scripts/lab/stress.sh 4          # every scenario, new engine and the pre-ADR-105 engine, both windows
-scripts/lab/profiles.sh 2        # Standard, Growth, Aggressive at $1,000, both windows
+scripts/lab/profiles.sh 2        # Standard and Growth at $1,000, both windows
 python3 -I scripts/lab/stress-report.py   # floor.py per scenario → docs/results/STRESS.md + engine-summary.json
 ```
 

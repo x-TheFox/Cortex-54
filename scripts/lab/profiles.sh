@@ -6,7 +6,7 @@ set -u
 cd "$(dirname "$0")/../.."
 mkdir -p .lab/stress-logs
 jobs=()
-for preset in standard growth aggressive; do
+for preset in standard growth; do
   for w in "2018-01-01:2022-12-31" "2023-01-31:2025-06-30"; do
     jobs+=("$preset|${w%%:*}|${w##*:}")
   done

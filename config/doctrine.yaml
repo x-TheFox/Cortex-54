@@ -675,27 +675,17 @@ entry_timing:
     enabled: true # a court contract whose price ran past its zone (or found no free slot) waits for it instead
     max_hours: 48 # and never longer than half the contract's horizon
 
+# ADR-125 round 3: Aggressive is removed (operator, 2026-11-10). With the drawdown memory it earned no more than Growth
+# on 2018–2022 for a deeper drop and worse days. An install that had chosen it falls back to Standard (ADR-113).
 # ADR-113: presets the user can pick in Settings → Trading → Risk profile. Each one is applied and checked against
-# the constitution at config:build, so none can loosen a hard limit. ADR-125: all three now scale the same strategy
+# the constitution at config:build, so none can loosen a hard limit. ADR-125: Standard and Growth scale the same strategy
 # (crypto trend-following); the profile decides how much each trade risks. The figures in the text are historical
 # simulations at $1,000 (ADR-125 tables); each warning quotes the worst window the profile was tested on.
 presets:
   growth:
     label: Growth
-    summary: "The same trend-following trades as Standard at the full risk per trade the size tier allows (2% instead of about 1.2% for accounts from $250 to $2,500). In our replays it earned more than Standard in 2018–2022 and about the same in 2023–2025, with much larger drops."
-    warning: "Growth risks 2% of your account on each trade (Standard: about 1.2%) with up to 8 positions open, so a bad day in crypto hits about twice as hard. In historical replays ($1,000 account, not real money) its largest drop from a peak was about 10% in 2018–2022 and its worst single day about −7% (Standard: about 7% and −5%). In 2023–2025, before the drawdown memory was added, it earned no more than Standard and fell about 31% (Standard: about 13%), because the breaker sold everything and restarted from a lower balance six times. Since then, once the account is 10% under its best-ever balance new trades are half size, and a quarter size at 15% under; that rule has not been tested on 2023–2025. Crypto trends come in bursts, and in 2018 and 2022 the same replays made nothing. Past results don't predict future results. Every hard limit still applies: a stop on every position, no margin, and the daily-loss and drawdown breakers."
+    summary: "The same trend-following trades as Standard at the full risk per trade the size tier allows (2% instead of about 1.2% for accounts from $250 to $2,500). In our replays it earned nearly twice Standard's return in 2018–2022 and no more than Standard in 2023–2025, with larger drops in both."
+    warning: "Growth risks 2% of your account on each trade (Standard: about 1.2%) with up to 8 positions open, so a bad day in crypto hits about twice as hard. In historical replays ($1,000 account, not real money) its largest drop from a peak was about 10% in 2018–2022 and about 19% in 2023–2025 (Standard: about 7% and 13%), and its worst single day about −7% (Standard: about −5%). In 2023–2025 it earned less than Standard for the bigger drop. Once the account is 10% under its best-ever balance, new trades are half size, and a quarter size at 15% under, until it recovers. Crypto trends come in bursts, and in 2018 and 2022 the same replays made nothing. Past results don't predict future results. Every hard limit still applies: a stop on every position, no margin, and the daily-loss and drawdown breakers."
     set:
       s.CRYPTO_TREND_CORE_V1.conviction: 10
       rungs.R4.per_trade_risk: 0.02
-  aggressive:
-    label: Aggressive
-    summary: "Trend-following at the most the hard limits allow: 2.5% risk on every trade and up to 35% of the account in one position. In our 2018–2022 replays it earned about the same as Growth with deeper drops and worse single days."
-    warning: "Aggressive risks 2.5% of your account on each trade, the hard limit, with up to 8 positions open at once. In historical replays ($1,000 account, not real money) its largest drop from a peak was about 14% in 2018–2022, its worst single day about −9%, and the safety breakers sold everything and paused trading about twice a year; it earned about the same as Growth (about 21% a year against 21%) for the bigger drop. In 2023–2025, before the drawdown memory was added, it earned about the same as Standard and fell about 35%. Since then, once the account is 10% under its best-ever balance new trades are half size, and a quarter size at 15% under; that rule has not been tested on 2023–2025. Crypto can fall faster than a stop can sell. A $1,000 account could be worth $650 at its worst point before recovering, or not recover. Only use money you can afford to lose. Past results don't predict future results."
-    set:
-      rungs.R3.per_trade_risk: 0.025
-      rungs.R3.total_heat: 0.2
-      rungs.R3.max_position_notional: 0.35
-      rungs.R4.per_trade_risk: 0.025
-      rungs.R4.total_heat: 0.2
-      rungs.R4.max_position_notional: 0.35
-      s.CRYPTO_TREND_CORE_V1.conviction: 10

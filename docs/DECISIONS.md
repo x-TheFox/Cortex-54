@@ -1899,3 +1899,32 @@ out-of-sample drawdowns of Growth and Aggressive with the memory are therefore u
 held-out result (6.6% / 12.5%) may also change, since it did pass 10% under its peak there. Variant count 796.
 **Open for the operator.** (1) Whether to spend a third held-out look on this change. (2) Whether Aggressive stays on
 the menu, given that it no longer earns its risk on the years it was tuned on.
+
+### Round 3 — Aggressive removed; a third held-out look at the drawdown memory (operator, 2026-11-10)
+**Operator decisions.** "Remove aggressive", and permission to open the held-out window again.
+**Aggressive.** The preset is gone from the doctrine. An install that had chosen it falls back to Standard (ADR-113's
+rule for an unknown preset), which lowers its risk. `scripts/lab/profiles.sh` and LAB.md follow. The public results
+page (`landing/docs/results.md`) still names Aggressive; it belongs to the session that integrates the results.
+**Third held-out look** (`.lab/runs/brain-gh-*`; expectations written first). This window is no longer untouched: the
+memory was designed after seeing it, so read these as a check of the mechanism, not as out-of-sample proof.
+
+| Held-out 2023-01-31 → 2025-06-30, $1,000 | CAGR without → with memory | Max DD | Calmar | Sharpe | DSR | RED locks |
+|---|---|---|---|---|---|---|
+| Standard, Binance bars | +6.64% → +4.47% | 12.51% → 13.46% | 0.53 → 0.33 | 0.63 → 0.47 | 0.22 → 0.15 | 0 → 0 |
+| Standard, Alpaca bars (publishable) | +6.68% → +4.77% | 11.35% → 11.48% | 0.59 → 0.42 | 0.67 → 0.52 | 0.24 → 0.17 | 0 → 0 |
+| Growth, Binance bars | +7.68% → +0.84% | 31.40% → 18.76% | 0.24 → 0.04 | 0.47 → 0.13 | 0.16 → 0.06 | 6 → 2 |
+| Growth, Alpaca bars (publishable) | +1.97% → +4.64% | 26.87% → 17.26% | 0.07 → 0.27 | 0.20 → 0.39 | 0.08 → 0.13 | 2 → 2 |
+
+**What it shows.** The memory does the one thing it was built for: Growth's drop is cut by about 40% (31% → 19%,
+27% → 17%) and its restarts from six to two. It does not make the ladder pay: out of sample Growth still earns no more
+than Standard (0.8% against 4.5% on Binance bars, 4.6% against 4.8% on Alpaca bars) for a bigger drop. And it costs
+Standard about two points of return a year for no smaller drop (I expected the drop to shrink by 0.5–1.5 points; it
+did not): at half size the account recovers more slowly from the same hole. Floor on the held-out window: every run
+still fails (Standard on Calmar and DSR, plus drawdown and CAGR-below-baseline on Binance bars).
+**Decision.** The memory stays on, for both profiles, as a limit on repeated losses, and its cost is stated here. I did
+not tune it against this window (no second design, no other thresholds). The honest reading of the whole round: the
+trend core's edge was thin in 2023–25 (27–28% winning trades against 47% in 2018–22), and no sizing or breaker rule
+turns a thin edge into a ladder. Post-cutoff was not re-run (the permission named the held-out window). Variant
+count 800.
+**Still open for the operator.** Keep the memory for Standard, or apply it to Growth only (Standard never restarted
+through RED in any window; its 12–13% out-of-sample drop came through five ORANGE re-baselines).

@@ -1,5 +1,5 @@
 {
- "variants": 796,
+ "variants": 800,
  "round3_note": "+35 (2026-11-04): exits 12, guards 8, combine 7, court 8 (incl. 4 void, rate-limited); +27 growth/tier search and out-of-sample (2026-11-04)",
  "round4_note": "+38 (2026-11-04): stocks batch a 16, batch b 10, batch c 10 (4 stocks + 6 combined), court Oct 1-15 2; +6 controls (ETF-only and 2018-list, tuning and held-out); +7 routing (base, parity, 4 tilts); +8 slots (H5); +4 tilt reruns; +4 profile checks with stocks; +1 court with failover; +2 court October (shipped, bar 0.65); +2 held-out slot checks",
  "adr125_log": [
@@ -25,6 +25,7 @@
   "+6 lab-engine ideas2 (2026-11-10)",
   "+20 real-Brain replays of the final candidate (2026-11-10): tuning and stress 8 (3 profiles plain + strictA, Standard list2018 and raw), held-out 6 and post-cutoff 6 (3 profiles x binance/alpaca; the second and last look). Lab screens 'ideas' 7 and 'ideas2' 6 were counted when run.",
   "+4 real-Brain replays missed in the earlier notes (2026-11-10): hourly stop check + disaster stop on Binance and Alpaca sub-windows and on the full tuning window with close and range ATR",
-  "+5 real-Brain replays (2026-11-10, round 2): drawdown memory on the tuning window, 3 profiles plain + Growth and Aggressive strictA. No held-out or post-cutoff run."
+  "+5 real-Brain replays (2026-11-10, round 2): drawdown memory on the tuning window, 3 profiles plain + Growth and Aggressive strictA. No held-out or post-cutoff run.",
+  "+4 real-Brain replays (2026-11-10, round 3): third held-out look, authorised by the operator, Standard and Growth with the drawdown memory on Binance and Alpaca bars"
  ]
 }
