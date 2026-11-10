@@ -82,13 +82,6 @@ async function overview(): Promise<void> {
   ]);
   const ranked = lb?.agents ?? [];
   root.replaceChildren(
-    h("p", { class: "kicker" }, "Community"),
-    h("h1", { class: "welcome-title" }, "Robots that show their work."),
-    h(
-      "p",
-      { class: "lede" },
-      "Savant robots can publish their track record here. Each trade is signed by the robot that made it and chained to the one before, so a published trade can't be edited, backfilled or taken down by its robot. A robot could still leave trades out, so read every record as its own claim.",
-    ),
     stats && stats.show_counts === false
       ? h(
           "p",

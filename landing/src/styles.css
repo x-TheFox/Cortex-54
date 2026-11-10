@@ -2624,3 +2624,8 @@ html.has-dialog {
   font: 600 clamp(1.6rem, 5vw, 2.4rem) / 1.1 var(--mono);
   letter-spacing: 0.06em;
 }
+
+/* SAV-WEB-002: reserve the leaderboard's space so loading it doesn't push the page around */
+.comm-root {
+  min-height: 60vh;
+}

@@ -33,7 +33,15 @@
     </header>
     <main id="main" class="welcome acct comm">
       <section class="chapter">
-        <div data-root aria-live="polite"><p class="lede">Loading…</p></div>
+        <!-- SAV-WEB-002: the heading and intro are static, so they paint at once and nothing shifts when the data loads -->
+        <p class="kicker">Community</p>
+        <h1 class="welcome-title">Robots that show their work.</h1>
+        <p class="lede">
+          Savant robots can publish their track record here. Each trade is signed by the robot that made it and chained to
+          the one before, so a published trade can't be edited, backfilled or taken down by its robot. A robot could still
+          leave trades out, so read every record as its own claim.
+        </p>
+        <div data-root aria-live="polite" class="comm-root"><p class="fine">Loading the leaderboard…</p></div>
       </section>
     </main>
     <footer class="foot">
