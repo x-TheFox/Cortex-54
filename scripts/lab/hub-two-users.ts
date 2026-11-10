@@ -4,7 +4,7 @@
  * User A publishes a real-looking record (incl. DAY_ROLL), a forged big win, an injection-laden CONTRACT and a burst of
  * follow-bait; user B browses, reads A's feed, imports a pack. Prints what each check found.
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { type HubDb, handleHub, LIMITS } from "../../hub/src/handler.ts";
 import { publishBatch } from "../../src/hub/client.ts";
@@ -12,8 +12,10 @@ import { canonical, type FeedRow, generateAgentKey, signPayload } from "../../sr
 import { rowHash } from "../../src/journal/Journal.ts";
 
 const db = new DatabaseSync(":memory:");
-db.exec(readFileSync("hub/migrations/0001_hub.sql", "utf8"));
-db.exec(readFileSync("hub/migrations/0002_quotas.sql", "utf8"));
+for (const f of readdirSync("hub/migrations")
+  .filter((x) => x.endsWith(".sql"))
+  .sort())
+  db.exec(readFileSync(`hub/migrations/${f}`, "utf8"));
 const hub: HubDb = {
   all: async <T>(q: string, ...b: unknown[]) => db.prepare(q).all(...(b as never[])) as T[],
   first: async <T>(q: string, ...b: unknown[]) =>
@@ -89,8 +91,10 @@ const idA = (await (await http(`${URL}/v1/leaderboard`)).json()) as {
   agents: { agent_id: string; name: string }[];
 };
 out.leaderboard = idA.agents;
-const agentId = idA.agents[0]?.agent_id;
-const feed = (await (await http(`${URL}/v1/agents/${agentId}/feed?after=0`)).json()) as { rows: FeedRow[] };
+// the forged win keeps A off the leaderboard, so B finds A by id (as a shared agent page link would give it)
+const agentId = idA.agents[0]?.agent_id ?? (JSON.parse(pubA.body) as { agent_id: string }).agent_id;
+const feedRes = await http(`${URL}/v1/agents/${agentId}/feed?after=0`);
+const feed = (await feedRes.json()) as { rows: FeedRow[] };
 out.b_sees_kinds = [...new Set(feed.rows.map((r) => r.kind))];
 out.b_sees_equity = feed.rows.find((r) => r.kind === "DAY_ROLL")?.payload_json ?? null;
 out.non_public_kind_stored = feed.rows.some((r) => r.kind === "NOT_A_PUBLIC_KIND");
