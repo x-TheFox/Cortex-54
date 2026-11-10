@@ -22,7 +22,8 @@ describe("landing page claims (ADR-084)", () => {
   });
 
   it("keeps LIVE dormant, the demo labelled, and the risk section linked from the hero", () => {
-    expect(text).toMatch(/LIVE · dormant at Stop 0/);
+    expect(text).toMatch(/LIVE · dormant until you ratify it/);
+    expect(text).not.toMatch(/\bStop [0-4]\b/); // ADR-104: no Stop numbers in customer copy
     expect(text).toMatch(/synthetic data/);
     expect(html).toMatch(/id="risk"/);
     expect(html.slice(0, html.indexOf('id="process"'))).toMatch(/href="#risk"/);
