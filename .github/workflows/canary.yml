@@ -1,8 +1,8 @@
 name: canary
 # ADR-070: weekly model drift canary — the same golden bull prompt to every court model; a table in the run summary.
 on:
-  schedule:
-    - cron: "41 5 * * 1" # Mondays
+  # ADR-124: no schedules. The operator deployment no longer runs on GitHub Actions (the repository is private);
+  # run by hand with `gh workflow run` when needed.
   workflow_dispatch:
 permissions:
   contents: read

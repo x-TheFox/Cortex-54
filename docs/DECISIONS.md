@@ -1666,3 +1666,37 @@ SAV-PAY-004), and the device sign-in page shows when the sign-in was requested (
 **Rollback.** Remove the routes from the hub; the forms then fail over to the printed email address. Migration 0006
 only adds tables.
 
+## ADR-123 — The moments that decide whether people stay (2026-11-09)
+**Context.** The audit's experience work (PROMPT.md §4) had no first launch, no engine card, no first-loss or
+quiet-stretch handling, an outdated court transcript and a demo that wasn't live in any way. Churn in trading products
+comes from the first loss, long quiet stretches, not understanding a decision, and fear.
+**Decision.** Built from real facts only, in plain words, each shown once:
+- **First launch:** a paced opening (EdenCORP, then ASSIZE, KEEL, BULWARK, IRONBOOK with plain explanations) only
+  before the terms were ever accepted; Skip always available; with Reduce Motion nothing moves or advances by itself.
+- **First losing trade** (`src/cortex/moments.ts`, from the journal and hot state): what happened, whether it stayed
+  inside the planned loss, what the limits did, what changes next; links to the engine card.
+- **Quiet stretch:** after three days without a new trade, what it watched (headlines, model ratings, close looks,
+  hearings, setups), why it passed (a rolling tally of plain reasons since the last trade) and what it waits for (from
+  the regime); at most every three days, never while paused, killed or locked.
+- **Plain messages** for the first breaker move (thresholds read from the doctrine), the free model allowance running
+  out, a licence lapsing with open positions (once per lapse; open trades keep their stops), and the first update
+  (notes at `dl.getsavant.pro/notes/v<version>`).
+- **Court transcript (ASSIZE):** the hearing reads top to bottom as a record (matter, advocate, contrarian, rebuttal,
+  panel, arbiter) and ends on the WRIT ruling; court cards say advocate, contrarian, odds and case against.
+- **Demo:** replays real hearings recorded with the shipped court on live headlines and real models
+  (`scripts/court-smoke.ts --save` → `web/demo-hearings/`), labelled as historical simulation.
+- **Engine card (KEEL):** what it trades, how it decides, this account's limits, and replay history including the
+  stress runs and the longest time under water, at the end of setup, from the first loss and in Settings → Trading.
+- FEED cards carry an optional `app` field (hallmark, subline, action) that only the cockpit reads; it is stripped
+  before Discord.
+**Rollback.** Each piece is independent; removing a card leaves the plain FEED line that existed before.
+
+## ADR-124 — The operator deployment leaves GitHub Actions (2026-11-09)
+**Context.** The source repository goes private (SAV-SEC-001). Private repositories get a small free Actions allowance,
+and the research, governor, watchdog and canary schedules plus the cloud brain's batch dispatch would spend it.
+**Decision.** The four workflows lose their schedules (manual `gh workflow run` still works); the cloud Worker sets
+`BATCH_DISPATCH=off`, so the brain stops dispatching batch jobs. Workers, D1 and the sentinel's own per-minute cron stay
+exactly as they are; nothing is deleted. Customers' apps run research locally (ADR-065) and are unaffected. PR CI and the
+release workflow keep running on push/dispatch.
+**Rollback.** Restore the `schedule:` blocks and remove `BATCH_DISPATCH` from `wrangler.jsonc`.
+

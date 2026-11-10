@@ -209,10 +209,10 @@ describe("free-tier platform (RULE-160 / 164 / 168 / 099 / 121 / 180)", () => {
 describe("schedules (RULE-087 / 208 / 209 / 224)", () => {
   const sentinel = stripJsonc(read("workers/sentinel/wrangler.jsonc"));
 
-  it("RULE-087: the sentinel is its own deploy on a per-minute cron, with a GitHub backup tick every 30 min", () => {
+  it("RULE-087: the sentinel is its own deploy on a per-minute cron (the GitHub backup tick is manual since ADR-124)", () => {
     expect(sentinel).toMatch(/"name"\s*:\s*"[^"]*sentinel[^"]*"/);
     expect(sentinel).toMatch(/"crons"\s*:\s*\[\s*"\* \* \* \* \*"\s*\]/);
-    expect(read(".github/workflows/watchdog.yml")).toMatch(/cron:\s*"\*\/30 \* \* \* \*"/);
+    expect(read(".github/workflows/watchdog.yml")).toMatch(/workflow_dispatch:/);
   });
 
   it("RULE-208: cortex runs */5 (alarm self-heal) and the sentinel alerts after 8 stale minutes", () => {
@@ -220,16 +220,13 @@ describe("schedules (RULE-087 / 208 / 209 / 224)", () => {
     expect(sentinel).toMatch(/"STALE_ALERT_MINUTES"\s*:\s*"8"/);
   });
 
-  it("RULE-209: watchdog.yml stays as an independent 30-minute backup", () => {
+  it("RULE-209 (ADR-124): watchdog.yml stays as a manual backup check; it no longer runs on a schedule", () => {
     const y = read(".github/workflows/watchdog.yml");
-    expect(y).toMatch(/schedule:/);
-    expect(y).toMatch(/\*\/30 \* \* \* \*/);
+    expect(y).not.toMatch(/schedule:/);
+    expect(y).toMatch(/workflow_dispatch:/);
   });
 
-  it("RULE-224: the Governor runs daily at 06:23 UTC (Mon–Sat) and weekly on Sunday, in the workflow and the dispatcher", () => {
-    const y = read(".github/workflows/governor.yml");
-    expect(y).toMatch(/cron:\s*"23 6 \* \* 1-6"/);
-    expect(y).toMatch(/cron:\s*"23 6 \* \* 0"/);
+  it("RULE-224: the Governor runs daily at 06:23 UTC (Mon–Sat) and weekly on Sunday, from the dispatch table (ADR-124)", () => {
     const gov = DISPATCH_JOBS.filter((j) => j.workflow === "governor.yml");
     expect(gov.map((j) => [j.cron, j.inputs?.weekly])).toEqual([
       ["23 6 * * 1-6", "false"],

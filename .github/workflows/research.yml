@@ -6,16 +6,8 @@ run-name: research ${{ inputs.job || github.event.schedule }}${{ inputs.symbol &
 # summarizes, signs with INGEST_HMAC_SECRET and POSTs to cortex /ingest/batch.
 # Schedules are UTC and may be delayed or skipped; the brain alarms when regime data goes stale.
 on:
-  schedule:
-    - cron: "7 */4 * * *" # crypto regime every 4 h
-    - cron: "40 12 * * 1-5" # equity posture before the US open (08:40 EDT / 07:40 EST)
-    - cron: "20 21 * * 1-5" # equity posture after the close
-    - cron: "17 * * * *" # world intel (GDELT + EDGAR) hourly
-    - cron: "50 14 * * 1-5" # options shadow lab after the open (10:50 EDT / 09:50 EST)
-    - cron: "40 19 * * 1-5" # options shadow lab before the close
-    - cron: "45 14 * * *" # setup screeners during the session (crypto only on weekends)
-    - cron: "37 */4 * * *" # Kronos forecasts (ADR-041), ~5 min of CPU
-    - cron: "13 7 * * 0" # backtest lab (ADR-046), Sundays
+  # ADR-124: no schedules. The operator deployment no longer runs on GitHub Actions (the repository is private);
+  # run by hand with `gh workflow run` when needed.
   workflow_dispatch:
     inputs:
       job:

@@ -41,6 +41,8 @@ export interface Env {
   GITHUB_REPO?: string;
   /** Fine-grained token, this repo only, Actions: read and write. Absent → GitHub's own crons only. */
   GH_DISPATCH_TOKEN?: string;
+  /** ADR-124: "off" stops the cloud brain dispatching GitHub Actions batch jobs (the repository is private) */
+  BATCH_DISPATCH?: string;
   /** ADR-065: "queue" = research jobs wait for a linked Savant desktop runner instead of GitHub Actions. */
   RUNNER_MODE?: string;
   /** HMAC key for web-terminal login links and session cookies (ADR-034). */

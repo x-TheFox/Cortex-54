@@ -133,7 +133,7 @@ export class AgentCortexDO extends DurableObject<Env> {
       dispatcher:
         env.RUNNER_MODE === "queue"
           ? this.queue
-          : env.GITHUB_REPO && env.GH_DISPATCH_TOKEN
+          : env.BATCH_DISPATCH !== "off" && env.GITHUB_REPO && env.GH_DISPATCH_TOKEN
             ? new GitHubDispatcher(env.GITHUB_REPO, env.GH_DISPATCH_TOKEN, guard)
             : null,
       http: (u, i) => {

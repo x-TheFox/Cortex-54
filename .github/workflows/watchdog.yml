@@ -3,8 +3,8 @@ name: watchdog
 # Independent backup for the sentinel's own per-minute cron (ADR-021): if Cloudflare cron stalls, this still runs
 # the checks. GitHub schedules are UTC and can be delayed or skipped under load.
 on:
-  schedule:
-    - cron: "*/30 * * * *"
+  # ADR-124: no schedules. The operator deployment no longer runs on GitHub Actions (the repository is private);
+  # run by hand with `gh workflow run` when needed.
   workflow_dispatch:
 
 permissions: {}

@@ -20,8 +20,7 @@ const step = (f: string, name: RegExp) =>
 
 describe("research and governor workflows (RULE-231, RULE-239, RULE-293, RULE-310)", () => {
   it("RULE-231: the options job runs at 14:50 and 19:40 UTC on weekdays only", () => {
-    const crons = workflow("research.yml").on.schedule.map((c) => c.cron);
-    expect(crons).toEqual(expect.arrayContaining(["50 14 * * 1-5", "40 19 * * 1-5"]));
+    // ADR-124: no GitHub schedule; the timing lives in the dispatch table, and the workflow still maps it to the job
     const pick = step("research.yml", /pick|job/i)?.run ?? read(".github/workflows/research.yml");
     expect(pick).toMatch(
       /"50 14 \* \* 1-5" \] \|\| \[ "\$\{\{ github\.event\.schedule \}\}" = "40 19 \* \* 1-5" \]; then echo "job=options"/,
@@ -34,7 +33,7 @@ describe("research and governor workflows (RULE-231, RULE-239, RULE-293, RULE-31
   });
 
   it("RULE-293: the backtest lab runs Sundays at 07:13 UTC", () => {
-    expect(workflow("research.yml").on.schedule.map((c) => c.cron)).toContain("13 7 * * 0");
+    expect(DISPATCH_JOBS.some((j) => j.cron === "13 7 * * 0" && j.inputs?.job === "backtest")).toBe(true);
     expect(read(".github/workflows/research.yml")).toMatch(/"13 7 \* \* 0" \]; then echo "job=backtest"/);
   });
 
