@@ -52,12 +52,18 @@ const load = (n: string): Bar[] =>
       v: r[5] as number,
     }),
   );
+// W5-D-001: --crypto-data alpaca replays crypto on Alpaca's own USD bars (from 2021-01-01; `fetch_history.py
+// crypto-alpaca`). Binance's public data (the default, back to 2017) is for private research only: its terms exclude
+// commercial use, so a published number must come from an alpaca run (scripts/build-results.py refuses others).
+const cryptoData = arg("crypto-data", "binance");
+if (cryptoData !== "binance" && cryptoData !== "alpaca") throw new Error("--crypto-data binance|alpaca");
+const coinFile = (c: string, i: "1d" | "1h") => (cryptoData === "alpaca" ? `alpaca-${c}USD-${i}` : `binance-${c}USDT-${i}`);
 const daily: Record<string, Bar[]> = {};
 const hourly: Record<string, Map<number, Bar>> = {};
 for (const c of COINS) {
   const sym = `${c}/USD`;
-  daily[sym] = load(`binance-${c}USDT-1d`).map((b) => ({ ...b, t: Math.floor(b.t / DAY) * DAY }));
-  hourly[sym] = new Map(load(`binance-${c}USDT-1h`).map((b) => [b.t, b]));
+  daily[sym] = load(coinFile(c, "1d")).map((b) => ({ ...b, t: Math.floor(b.t / DAY) * DAY }));
+  hourly[sym] = new Map(load(coinFile(c, "1h")).map((b) => [b.t, b]));
 }
 
 // round 4 (stocks): --arena crypto|equities|all. Stocks replay on daily bars (dividend/split adjusted) with an hourly
@@ -597,6 +603,7 @@ const out = {
   beyondConstitution: climits ? JSON.parse(climits) : null,
   perStrategy,
   redWhy,
+  cryptoData,
   stress: {
     bars: barsMode,
     stockList: stockList || null,

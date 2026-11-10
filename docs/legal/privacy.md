@@ -1,15 +1,16 @@
 ---
 title: Savant — Privacy Policy
 version: 2
-effective: 2026-11-09
+effective: 2026-11-10
 ---
 
 # Privacy Policy
 
-**Version 2 · effective 9 November 2026**
+**Version 2 · effective 10 November 2026**
 
 Savant is built to keep your data on your computer. This policy explains the little we do receive, why, and your
-choices.
+choices. "We" means EdenCORP (edencorp.org), which makes Savant and is responsible for the data described here.
+Questions or requests: getsavant.pro/contact.
 
 ## What stays on your computer
 

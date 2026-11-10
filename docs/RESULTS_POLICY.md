@@ -37,5 +37,11 @@ To take results down fast: `SAVANT_RESULTS=off pnpm deploy:site`.
 
 Rerun `scripts/lab/stress.sh` and the headline replays, then `python3 scripts/build-results.py`, whenever the engine's
 defaults change (any ADR touching doctrine, sizing, strategies or breakers). `test/landing.test.ts` fails if a figure's
-run record hash doesn't match. Crypto history comes from Binance Vision (CC BY-NC-SA); see `docs/DATA_SOURCES.md`
-for the licence note and the plan to regenerate from a source that allows commercial use.
+run record hash doesn't match.
+
+**Data licence (W5-D-001).** Binance's public data excludes commercial use, so it never feeds a published number.
+Published runs with crypto replay Alpaca's own USD bars (`--crypto-data alpaca`, available from 2021-01-01), and
+`scripts/build-results.py` refuses any other run; the Bitcoin benchmark uses Alpaca bars too. A 2018–2022 figure can
+therefore be published for stocks only. Binance data stays in private research (tuning on 2018–2022). Whether
+Alpaca's market-data terms allow showing figures derived from its bars on a sales page is on the lawyer list
+(LEGAL_STRATEGY).

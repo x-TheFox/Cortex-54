@@ -8,13 +8,16 @@ Scripts live in `scripts/lab/`; their output goes to `.lab/` (gitignored). Run t
 
 ```bash
 # Alpaca keys from your own env file (never printed): ALPACA_API_KEY_ID / ALPACA_API_SECRET_KEY
-python3 -I scripts/lab/fetch_history.py crypto     # → .lab/cache/history/binance-*-1d / -1h
+python3 -I scripts/lab/fetch_history.py crypto     # → .lab/cache/history/binance-*-1d / -1h (2017 →; research only)
+python3 -I scripts/lab/fetch_history.py crypto-alpaca   # → .lab/cache/history/alpaca-*USD-1d / -1h (2021 →; publishable)
 python3 -I scripts/lab/fetch_history.py equity     # → .lab/cache/history/alpaca-*-1d-all (adjusted) and -1d-raw
 python3 -I scripts/lab/fetch_news.py --from 2026-10-01 --to 2026-10-31   # court replays only
 ```
 
 The manifest of what was fetched (with hashes) is `docs/results/runs/history-manifest.json`. Crypto history comes from
-Binance Vision (CC BY-NC-SA: no commercial use); see `docs/RESULTS_POLICY.md` for what that means for published figures.
+Binance's public data (its terms exclude commercial use) by default, which covers 2017 onward and is used for private
+research only. `brain-replay.ts --crypto-data alpaca` replays crypto on Alpaca's own USD bars instead (2021-01-01
+onward); every published figure with crypto in it comes from such a run (W5-D-001, `docs/RESULTS_POLICY.md`).
 
 ## Real-Brain replay
 

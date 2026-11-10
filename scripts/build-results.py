@@ -30,7 +30,7 @@ PERIODS = [
     ("2026", "Jul – Nov 2026", "2026-07-01", "2026-11-02",
      "brain-e-idio-post-2026-07-01-2026-11-02-1000.json", None),
 ]
-BENCH = [("Bitcoin, bought and held", "binance-BTCUSDT-1d"), ("S&P 500 (SPY), bought and held", "alpaca-SPY-1d-all")]
+BENCH = [("Bitcoin, bought and held", "alpaca-BTCUSD-1d"), ("S&P 500 (SPY), bought and held", "alpaca-SPY-1d-all")]
 # runs use the SPY-relative earnings stand-in (SAV-ENG-014), the closest model of the blackout the app enforces
 # hindsight control (EXPERIMENTS.md §7): stocks alone with a list fixed in 2018 vs today's list, Feb 2023 – Jun 2025
 HINDSIGHT = ("brain-e-idio-ctl2018-h-2023-01-31-2025-06-30-1000.json",
@@ -48,6 +48,9 @@ def sha(p: Path) -> str:
 def run(name: str) -> dict:
     p = RUNS / name
     o = json.loads(p.read_text())
+    # W5-D-001: Binance's public data excludes commercial use, so a published run with crypto must replay Alpaca bars
+    if o.get("arena", "crypto") != "equities" and o.get("cryptoData") != "alpaca":
+        raise SystemExit(f"{name}: crypto replayed on non-Alpaca data can't be published (W5-D-001)")
     return {
         "annual": round(o["cagr"], 4),
         "total": round(o["end"] / o["equity0"] - 1, 4),

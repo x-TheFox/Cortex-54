@@ -1,12 +1,14 @@
 ---
 title: Savant — End-User Licence Agreement
-version: 1
-effective: 2026-10-27
+version: 2
+effective: 2026-11-10
 ---
 
 # End-User Licence Agreement
 
-**Version 1 · effective 27 October 2026**
+**Version 2 · effective 10 November 2026**
+
+This licence is between you and EdenCORP (edencorp.org), which makes Savant ("we", "us").
 
 This agreement covers the Savant software (the desktop app, the bundled Cortex agent and runtime, and updates). It is
 part of the [Terms of Service](terms.html).

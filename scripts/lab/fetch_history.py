@@ -2,7 +2,8 @@
 """Long price history for the engine lab (audit §6.3/§7). Writes gzip JSON to .lab/cache/history/ (git-ignored)
 and a manifest (source URL, retrieval time, sha256, rows, first/last bar) to .lab/runs/history-manifest.json.
 
-  python3 -I scripts/lab/fetch_history.py crypto   # Binance public mirror, USDT pairs, 1d + 1h, 2017-08 → now
+  python3 -I scripts/lab/fetch_history.py crypto   # Binance public mirror, USDT pairs, 1d + 1h, 2017-08 → now (research only)
+  python3 -I scripts/lab/fetch_history.py crypto-alpaca   # Alpaca USD pairs, 1d + 1h, 2021-01 → now (publishable)
   python3 -I scripts/lab/fetch_history.py equity   # Alpaca market data (SIP, >15 min old is free), 1Day, raw + all
 
 Crypto: Savant trades USD pairs on Alpaca; Binance USDT pairs are the longest free proxy (USDT ≈ USD; depeg days are
@@ -13,8 +14,8 @@ import gzip, hashlib, json, os, sys, time, urllib.parse, urllib.request
 from datetime import datetime, timezone
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUT = os.path.join(ROOT, "docs", "audit", "cache", "history")
-MAN = os.path.join(ROOT, "docs", "audit", "runs", "history-manifest.json")
+OUT = os.path.join(ROOT, ".lab", "cache", "history")
+MAN = os.path.join(ROOT, "docs", "results", "runs", "history-manifest.json")
 os.makedirs(OUT, exist_ok=True)
 os.makedirs(os.path.dirname(MAN), exist_ok=True)
 manifest = json.load(open(MAN)) if os.path.exists(MAN) else {}
@@ -103,5 +104,41 @@ def equity():
             time.sleep(0.3)
 
 
+def alpaca_env():
+    env = {}
+    for line in open(os.path.expanduser("~/.savant-audit/secrets.env")):
+        if "=" in line and not line.startswith("#"):
+            k, v = line.strip().split("=", 1)
+            env[k.strip()] = v.split(" #")[0].strip().strip('"').strip("'")
+    return {"APCA-API-KEY-ID": env["ALPACA_API_KEY_ID"], "APCA-API-SECRET-KEY": env["ALPACA_API_SECRET_KEY"]}
+
+
+def crypto_alpaca():
+    """W5-D-001: Alpaca's own crypto bars (USD pairs, from 2021-01-01), for every number that gets published.
+    Binance's public data stays for private research on 2018-2020 only (its terms exclude commercial use)."""
+    h = alpaca_env()
+    base = "https://data.alpaca.markets/v1beta3/crypto/us/bars"
+    for sym in CRYPTO:
+        for tf, interval in (("1Day", "1d"), ("1Hour", "1h")):
+            name = f"alpaca-{sym}USD-{interval}"
+            rows, token = [], None
+            while True:
+                q = {"symbols": f"{sym}/USD", "timeframe": tf, "start": "2021-01-01T00:00:00Z", "limit": 10000,
+                     "end": datetime.now(timezone.utc).strftime("%Y-%m-%dT00:00:00Z"), "sort": "asc"}
+                if token:
+                    q["page_token"] = token
+                d = get(f"{base}?{urllib.parse.urlencode(q)}", h)
+                for b in (d.get("bars") or {}).get(f"{sym}/USD", []):
+                    t = int(datetime.fromisoformat(b["t"].replace("Z", "+00:00")).timestamp() * 1000)
+                    rows.append([t, b["o"], b["h"], b["l"], b["c"], b["v"], b.get("vw")])
+                token = d.get("next_page_token")
+                if not token:
+                    break
+                time.sleep(0.3)
+            if rows:
+                save(name, rows, f"{base}?symbols={sym}/USD&timeframe={tf}")
+            time.sleep(0.3)
+
+
 if __name__ == "__main__":
-    {"crypto": crypto, "equity": equity}[sys.argv[1]]()
+    {"crypto": crypto, "crypto-alpaca": crypto_alpaca, "equity": equity}[sys.argv[1]]()

@@ -1,14 +1,14 @@
 ---
 title: Savant — Terms of Service
 version: 3
-effective: 2026-11-09
+effective: 2026-11-10
 ---
 
 # Terms of Service
 
-**Version 3 · effective 9 November 2026**
+**Version 3 · effective 10 November 2026**
 
-These terms are an agreement between you and the publisher of Savant ("we", "us"). They cover the Savant desktop
+These terms are an agreement between you and EdenCORP (edencorp.org), which makes and sells Savant ("we", "us"). They cover the Savant desktop
 app, the Cortex agent inside it, the licence server, the website and any updates (together, "Savant"). By
 downloading, installing or using Savant, or by buying a plan, you agree to them. If you don't agree, don't use
 Savant.
