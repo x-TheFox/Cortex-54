@@ -231,3 +231,20 @@ describe("desktop shell rules (F-093/F-094/F-097, RULE-383/409; behaviour tests 
     );
   });
 });
+
+describe("copy fixes the audit made without a test", () => {
+  const flat = (f: string) =>
+    readFileSync(f, "utf8")
+      .replace(/\{" "\}/g, " ")
+      .replace(/\s+/g, " ");
+  it("F-069 / SAV-MKT-001: onboarding says only news-driven trades go to the AI court; rules find the rest", () => {
+    const o = flat("web/src/onboarding.tsx");
+    expect(o).toContain("rule-based strategies find setups, news-driven trades are argued by two AI models");
+    expect(o).not.toMatch(/argues every trade/);
+  });
+  it("F-119 / SAV-HUB-010: the community page never claims a record can't be deleted, and says what it doesn't prove", () => {
+    const c = flat("landing/src/community-page.ts");
+    expect(c).not.toMatch(/quietly deleted|can't be (edited|deleted)/);
+    expect(c).toContain("doesn't prove the broker fills were real or that every trade was published");
+  });
+});
