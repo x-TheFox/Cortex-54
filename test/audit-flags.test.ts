@@ -44,3 +44,16 @@ describe("audit switches never reach a shipping build (§0.4)", () => {
     }
   });
 });
+
+describe("desktop window CSP (W3-X-012)", () => {
+  it("the Tauri window has a strict content security policy, not null", async () => {
+    const { readFileSync } = await import("node:fs");
+    const conf = JSON.parse(readFileSync("desktop/src-tauri/tauri.conf.json", "utf8")) as {
+      app: { security: { csp: string | null } };
+    };
+    const csp = conf.app.security.csp ?? "";
+    expect(csp).toMatch(/default-src 'self'/);
+    expect(csp).toMatch(/object-src 'none'/);
+    expect(csp).not.toMatch(/unsafe-eval|\*/);
+  });
+});

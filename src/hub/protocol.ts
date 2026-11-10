@@ -128,4 +128,5 @@ export const unsigned = <T extends { sig: string }>(x: T): Omit<T, "sig"> => {
 export const PUBLIC_KINDS = new Set(["CONTRACT", "COURT", "EXIT", "EXCURSIONS", "REVIEW", "ROTATE"]);
 
 /** Payload fields that would reveal an account's size; a row carrying one is never stored by the hub. */
-export const PRIVATE_FIELDS = /"(equity_cents|cash_cents|buying_power|balance|account_number)"\s*:/;
+export const PRIVATE_FIELDS =
+  /"(equity|cash|balance|buying_?power|portfolio_?value|account_?(?:number|no|id))(?:_(?:cents|usd))?"\s*:/i; // BS-H4: any case

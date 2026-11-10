@@ -467,3 +467,23 @@ describe("memory packs (ADR-068)", () => {
     expect(applyPack(home, other, st.id, 3).rules).toBe(0); // idempotent
   });
 });
+
+describe("private fields never reach the hub (BS-H4)", () => {
+  it("matches balance-like keys in any case and with _cents/_usd suffixes", async () => {
+    const { PRIVATE_FIELDS } = await import("../src/hub/protocol.ts");
+    for (const k of [
+      "equity_cents",
+      "Equity",
+      "CASH_USD",
+      "buyingPower",
+      "buying_power",
+      "Balance",
+      "portfolio_value",
+      "account_number",
+      "accountId",
+    ])
+      expect(PRIVATE_FIELDS.test(`{"${k}": 1}`)).toBe(true);
+    for (const k of ["symbol", "pnl_cents", "ret_pct", "reason", "entry_cash_note_text"])
+      expect(PRIVATE_FIELDS.test(`{"${k}": 1}`)).toBe(false);
+  });
+});

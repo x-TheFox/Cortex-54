@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Brain, type KillFlag } from "../src/cortex/Brain.ts";
+import { DispatchBusy, type WorkflowDispatcher } from "../src/cortex/dispatch.ts";
 import { HOT_SCHEMA } from "../src/cortex/hot-schema.ts";
 import {
   exitWhy,
@@ -29,7 +30,7 @@ const bars = (n: number, f: (i: number) => number): Bar[] =>
     v: 1,
   }));
 
-function setup() {
+function setup(dispatcher: WorkflowDispatcher | null = null) {
   let now = T0;
   const market = new Market(() => now);
   market.bars["BTC/USD"] = bars(30, (i) => 100 + i);
@@ -52,7 +53,7 @@ function setup() {
     now: () => now,
     clef: null,
     llm: null,
-    dispatcher: null,
+    dispatcher,
     scar: null,
     clairic: null,
   });
@@ -261,3 +262,23 @@ function memoryInbox() {
   for (const s of HOT_SCHEMA) sql.exec(s);
   return sql;
 }
+
+describe("full job slots are not a failure (SAV-UX-004)", () => {
+  it("a busy dispatcher raises no alert and the job is dispatched on a later pulse", async () => {
+    let busy = true;
+    const sent: string[] = [];
+    const t = setup({
+      dispatch: async (workflow: string) => {
+        if (busy) throw new DispatchBusy();
+        sent.push(workflow);
+      },
+    } as unknown as WorkflowDispatcher);
+    await t.brain.pulse();
+    expect(t.notifier.sent.some((m) => JSON.stringify(m.msg).includes("batch dispatch failed"))).toBe(false);
+    expect(sent).toHaveLength(0);
+    busy = false;
+    t.advance(60_000);
+    await t.brain.pulse();
+    expect(sent.length).toBeGreaterThan(0);
+  });
+});

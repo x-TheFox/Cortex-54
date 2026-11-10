@@ -2,6 +2,7 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { WorkflowDispatcher } from "../src/cortex/dispatch.ts";
+import { DispatchBusy } from "../src/cortex/dispatch.ts";
 import type { LocalConfig } from "./config.ts";
 
 /**
@@ -146,7 +147,8 @@ export class LocalJobs implements WorkflowDispatcher {
     const spec = jobFor(workflow, inputs, this.ctx);
     if (!spec) throw new Error(`no local runner for ${workflow} ${inputs.job ?? ""}`);
     if (this.running.has(spec.key)) return; // already running: same as GitHub's per-job concurrency group
-    if (this.running.size >= this.ctx.cfg.research.max_parallel) throw new Error("local job slots full");
+    if (this.running.size >= this.ctx.cfg.research.max_parallel)
+      throw new DispatchBusy("local job slots full");
     if (spec.vendor) this.ensureVendor(spec.vendor);
     const logs = join(this.ctx.home, "logs");
     mkdirSync(logs, { recursive: true });

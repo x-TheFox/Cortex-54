@@ -535,3 +535,25 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
     expect(body.message).not.toMatch(/in a minute/);
   });
 });
+
+describe("browser access (W3-X-005)", () => {
+  it("answers CORS only for the site and local development, never '*'", async () => {
+    const { handle } = await import("../workers/license/src/index.ts");
+    const env = {} as Parameters<typeof handle>[1];
+    const ask = (origin?: string) =>
+      handle(
+        new Request("https://api.getsavant.pro/v1/health", origin ? { headers: { origin } } : {}),
+        env,
+        async () => new Response("{}"),
+      );
+    expect((await ask("https://getsavant.pro")).headers.get("access-control-allow-origin")).toBe(
+      "https://getsavant.pro",
+    );
+    expect((await ask("http://localhost:5175")).headers.get("access-control-allow-origin")).toBe(
+      "http://localhost:5175",
+    );
+    expect((await ask("https://evil.example")).headers.get("access-control-allow-origin")).toBeNull();
+    expect((await ask()).headers.get("access-control-allow-origin")).toBeNull();
+    expect((await ask()).status).toBe(200);
+  });
+});

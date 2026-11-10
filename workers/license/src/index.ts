@@ -66,18 +66,39 @@ async function lookup(env: Env, f: Fetch, key: string): Promise<Membership | Res
   return refusal(env, m) ?? m;
 }
 
+/**
+ * W3-X-005: browsers may call the licence server only from the site (and local development). The site reaches it
+ * through its own /api path and the app calls it from Node with no Origin, so nobody legitimate needs "*".
+ */
+export function allowedOrigin(origin: string | null): string | null {
+  if (!origin) return null;
+  if (origin === "https://getsavant.pro" || origin === "https://www.getsavant.pro") return origin;
+  return /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(origin) ? origin : null;
+}
+
 export async function handle(
   request: Request,
   env: Env,
   f: Fetch = (u, i) => fetch(u, i),
 ): Promise<Response> {
+  const origin = allowedOrigin(request.headers.get("origin"));
+  const res = await route(request, env, f);
+  const out = new Response(res.body, res);
+  out.headers.delete("access-control-allow-origin");
+  if (origin) {
+    out.headers.set("access-control-allow-origin", origin);
+    out.headers.append("vary", "origin");
+  }
+  return out;
+}
+
+async function route(request: Request, env: Env, f: Fetch): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === "OPTIONS")
     return new Response(null, {
       headers: {
-        "access-control-allow-origin": "*",
         "access-control-allow-methods": "POST, GET",
-        "access-control-allow-headers": "content-type",
+        "access-control-allow-headers": "content-type, authorization",
       },
     });
   if (url.pathname === "/v1/health") return json({ ok: true, name: "Savant licence server" });

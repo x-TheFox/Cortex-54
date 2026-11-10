@@ -136,3 +136,14 @@ export class GitHubDispatcher implements WorkflowDispatcher {
       throw new Error(`GitHub dispatch ${workflow} → HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
   }
 }
+
+/**
+ * SAV-UX-004: every job slot is taken right now (the first start runs several research jobs at once). Not a failure:
+ * the job stays due and is dispatched on a later pulse, so the brain doesn't alert.
+ */
+export class DispatchBusy extends Error {
+  constructor(message = "all job slots are busy") {
+    super(message);
+    this.name = "DispatchBusy";
+  }
+}

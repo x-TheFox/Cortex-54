@@ -213,7 +213,7 @@ import {
   reviewCard,
   terminalLine,
 } from "./cards.ts";
-import { dueJobs, type WorkflowDispatcher } from "./dispatch.ts";
+import { DispatchBusy, dueJobs, type WorkflowDispatcher } from "./dispatch.ts";
 import {
   type BreakerLimits,
   firstBreakerCard,
@@ -1107,7 +1107,7 @@ export class Brain {
         this.journal.append("SYSTEM", "DISPATCH", null, { job: job.key, workflow: job.workflow, slot }, now);
         n++;
       } catch (e) {
-        if (e instanceof SubrequestBudgetExceeded) break;
+        if (e instanceof SubrequestBudgetExceeded || e instanceof DispatchBusy) break; // busy: due again next pulse
         await this.alertOnce("dispatch", `⚠️ batch dispatch failed (${job.key}): ${errText(e).slice(0, 200)}`);
       }
     }
