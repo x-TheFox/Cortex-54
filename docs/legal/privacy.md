@@ -1,12 +1,12 @@
 ---
 title: Savant — Privacy Policy
-version: 1
-effective: 2026-10-27
+version: 2
+effective: 2026-11-09
 ---
 
 # Privacy Policy
 
-**Version 1 · effective 27 October 2026**
+**Version 2 · effective 9 November 2026**
 
 Savant is built to keep your data on your computer. This policy explains the little we do receive, why, and your
 choices.
@@ -54,7 +54,7 @@ We process the data above to perform our contract with you (licences, support) a
 preventing abuse. Licence-check data lives with your Whop purchase for as long as it is active plus what Whop
 retains; support messages are kept as long as needed to help you. Depending on where you live (for example the EU/UK
 GDPR, California's CCPA/CPRA or India's DPDP Act), you can ask to access, correct or delete your data, or object to
-processing. Email sam@getsavant.pro (or use the Savant support chat on Whop). We don't sell personal data and don't use it for
+processing. Email sam@getsavant.pro or write to us at getsavant.pro/contact. We don't sell personal data and don't use it for
 advertising.
 
 ## Children

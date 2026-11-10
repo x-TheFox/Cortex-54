@@ -9,7 +9,7 @@ account.
 ## How it switches on
 
 1. **Settings → Trading account → Live**: paste your Alpaca **live** API key and secret and click **Test** (read-only).
-2. The live account joins at **Stop 0**: Savant watches it but places nothing.
+2. The live account joins **switched off**: Savant watches it but places nothing.
 3. In the cockpit, the LIVE panel shows the **graduation gate**: how the paper account has done (30 days of
    autonomous paper trading, at least 25 closed trades, positive results after fees and more). It's shown in red until
    it passes. It's advice, not a lock: you decide.
