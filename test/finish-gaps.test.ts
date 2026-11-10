@@ -276,3 +276,44 @@ describe("F-087 / RULE-408 reset", () => {
     expect(w).not.toMatch(/broker|alpaca|fetch\(/i);
   });
 });
+
+describe("workflows and docs (F-099, F-120, F-125)", () => {
+  const wf = (n: string) => readFileSync(`.github/workflows/${n}.yml`, "utf8");
+  const triggers = (s: string) =>
+    [...(s.split(/^on:\s*$/m)[1]?.split(/^\S/m)[0] ?? "").matchAll(/^ {2}([a-z_]+):/gm)].map((m) => m[1]);
+  it("F-125 (ADR-124): batch and safety workflows run only when the operator starts them; deploy only from main", () => {
+    for (const n of ["canary", "governor", "kill-switch", "research", "watchdog"]) {
+      expect(triggers(wf(n)), n).toEqual(["workflow_dispatch"]);
+      expect(wf(n)).not.toMatch(/^\s*schedule:/m);
+    }
+    expect(wf("ci")).toMatch(
+      /deploy:[\s\S]*?if: github\.ref == 'refs\/heads\/main' && github\.event_name == 'push'/,
+    );
+  });
+  it("F-099: the release builds all five platforms, ships latest.json, and makes updater files only when signed", () => {
+    const r = wf("release");
+    for (const t of [
+      "aarch64-apple-darwin",
+      "x86_64-apple-darwin",
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-pc-windows-msvc",
+    ])
+      expect(r).toContain(`target: ${t}`);
+    expect(r).toMatch(/gh release upload [^\n]*latest\.json/);
+    expect(r).toMatch(/createUpdaterArtifacts: signed/);
+  });
+  it("F-120: every buyer doc fills all its tokens from the shipped config", async () => {
+    const { fillDocVars } = await import("../scripts/build-docs.ts");
+    const { docsVars } = await import("../scripts/docs-vars.ts");
+    const vars = docsVars();
+    const { readdirSync } = await import("node:fs");
+    const pages = readdirSync("landing/docs").filter((f) => f.endsWith(".md"));
+    expect(pages.length).toBeGreaterThanOrEqual(10);
+    for (const p of pages) {
+      const out = fillDocVars(readFileSync(`landing/docs/${p}`, "utf8"), vars, p);
+      expect(out).not.toMatch(/%%[A-Z0-9_]+%%/);
+    }
+    expect(vars.CRYPTO_MIN).toBe("$250");
+  });
+});
