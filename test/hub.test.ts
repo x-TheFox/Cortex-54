@@ -487,3 +487,37 @@ describe("private fields never reach the hub (BS-H4)", () => {
       expect(PRIVATE_FIELDS.test(`{"${k}": 1}`)).toBe(false);
   });
 });
+
+describe("a robot's owner removes its record (R1:HUB-01)", () => {
+  it("only the robot's own key can hide it; a stale request or another key is refused", async () => {
+    const db = hubDb();
+    const k = await generateAgentKey();
+    const other = await generateAgentKey();
+    const now = 1_800_000_000_000;
+    db.db
+      .prepare(
+        "INSERT INTO agents (agent_id, public_key, name, first_seen, head_seq, head_sha, head_at) VALUES (?, ?, 'Bot', ?, 0, '', ?)",
+      )
+      .run(k.agentId, k.publicKey, now, now);
+    const post = (body: unknown, at = now) =>
+      handleHub(
+        new Request("https://hub.test/v1/agents/remove", { method: "POST", body: JSON.stringify(body) }),
+        db,
+        at,
+      );
+    const signed = async (key: string, at: number, agent = k.agentId) => ({
+      public_key: k.publicKey,
+      at,
+      sig: await signPayload(key, { purpose: "savant-hub-remove-v1", agent_id: agent, at }),
+    });
+    expect((await post(await signed(other.privateKey, now))).status).toBe(401);
+    expect((await post(await signed(k.privateKey, now - 60 * 60_000))).status).toBe(400);
+    expect(await (await post(await signed(k.privateKey, now))).json()).toEqual({ ok: true, removed: true });
+    expect(db.db.prepare("SELECT hidden FROM agents WHERE agent_id = ?").get(k.agentId)).toEqual({
+      hidden: 1,
+    });
+    expect((await handleHub(new Request(`https://hub.test/v1/agents/${k.agentId}`), db, now)).status).toBe(
+      404,
+    );
+  });
+});

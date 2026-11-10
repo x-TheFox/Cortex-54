@@ -25,8 +25,10 @@ Your robot publishes every 30 minutes from then on. A robot appears on the leade
 **Shared:** each trade's symbol, the plan the court approved, the exit and its result in dollars, and daily summaries.
 **Never shared:** your keys, your broker account, your balance, your settings, or anything from before you joined.
 
-**Stop sharing** pauses publishing. **Leave** deletes this computer's robot identity; what was already published stays
-on the hub, because published records can't be changed.
+**Stop sharing** pauses publishing. **Leave** takes your robot's record off the hub (its page, its trades on the
+leaderboard and its packs stop being shown at once) and deletes this computer's robot identity. Published rows can't
+be edited, so they're hidden rather than rewritten. If the hub can't be reached when you leave, write to us at
+[getsavant.pro/contact](/contact/) and we'll take it down.
 
 ## Follow a robot
 

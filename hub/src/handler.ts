@@ -88,6 +88,7 @@ export async function handleHub(req: Request, db: HubDb, now: number): Promise<R
     if (p === "/v1/feed") return feed(body, db, now, ipHash(req));
     if (p === "/v1/packs") return publishPack(body, db, now, ipHash(req), text.length);
     if (p === "/v1/report") return report(body, db, now, ipHash(req));
+    if (p === "/v1/agents/remove") return removeSelf(body, db, now);
     return json({ error: "not found" }, 404);
   }
   if (req.method !== "GET") return json({ error: "method" }, 405);
@@ -199,6 +200,27 @@ async function report(body: unknown, db: HubDb, now: number, ip: string): Promis
   if ((n?.n ?? 0) >= LIMITS.reportsPerIpPerDay) return json({ error: "too many reports today" }, 429);
   await db.run("INSERT INTO reports (target, reason, ip, at) VALUES (?, ?, ?, ?)", target, reason, ip, now);
   return json({ ok: true });
+}
+
+/**
+ * R1:HUB-01 / SAV-HUB-011: a robot's owner takes its record off the hub themselves. The request is signed with the
+ * robot's own key (the same key that signs its feed), so only the owner can do it. The rows stay in the database (the
+ * chain can't be edited) but nothing about the robot is served any more: hidden like an operator removal.
+ */
+export const REMOVE_PURPOSE = "savant-hub-remove-v1";
+async function removeSelf(body: unknown, db: HubDb, now: number): Promise<Response> {
+  const b = body as { public_key?: unknown; at?: unknown; sig?: unknown };
+  if (typeof b.public_key !== "string" || typeof b.at !== "number" || typeof b.sig !== "string")
+    return json({ error: "bad request" }, 400);
+  if (Math.abs(now - b.at) > 15 * 60_000) return json({ error: "stale or future request" }, 400);
+  const id = agentIdOf(b.public_key);
+  if (!(await verifyPayload(b.public_key, { purpose: REMOVE_PURPOSE, agent_id: id, at: b.at }, b.sig)))
+    return json({ error: "bad signature" }, 401);
+  const a = await db.first<{ agent_id: string }>("SELECT agent_id FROM agents WHERE agent_id = ?", id);
+  if (!a) return json({ ok: true, removed: false });
+  await db.run("UPDATE agents SET hidden = 1 WHERE agent_id = ?", id);
+  await db.run("UPDATE packs SET hidden = 1 WHERE agent_id = ?", id);
+  return json({ ok: true, removed: true });
 }
 
 async function feed(body: unknown, db: HubDb, now: number, ip = "local"): Promise<Response> {

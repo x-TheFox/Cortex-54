@@ -84,7 +84,13 @@ export default {
       req.headers.get("cf-connecting-ip") ?? "unknown",
     );
     if (impact) return impact;
-    return handleHub(req, d1(env.DB), Date.now());
+    const res = await handleHub(req, d1(env.DB), Date.now());
+    // a robot that removed itself leaves the cached leaderboard at once, not after the 5-minute cache
+    if (res.ok && req.method === "POST" && url.pathname.replace(/\/+$/, "") === "/v1/agents/remove")
+      await (caches as unknown as { default: Cache }).default
+        .delete(new Request(new URL("/v1/leaderboard", url).toString(), { method: "GET" }))
+        .catch(() => false);
+    return res;
   },
   // ADR-102: daily — refresh this month's revenue tracker, and close and publish last month once it is over
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

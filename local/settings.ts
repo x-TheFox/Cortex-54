@@ -16,7 +16,7 @@ import {
 import { discordSetup } from "../src/discord/setup.ts";
 import { DOCTRINE, SCAR_TISSUE } from "../src/generated/config.ts";
 import { DEFAULT_HUB_URL } from "../src/hub/client.ts";
-import { agentIdOf, canonical, generateAgentKey, publicKeyOf } from "../src/hub/protocol.ts";
+import { agentIdOf, canonical, generateAgentKey, publicKeyOf, signPayload } from "../src/hub/protocol.ts";
 import { TERMS_VERSION } from "../src/legal/version.ts";
 import { ntfyUrl } from "../src/notify/push.ts";
 import type { HubAction, ModelsAction, WebSettings } from "../src/web/api.ts";
@@ -969,9 +969,28 @@ export class LocalSettings implements WebSettings {
       }
       if (q.leave !== undefined) {
         if (q.leave !== "LEAVE") return { ok: false, message: "Type LEAVE to confirm." };
+        // R1:HUB-01: leaving also takes this robot's record off the hub (signed with its own key, so only it can)
+        let removed = false;
+        if (keys.HUB_AGENT_KEY) {
+          const pub = await publicKeyOf(keys.HUB_AGENT_KEY);
+          const at = Date.now();
+          const sig = await signPayload(keys.HUB_AGENT_KEY, {
+            purpose: "savant-hub-remove-v1",
+            agent_id: agentIdOf(pub).toString(),
+            at,
+          });
+          const r = await this.f(`${this.hubUrl()}/v1/agents/remove`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ public_key: pub, at, sig }),
+          }).catch(() => null);
+          removed = Boolean(r?.ok);
+        }
         return setKeys(
           { HUB_AGENT_KEY: null, HUB_AGENT_NAME: null, HUB_PUBLISH: null, HUB_FOLLOW: null },
-          "Left the community. What was already published stays on the hub (published records can't be edited); nothing new is sent.",
+          removed
+            ? "Left the community and took your robot's record off the hub. Nothing new is sent."
+            : "Left the community. The hub couldn't be reached to take your record down: write to us at getsavant.pro/contact and we'll remove it. Nothing new is sent.",
         );
       }
       if (!keys.HUB_AGENT_KEY) return { ok: false, message: "Join the community first." };
