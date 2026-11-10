@@ -41,6 +41,7 @@ export function Opening({ onDone }: { onDone: () => void }) {
   const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   useFocusTrap(ref, true, onDone);
   const last = i === BEATS.length - 1;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each beat restarts its own timer
   useEffect(() => {
     if (reduce || last) return;
     const t = setTimeout(() => setI((x) => x + 1), BEAT_MS);
