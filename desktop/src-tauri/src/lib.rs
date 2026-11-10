@@ -84,13 +84,18 @@ fn paths(app: &tauri::AppHandle) -> Paths {
 const CORTEXD_SHA256: &str = env!("CORTEXD_SHA256");
 
 fn integrity_ok(p: &Paths) -> bool {
+    bundle_matches(std::fs::read(&p.cortexd).ok().as_deref(), CORTEXD_SHA256)
+}
+
+/// The bundle's bytes against the hash embedded at build time. Missing file = refused; empty hash = a dev build.
+fn bundle_matches(bytes: Option<&[u8]>, expected: &str) -> bool {
     use sha2::{Digest, Sha256};
-    if CORTEXD_SHA256.is_empty() {
+    if expected.is_empty() {
         return true;
     }
-    match std::fs::read(&p.cortexd) {
-        Ok(b) => Sha256::digest(&b).iter().map(|x| format!("{x:02x}")).collect::<String>() == CORTEXD_SHA256,
-        Err(_) => false,
+    match bytes {
+        Some(b) => Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect::<String>() == expected,
+        None => false,
     }
 }
 
@@ -137,21 +142,25 @@ fn pill_text(port: u16, token: &str) -> (String, Option<String>) {
 /// Installed from an MSIX (ADR-079): Windows owns the files, so the in-app updater must not run (it would install a
 /// second copy beside the package). Updates come as the next MSIX instead.
 fn packaged() -> bool {
-    std::env::current_exe()
-        .map(|p| p.to_string_lossy().to_lowercase().contains("\\windowsapps\\"))
-        .unwrap_or(false)
+    std::env::current_exe().map(|p| packaged_path(&p.to_string_lossy())).unwrap_or(false)
+}
+
+fn packaged_path(exe: &str) -> bool {
+    exe.to_lowercase().contains("\\windowsapps\\")
 }
 
 /// Audit SAV-UPD-001: opened straight from the installer window or Downloads, macOS runs a read-only copy (App
 /// Translocation, or the mounted DMG), so an update can never be written in place.
 fn read_only_copy() -> bool {
-    std::env::current_exe()
-        .map(|p| {
-            let s = p.to_string_lossy().to_string();
-            s.contains("/AppTranslocation/") || s.starts_with("/Volumes/")
-        })
-        .unwrap_or(false)
+    std::env::current_exe().map(|p| read_only_path(&p.to_string_lossy())).unwrap_or(false)
 }
+
+fn read_only_path(exe: &str) -> bool {
+    exe.contains("/AppTranslocation/") || exe.starts_with("/Volumes/")
+}
+
+/// ADR-077: how often the app looks for a signed update after the check at launch.
+const UPDATE_EVERY: Duration = Duration::from_secs(6 * 3600);
 
 /// The cockpit itself: the app's bundled page and the local brain. Everything else is an outside link.
 fn is_local(u: &Url) -> bool {
@@ -339,7 +348,7 @@ pub fn run() {
                             let _ = up_item.set_enabled(true);
                         }
                     }
-                    tokio_sleep(Duration::from_secs(6 * 3600)).await;
+                    tokio_sleep(UPDATE_EVERY).await;
                 }
             });
 
@@ -390,8 +399,41 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::is_local;
+    use super::{bundle_matches, is_local, packaged_path, read_only_path, UPDATE_EVERY};
+    use std::time::Duration;
     use tauri::Url;
+
+    #[test]
+    fn a_modified_brain_bundle_is_refused() {
+        let real = sha(b"savant");
+        assert!(bundle_matches(Some(b"savant"), &real));
+        assert!(!bundle_matches(Some(b"savant // licence check removed"), &real));
+        assert!(!bundle_matches(None, &real), "a missing bundle is refused");
+        assert!(bundle_matches(Some(b"anything"), ""), "a dev build without the bundle skips the check");
+    }
+
+    fn sha(b: &[u8]) -> String {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
+    }
+
+    #[test]
+    fn msix_install_turns_the_in_app_updater_off() {
+        assert!(packaged_path(r"C:\Program Files\WindowsApps\EdenCORP.Savant_1.0.0_x64\Savant.exe"));
+        assert!(!packaged_path(r"C:\Users\me\AppData\Local\Savant\Savant.exe"));
+    }
+
+    #[test]
+    fn a_read_only_mac_copy_is_detected() {
+        assert!(read_only_path("/private/var/folders/x/AppTranslocation/ABC/d/Savant.app/Contents/MacOS/savant"));
+        assert!(read_only_path("/Volumes/Savant/Savant.app/Contents/MacOS/savant"));
+        assert!(!read_only_path("/Applications/Savant.app/Contents/MacOS/savant"));
+    }
+
+    #[test]
+    fn updates_are_checked_every_six_hours() {
+        assert_eq!(UPDATE_EVERY, Duration::from_secs(21_600));
+    }
 
     #[test]
     fn outside_links_leave_the_app() {

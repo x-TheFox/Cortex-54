@@ -197,3 +197,37 @@ describe("F-002 doctrine can only tighten the constitution", () => {
     });
   it("the shipped doctrine passes", () => expect(doctrineViolations(doctrine, constitution)).toEqual([]));
 });
+
+describe("desktop shell rules (F-093/F-094/F-097, RULE-383/409; behaviour tests are cargo tests in desktop/src-tauri)", () => {
+  const rs = readFileSync("desktop/src-tauri/src/lib.rs", "utf8");
+  it("an update installs only from the tray's update click", () => {
+    expect(rs.match(/download_and_install/g)).toHaveLength(1);
+    const click = rs.indexOf('"update" if !packaged()');
+    const install = rs.indexOf("download_and_install");
+    expect(click).toBeGreaterThan(0);
+    expect(install).toBeGreaterThan(click);
+    expect(install - click).toBeLessThan(1500);
+  });
+  it("the brain stops when the app quits; closing the window only hides it; kill and re-arm call the brain", () => {
+    expect(rs).toMatch(/RunEvent::Exit[\s\S]{0,200}c\.kill\(\)/);
+    expect(rs).toMatch(/CloseRequested[\s\S]{0,120}window\.hide\(\)/);
+    expect(rs).toMatch(/"kill" => \{[\s\S]{0,120}cortex_cmd\(&p, &\["kill", "tray"\]\)/);
+    expect(rs).toMatch(/"rearm" => \{[\s\S]{0,120}cortex_cmd\(&p, &\["rearm"\]\)/);
+  });
+  it("a tampered bundle never runs, not even for a tray command; the release build fails without the bundle", () => {
+    expect(rs).toMatch(
+      /if integrity_ok\(p\) \{[\s\S]{0,120}\} else \{\s*c\.args\(\["-e", "process\.exit\(3\)"\]\)/,
+    );
+    expect(readFileSync("desktop/src-tauri/build.rs", "utf8")).toMatch(/Err\(_\) if release => panic!/);
+  });
+  it("the bundled Node runtime is pinned by sha256 for every platform and checked after download", () => {
+    const f = readFileSync("scripts/fetch-node-runtime.ts", "utf8");
+    expect(f.match(/sha256: "[0-9a-f]{64}"/g)?.length).toBeGreaterThanOrEqual(5);
+    expect(f).toMatch(/createHash\("sha256"\)/);
+  });
+  it("the release workflow runs the desktop cargo tests on every platform", () => {
+    expect(readFileSync(".github/workflows/release.yml", "utf8")).toMatch(
+      /cargo test --lib --target \$\{\{ matrix\.target \}\}/,
+    );
+  });
+});

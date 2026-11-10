@@ -151,6 +151,9 @@ jobs:
       - run: pnpm cortexd:build
       - name: Bundled Node runtime
         run: pnpm exec tsx scripts/fetch-node-runtime.ts ${{ matrix.target }}
+      - name: Desktop shell tests (bundle tamper check, outside links, updater rules)
+        working-directory: desktop/src-tauri
+        run: cargo test --lib --target ${{ matrix.target }}
       - name: Release config (version, updater artifacts only when the signing key exists)
         shell: bash
         run: |
