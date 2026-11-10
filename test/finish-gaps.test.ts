@@ -317,3 +317,10 @@ describe("workflows and docs (F-099, F-120, F-125)", () => {
     expect(vars.CRYPTO_MIN).toBe("$250");
   });
 });
+
+describe("F-108 the LAB brain is cloud-only", () => {
+  it("the local runtime never builds a LAB brain or a LAB broker", () => {
+    const rt = readFileSync("local/runtime.ts", "utf8");
+    expect(rt).not.toMatch(/LabCortex|lab\.ts|LAB_ALPACA|accounts\.LAB/);
+  });
+});
