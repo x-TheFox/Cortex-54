@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useFocusTrap } from "./dialog.tsx";
 
 /**
  * In-panel walkthrough (operator request, 2026-10-23): a spotlight tour of the real cockpit in plain English for
@@ -250,6 +251,7 @@ export function Guide(props: {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const step = STEPS[i] as Step;
+  useFocusTrap(card, open, onClose); // audit JP-P3.4: Tab stays in the tour, Escape closes it
 
   const measure = useCallback(() => {
     if (!step.target) return setRect(null);

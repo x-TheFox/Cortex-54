@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { post, type SettingsView } from "./api.ts";
+import { useFocusTrap } from "./dialog.tsx";
 
 /**
  * First-launch terms (ADR-087): before Savant may trade a broker account, the user reads the short risk summary and
@@ -11,6 +12,8 @@ export function TermsGate({ s, reload }: { s: SettingsView; reload: () => void }
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const card = useRef<HTMLDivElement>(null);
+  useFocusTrap(card, !done);
   const again = s.terms?.acceptedAt != null;
   // UX-07: the button is never disabled by the checkbox (a click right after ticking used to land on a disabled
   // button), and the gate closes as soon as the server says yes instead of waiting for the settings reload.
@@ -42,7 +45,7 @@ export function TermsGate({ s, reload }: { s: SettingsView; reload: () => void }
   );
   return (
     <div className="onb" role="dialog" aria-modal="true" aria-label="Terms and risk">
-      <div className="onb-card">
+      <div className="onb-card" ref={card} tabIndex={-1}>
         <p className="label dim">{again ? "UPDATED TERMS" : "BEFORE YOU START"}</p>
         <h2 className="onb-title">Savant trades real accounts. Please read this first.</h2>
         <ul className="terms-points">

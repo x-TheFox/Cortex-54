@@ -625,6 +625,16 @@ export function mockRoute(
     case "/api/models":
       return ok(empty ? [] : scoreboard());
     case "/api/settings":
+      // ?first (dev only): a brand-new install, so the paced opening and the terms show (ADR-123)
+      if (sc === "first")
+        return ok({
+          managed: "local",
+          mode: "demo",
+          onboarded: true,
+          terms: { current: "dev", accepted: false, acceptedAt: null },
+          keys: {},
+          llm: { prefs: {}, endpoints: [] },
+        });
       return ok({
         managed: "cloud",
         message:
@@ -925,7 +935,9 @@ export function mockApi(): Plugin {
                 ? "empty"
                 : req.url.includes("live")
                   ? "live"
-                  : "normal";
+                  : req.url.includes("first")
+                    ? "first"
+                    : "normal";
             res.setHeader("set-cookie", `mock=${sc}; Path=/; SameSite=Strict`);
           }
           return next();

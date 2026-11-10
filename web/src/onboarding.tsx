@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type SettingsView, type StatusView, useResource } from "./api.ts";
+import { useFocusTrap } from "./dialog.tsx";
 import {
   AlertsSection,
   ClefSection,
@@ -21,6 +22,8 @@ export function Onboarding({ s, reload, close }: { s: SettingsView; reload: () =
   const [path, setPath] = useState<"choose" | "wizard">("choose");
   const [step, setStep] = useState(0);
   const { save, saving } = useSaver(reload);
+  const card = useRef<HTMLDivElement>(null);
+  useFocusTrap(card, true);
   const blocked = s.pool?.notes.some((n) => n.level === "block") ?? true;
   // UX-05: the last screen reads live settings and the brain's own "ready to trade" answer, not what step 1 saw
   const last = path === "wizard" && step === STEPS.length - 1;
@@ -37,7 +40,7 @@ export function Onboarding({ s, reload, close }: { s: SettingsView; reload: () =
 
   return (
     <div className="onb" role="dialog" aria-modal="true" aria-label="Set up Savant">
-      <div className="onb-card">
+      <div className="onb-card" ref={card} tabIndex={-1}>
         {path === "choose" && (
           <>
             <p className="label dim">WELCOME</p>

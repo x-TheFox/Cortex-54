@@ -2397,3 +2397,92 @@ a.onb-btn {
   color: var(--engrave);
   margin: 4px 0 0;
 }
+
+/* ADR-123: the paced first launch */
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: radial-gradient(ellipse at 50% 40%, #11171b 0%, #050708 70%);
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  animation: opening-in 900ms var(--ease);
+}
+.opening-stage {
+  width: min(640px, 100%);
+  text-align: center;
+  outline: none;
+}
+.opening-beat {
+  min-height: 210px;
+  animation: beat-in 700ms var(--ease);
+}
+.opening-mark {
+  font: 700 14px / 1 var(--num);
+  letter-spacing: 0.5em;
+  color: var(--white);
+  margin: 0 0 18px;
+}
+.opening .hallmark {
+  margin-bottom: 18px;
+}
+.opening-title {
+  font: 700 clamp(28px, 5vw, 44px) / 1.15 var(--ui);
+  color: var(--white);
+  letter-spacing: -0.01em;
+  margin: 0 0 14px;
+}
+.opening-text {
+  font: 400 clamp(16px, 2.2vw, 19px) / 1.6 var(--ui);
+  color: #c9d1d6;
+  max-width: 46ch;
+  margin: 0 auto;
+}
+.opening-dots {
+  list-style: none;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  padding: 0;
+  margin: 28px 0 22px;
+}
+.opening-dots li {
+  width: 22px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--bezel-hi);
+  transition: background 400ms var(--ease);
+}
+.opening-dots li.on {
+  background: var(--cyan);
+}
+.opening-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+@keyframes opening-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes beat-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.opening.still,
+.opening.still .opening-beat {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening,
+  .opening-beat,
+  .opening-dots li {
+    animation: none;
+    transition: none;
+  }
+}

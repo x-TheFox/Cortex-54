@@ -15,6 +15,7 @@ import { FcstPage } from "./forecast.tsx";
 import { GUIDE_SEEN_KEY, Guide } from "./guide.tsx";
 import { ago, Dial, heat, pct, Trend, usd, utc } from "./instruments.tsx";
 import { Onboarding } from "./onboarding.tsx";
+import { Opening } from "./opening.tsx";
 import { AccountPanel, CourtPanel } from "./overhead.tsx";
 import { AcctPage, FunnelPage, GovPage, MemPage, OptPage, StsPage } from "./pages.tsx";
 import { SettingsPage } from "./settings.tsx";
@@ -159,6 +160,12 @@ export function App() {
   }, [settings.data, settings.error, onb]);
   const now = useNow(1000);
   const [help, setHelp] = useState(false);
+  const [openingDone, setOpeningDone] = useState(false);
+  const firstLaunch =
+    settings.data?.managed === "local" &&
+    !!settings.data.terms &&
+    !settings.data.terms.accepted &&
+    settings.data.terms.acceptedAt === null;
   const [page, setPageState] = useState<PageId>(readPage);
   const [ackCaut, setAckCaut] = useState<string>("");
   const [ackWarn, setAckWarn] = useState<string>("");
@@ -487,9 +494,12 @@ export function App() {
         </section>
       )}
 
-      {settings.data?.managed === "local" && settings.data.terms && !settings.data.terms.accepted && (
-        <TermsGate s={settings.data} reload={settings.reload} />
-      )}
+      {/* ADR-123: the paced opening, only before the terms were ever accepted (the very first launch) */}
+      {firstLaunch && !openingDone && <Opening onDone={() => setOpeningDone(true)} />}
+      {settings.data?.managed === "local" &&
+        settings.data.terms &&
+        !settings.data.terms.accepted &&
+        (!firstLaunch || openingDone) && <TermsGate s={settings.data} reload={settings.reload} />}
 
       {onb && settings.data && (settings.data.terms?.accepted ?? true) && (
         <Onboarding
