@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { AlpacaClient } from "../src/broker/AlpacaClient.ts";
@@ -51,6 +52,7 @@ import {
   stagePack,
 } from "./memory.ts";
 import { decideProposal, readProposals } from "./proposals.ts";
+import { buildReport, type ReportState, type SendResult, SUPPORT_EMAIL, sendReport } from "./report.ts";
 
 /**
  * Settings for local mode (ADR-071/072/073): the web app's Settings page and first-run onboarding, and the CLI's
@@ -133,6 +135,8 @@ function num(
 
 export interface SettingsDeps {
   home: string;
+  /** ADR-122: what a bug report says about the running robot (versions, rung, breaker, journal head) */
+  reportState?: () => Omit<ReportState, "checks">;
   /** ADR-095: the brain's hot store (memory packs read beliefs from it and merge into it) */
   sql?: () => SqlLike;
   cfg: () => LocalConfig;
@@ -674,6 +678,79 @@ export class LocalSettings implements WebSettings {
 
   /** ADR-076: a one-time login link for a phone on this Wi-Fi. */
   // ------------------------------------------------------------------ community hub (ADR-095)
+
+  // ------------------------------------------------------------------ support (ADR-122)
+
+  /** The bug report as it will be sent (scrubbed). */
+  async reportBundle(q: { metadataOnly: boolean; note: string; replyTo: string }) {
+    const st = this.d.reportState?.();
+    const checks = ((await this.checks()) as { checks: ReportState["checks"] }).checks;
+    return buildReport(
+      {
+        appVersion: st?.appVersion ?? "unknown",
+        mode: st?.mode ?? this.d.cfg().mode,
+        hotSchemaVersion: st?.hotSchemaVersion ?? "unknown",
+        constitutionSha: st?.constitutionSha ?? "",
+        accounts: st?.accounts ?? [],
+        journalHead: st?.journalHead ?? null,
+        lastPulseAt: st?.lastPulseAt ?? null,
+        licence: st?.licence ?? null,
+        checks,
+      },
+      { ...q, logDir: join(this.d.home, "logs"), savantHome: this.d.home },
+    );
+  }
+
+  async report(q: {
+    send: boolean;
+    metadataOnly: boolean;
+    note: string;
+    replyTo: string;
+  }): Promise<{ ok: boolean; message: string; [k: string]: unknown }> {
+    const bundle = await this.reportBundle(q);
+    if (!q.send) return { ok: true, message: "This is exactly what will be sent.", bundle };
+    const r = await sendReport(bundle, this.hubUrl(), this.d.home, this.f);
+    return { ...(r as SendResult & Record<string, unknown>) };
+  }
+
+  async contact(q: { topic: string; email: string; message: string }) {
+    const key = this.d.cfg().keys.SAVANT_LICENSE_KEY;
+    try {
+      const r = await this.f(`${this.hubUrl()}/v1/support/contact`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        // the licence key never leaves as itself: its hash marks a paying customer (priority)
+        body: JSON.stringify({
+          topic: q.topic,
+          email: q.email,
+          message: q.message,
+          source: "app",
+          ...(key ? { licence_hash: createHash("sha256").update(key.trim()).digest("hex") } : {}),
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const j = (await r.json().catch(() => ({}))) as {
+        ref?: string;
+        received_at?: string;
+        message?: string;
+      };
+      if (r.ok && j.ref)
+        return {
+          ok: true,
+          ref: j.ref,
+          receivedAt: j.received_at,
+          message: `Sent. Your reference is ${j.ref}. We reply to ${q.email}.`,
+        };
+      return { ok: false, message: j.message ?? `That didn't go through. Email ${SUPPORT_EMAIL} instead.` };
+    } catch {
+      return {
+        ok: false,
+        offline: true,
+        mailto: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Savant: ${q.topic}`)}&body=${encodeURIComponent(q.message)}`,
+        message: `Our server couldn't be reached. Email ${SUPPORT_EMAIL} instead; your message is filled in.`,
+      };
+    }
+  }
 
   private hubUrl(): string {
     return (this.d.cfg().keys.HUB_URL ?? DEFAULT_HUB_URL).replace(/\/$/, "");

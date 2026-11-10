@@ -1,5 +1,6 @@
 import { type HubDb, handleHub } from "./handler.ts";
 import { handleImpact, runImpact, whopRevenue } from "./impact.ts";
+import { handleSupport } from "./support.ts";
 
 /** Savant community hub Worker (ADR-068): the one service the publisher hosts. */
 interface Env {
@@ -36,6 +37,17 @@ function d1(db: D1Database): HubDb {
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
+    // ADR-122: bug reports and contact messages (own CORS, own hourly limit per network; before the shared limiter so
+    // a busy community feed can't block a support message)
+    if (new URL(req.url).pathname.startsWith("/v1/support")) {
+      const r = await handleSupport(
+        req,
+        d1(env.DB),
+        Date.now(),
+        req.headers.get("cf-connecting-ip") ?? "unknown",
+      );
+      if (r) return r;
+    }
     if (req.method === "OPTIONS")
       return new Response(null, {
         headers: {

@@ -14,6 +14,7 @@ import {
   waitForBrain,
 } from "./api.ts";
 import { Qr } from "./qr.tsx";
+import { SupportButtons } from "./support.tsx";
 
 /**
  * SETTINGS (ADR-071/072): everything the robot needs, in plain words, on one page. Each section saves on its own;
@@ -2629,7 +2630,11 @@ function tabsFor(s: SettingsView): Tab[] {
       blurb: "Where the robot reaches you, and opening the cockpit from your phone.",
     },
     { id: "data", label: "Keys and backups", blurb: "Where keys live, backups, moving computers, reset." },
-    { id: "health", label: "Health", blurb: "Check everything works, get a support file, run setup again." },
+    {
+      id: "health",
+      label: "Health and help",
+      blurb: "Check everything works, report a problem, contact us, run setup again.",
+    },
   ];
   return tabs.filter((t): t is Tab => t !== null);
 }
@@ -2730,6 +2735,7 @@ export function SettingsPage({
         {cur.id === "data" && <DataSection {...props} />}
         {cur.id === "health" && (
           <>
+            <SupportButtons />
             <HealthSection />
             <section className="set-sec">
               <h4>Setup</h4>

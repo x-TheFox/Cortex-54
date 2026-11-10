@@ -45,6 +45,7 @@ import { LocalJobs } from "./jobs.ts";
 import { accountFor, secretBackend, shouldAutoKeychain } from "./keychain.ts";
 import { activateKey, installLicense, readLicense, refreshLicense, releaseKey } from "./license.ts";
 import { applyPack, exportPack, loadLocalScar, mergeScar, stagePack } from "./memory.ts";
+import { stateFromHome } from "./report.ts";
 import { claimOnce } from "./runner.ts";
 import { clefNotice, LocalCortex, resolveClef } from "./runtime.ts";
 import { install, plan, uninstall } from "./service.ts";
@@ -227,6 +228,12 @@ function autoKeychain(home: string, cfg: LocalConfig): LocalConfig {
   return next;
 }
 
+/** ADR-122: the licence as a bug report states it (required / ok only; nothing that identifies the buyer). */
+function licenceState(home: string): { required: boolean; ok: boolean } {
+  const l = readLicense(home);
+  return { required: l.required, ok: l.required ? l.ok : true };
+}
+
 async function start(home: string, first: LocalConfig, minutes?: number): Promise<void> {
   let cfg = process.env.CORTEX_PARENT_PID ? autoKeychain(home, first) : first;
   let c: LocalCortex;
@@ -240,6 +247,8 @@ async function start(home: string, first: LocalConfig, minutes?: number): Promis
     spend: () => c.spend(),
     snapshot: () => c.snapshot(),
     sql: () => c.sql, // ADR-095: memory packs
+    // ADR-122: bug reports read the robot's state (rung, breaker, journal head) from the home's databases
+    reportState: () => stateFromHome(home, cfg.mode, licenceState(home)),
     pairLink: () => c.pairLink(),
     cashOnly: (acct) => c.makeCashOnly(acct),
     refreshModels: () => c.refreshModels(true),
@@ -575,6 +584,47 @@ async function main(): Promise<void> {
       }
       throw new Error("savant memory export | import <file|pack-id> | apply <id>");
     }
+    case "report": {
+      // ADR-122: a scrubbed bug report, shown in full before it is sent; a reference back, or an email fallback
+      const cfg = loadConfig(home);
+      if (!cfg) throw new Error("no config: run `savant setup` first");
+      const built = buildPool(DOCTRINE, buildProviders(cfg.keys), cfg.llm);
+      const s = new LocalSettings({
+        home,
+        cfg: () => cfg,
+        reload: () => undefined,
+        pool: () => built.report,
+        clef: () => clefNotice(resolveClef(cfg, built).label),
+        reportState: () => stateFromHome(home, cfg.mode, licenceState(home)),
+      });
+      const flag = (k: string) => {
+        const i = args.indexOf(`--${k}`);
+        return i > 0 ? (args[i + 1] ?? "") : "";
+      };
+      const q = {
+        metadataOnly: args.includes("--metadata-only"),
+        note: flag("note"),
+        replyTo: flag("email"),
+      };
+      const bundle = await s.reportBundle(q);
+      if (!json) {
+        console.log(JSON.stringify(bundle, null, 2));
+        console.log(
+          "\nThat is everything that will be sent (keys, licence, balances, account numbers and your name are removed).",
+        );
+        if (!args.includes("--yes")) {
+          const rl = createInterface({ input: process.stdin, output: process.stdout });
+          const a = (await rl.question("Send it to Savant support? [y/N] ")).trim().toLowerCase();
+          rl.close();
+          if (a !== "y" && a !== "yes") return out("Not sent.", { ok: false, sent: false });
+        }
+      } else if (!args.includes("--yes")) return out("", { ok: true, sent: false, bundle });
+      const r = (await s.report({ ...q, send: true })) as { ok: boolean; message: string; mailto?: string };
+      return out(
+        r.ok ? r.message : `${r.message}${r.mailto ? `\nOpen this to write the email: ${r.mailto}` : ""}`,
+        r,
+      );
+    }
     case "support": {
       // ADR-073: a redacted diagnostics file to send for help (no keys, no secrets)
       const cfg = loadConfig(home);
@@ -798,7 +848,7 @@ async function main(): Promise<void> {
     }
     default:
       console.log(
-        "savant setup | doctor | start | demo | link | support | llm list|add|remove|models|prefs | backup | restore | keychain | license install | reset | service install|uninstall|print | kill | rearm | keys | hub | memory | deploy | runner   (--json for machine output)",
+        "savant setup | doctor | start | demo | link | report [--metadata-only] [--note …] [--email …] [--yes] | support | llm list|add|remove|models|prefs | backup | restore | keychain | license install | reset | service install|uninstall|print | kill | rearm | keys | hub | memory | deploy | runner   (--json for machine output)",
       );
   }
 }

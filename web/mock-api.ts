@@ -490,6 +490,46 @@ export function mockRoute(
   const alert = sc === "alert";
   const live = sc === "live";
   const ok = (body: unknown, status = 200) => ({ status, body });
+  // ADR-122: the demo shows the report preview and a receipt, but nothing leaves the browser
+  if (path === "/api/settings/report")
+    return ok({
+      ok: true,
+      message: "(demo) This is what a report looks like. Nothing is sent from the demo.",
+      bundle: {
+        kind: "savant-bug-report",
+        format: 1,
+        made_at: new Date(now).toISOString(),
+        metadata_only: false,
+        app: { version: "demo", mode: "demo" },
+        os: { platform: "browser", arch: "-", release: "-" },
+        state: {
+          hot_schema_version: 11,
+          journal_head: {
+            seq: 1842,
+            sha: "9f2c1d0e8b7a6f5e4d3c2b1a09f8e7d6c5b4a3928170615f4e3d2c1b0a998877",
+          },
+          accounts: [
+            {
+              account: "PAPER",
+              rung: "R2",
+              breaker: "GREEN",
+              mode: "NORMAL",
+              locked: false,
+              autonomy_stop: 2,
+            },
+          ],
+        },
+        doctor: [{ check: "Alpaca paper", ok: true, detail: "connected, equity [amount]" }],
+        note: "",
+        reply_to: "",
+        logs: ["daemon.log: 10:01 warn gemini 429 for key [redacted key], trying the next model"],
+      },
+    });
+  if (path === "/api/settings/contact")
+    return ok({
+      ok: false,
+      message: "(demo) The demo doesn't send messages. Use getsavant.pro/contact or email sam@getsavant.pro.",
+    });
   if (path.startsWith("/api/settings/"))
     return ok({ ok: true, message: "(demo) Nothing is saved here: this cockpit runs on synthetic data." });
   switch (path) {

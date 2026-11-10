@@ -71,6 +71,19 @@ export interface WebSettings {
   checks(): Promise<unknown>;
   /** a redacted support file (no secrets) the user can send for help */
   support(): Promise<Record<string, unknown>>;
+  /** ADR-122: Help → Report a problem — preview the scrubbed bundle, or send it (reference back, or an email fallback) */
+  report?(q: {
+    send: boolean;
+    metadataOnly: boolean;
+    note: string;
+    replyTo: string;
+  }): Promise<{ ok: boolean; message: string; [k: string]: unknown }>;
+  /** ADR-122: Help → Contact us (five topics, same queue as getsavant.pro/contact) */
+  contact?(q: {
+    topic: string;
+    email: string;
+    message: string;
+  }): Promise<{ ok: boolean; message: string; [k: string]: unknown }>;
   /** try an Alpaca key, Cloudflare AI, or one model for real */
   test(q: Record<string, unknown>): Promise<{ ok: boolean; message: string }>;
   /** ADR-076: an encrypted backup (settings, journal, hot state; keys only when asked) */
@@ -440,6 +453,27 @@ export async function handleWeb(request: Request, env: WebEnv, b: WebBrain): Pro
         return json(
           b.settings.reset
             ? await b.settings.reset({ confirm: str("confirm") })
+            : { ok: false, message: "Not available here." },
+        );
+      case "/api/settings/report":
+        return json(
+          b.settings.report
+            ? await b.settings.report({
+                send: body.send === true,
+                metadataOnly: body.metadataOnly === true,
+                note: str("note").slice(0, 2000),
+                replyTo: str("replyTo").slice(0, 254),
+              })
+            : { ok: false, message: "Not available here." },
+        );
+      case "/api/settings/contact":
+        return json(
+          b.settings.contact
+            ? await b.settings.contact({
+                topic: str("topic"),
+                email: str("email").slice(0, 254),
+                message: str("message").slice(0, 5000),
+              })
             : { ok: false, message: "Not available here." },
         );
       case "/api/settings/support":

@@ -2189,3 +2189,121 @@ code.mono {
 .preset-warn input {
   margin-left: 8px;
 }
+
+/* ADR-122: help, report a problem, contact us */
+.onb-card {
+  position: relative;
+}
+.onb-card.wide {
+  width: min(960px, 100%);
+}
+.dlg-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--engrave);
+  font: 400 26px / 1 var(--ui);
+  cursor: pointer;
+}
+.dlg-close:hover,
+.dlg-close:focus-visible {
+  color: var(--white);
+  background: var(--bezel);
+}
+a.onb-choice {
+  text-decoration: none;
+  color: inherit;
+}
+.dlg-field {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 14px;
+  font: 400 14px / 1.4 var(--ui);
+  color: #c9d1d6;
+}
+.dlg-field input,
+.dlg-field textarea {
+  font: 400 15px / 1.5 var(--ui);
+  color: var(--white);
+  background: var(--glass-2);
+  border: 1px solid var(--bezel-hi);
+  border-radius: 6px;
+  padding: 10px 12px;
+  min-height: 44px;
+  resize: vertical;
+}
+.dlg-field input:focus-visible,
+.dlg-field textarea:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 1px;
+}
+.topics {
+  border: 0;
+  padding: 0;
+  margin: 0 0 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.topics legend {
+  font: 400 14px / 1.4 var(--ui);
+  color: #c9d1d6;
+  margin-bottom: 6px;
+}
+.topic {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--bezel-hi);
+  border-radius: 22px;
+  cursor: pointer;
+  font: 400 14px / 1 var(--ui);
+  color: #c9d1d6;
+}
+.topic:has(input:checked) {
+  border-color: var(--cyan);
+  color: var(--white);
+}
+.topic:has(input:focus-visible) {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+.report-preview {
+  max-height: 320px;
+  overflow: auto;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  background: var(--glass);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  font: 400 12px / 1.5 var(--num);
+  color: #c9d1d6;
+}
+.report-preview pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.receipt {
+  font: 400 16px / 1.5 var(--ui);
+  color: #c9d1d6;
+  margin: 0 0 12px;
+}
+.receipt b {
+  font: 700 20px / 1.3 var(--num);
+  color: var(--green);
+  letter-spacing: 0.04em;
+}
+a.onb-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}

@@ -18,6 +18,7 @@ import { Onboarding } from "./onboarding.tsx";
 import { AccountPanel, CourtPanel } from "./overhead.tsx";
 import { AcctPage, FunnelPage, GovPage, MemPage, OptPage, StsPage } from "./pages.tsx";
 import { SettingsPage } from "./settings.tsx";
+import { HelpDialog } from "./support.tsx";
 import { TermsGate } from "./terms.tsx";
 import { Today } from "./today.tsx";
 
@@ -157,6 +158,7 @@ export function App() {
     else if (settings.error) setOnb(false);
   }, [settings.data, settings.error, onb]);
   const now = useNow(1000);
+  const [help, setHelp] = useState(false);
   const [page, setPageState] = useState<PageId>(readPage);
   const [ackCaut, setAckCaut] = useState<string>("");
   const [ackWarn, setAckWarn] = useState<string>("");
@@ -299,8 +301,8 @@ export function App() {
             <span>
               UTC <b>{utc(now)}</b>
             </span>
-            <span>
-              PULSE{" "}
+            <span title="When the robot last checked the markets and its accounts">
+              LAST CHECK{" "}
               <b
                 className={
                   pulseAge === null || pulseAge > 480_000 ? "red" : pulseAge > 360_000 ? "amber" : ""
@@ -463,6 +465,10 @@ export function App() {
           <span>GUIDE</span>
           <span className="lamp" />
         </button>
+        <button type="button" className="key guide-key" onClick={() => setHelp(true)} aria-haspopup="dialog">
+          <span>HELP</span>
+          <span className="lamp" />
+        </button>
       </nav>
 
       {s && (
@@ -508,6 +514,8 @@ export function App() {
         setPage={setPage}
         equityUsd={s?.accounts.find((a) => a.account === "PAPER")?.equityUsd ?? null}
       />
+
+      {help && <HelpDialog onClose={() => setHelp(false)} />}
 
       {toast && (
         <div className={`toast ${toast.err ? "err" : ""}`} role="status">
