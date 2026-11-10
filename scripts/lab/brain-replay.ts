@@ -508,7 +508,10 @@ const diag = {
 };
 const exits = sql.exec<{ reason: string; pnl_cents: number | null }>("SELECT reason, pnl_cents FROM exits");
 // engine research (ADR-124): P&L per strategy and per exit reason, and why each RED lock fired
-const perStrategy: Record<string, { n: number; wins: number; pnl: number; byReason: Record<string, number> }> = {};
+const perStrategy: Record<
+  string,
+  { n: number; wins: number; pnl: number; byReason: Record<string, number> }
+> = {};
 const stratOf = new Map(
   (
     (d1 as unknown as { db: { prepare(q: string): { all(): unknown[] } } }).db

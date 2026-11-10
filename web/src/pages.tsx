@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { CourtRow, MemoryView, OptionsRow, RejectionRow, StatusView } from "./api.ts";
-import { post, useResource } from "./api.ts";
+import { useResource } from "./api.ts";
 import { Assize } from "./assize.tsx";
 import { ago, Bar, parse, pct, usd, when } from "./instruments.tsx";
 

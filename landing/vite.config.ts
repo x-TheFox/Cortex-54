@@ -129,7 +129,8 @@ function testCount(): string {
     for (const e of readdirSync(d, { withFileTypes: true })) {
       if (e.isDirectory()) walk(`${d}/${e.name}`);
       else if (/\.test\.ts$/.test(e.name))
-        n += (readFileSync(`${d}/${e.name}`, "utf8").match(/^\s*(?:it|test)(?:\.each\([^)]*\))?\(/gm) ?? []).length;
+        n += (readFileSync(`${d}/${e.name}`, "utf8").match(/^\s*(?:it|test)(?:\.each\([^)]*\))?\(/gm) ?? [])
+          .length;
     }
   };
   walk(dir);
@@ -259,7 +260,9 @@ function preloadHeadlineFont(): Plugin {
     name: "preload-headline-font",
     apply: "build",
     transformIndexHtml(html, ctx) {
-      const file = Object.keys(ctx.bundle ?? {}).find((f) => /newsreader-latin-wght-normal.*\.woff2$/.test(f));
+      const file = Object.keys(ctx.bundle ?? {}).find((f) =>
+        /newsreader-latin-wght-normal.*\.woff2$/.test(f),
+      );
       if (!file) return html;
       return html.replace(
         "</head>",

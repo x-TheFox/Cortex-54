@@ -190,7 +190,7 @@ export function buildReport(
   if ("reply_to" in clean && typeof o.replyTo === "string") clean.reply_to = o.replyTo.trim().slice(0, 254);
   // trim the oldest log lines until it fits the hub's limit
   const logs = (clean as { logs?: string[] }).logs;
-  while (logs && logs.length && Buffer.byteLength(JSON.stringify(clean)) > MAX_BUNDLE_BYTES) logs.shift();
+  while (logs?.length && Buffer.byteLength(JSON.stringify(clean)) > MAX_BUNDLE_BYTES) logs.shift();
   return clean;
 }
 
