@@ -3,7 +3,7 @@
 //
 //   set -a; . ./.dev.vars; set +a; CF_API_TOKEN=$(pnpm -s wrangler auth token) CF_ACCOUNT_ID=… \
 //     node scripts/court-smoke.ts [SYMBOL] ["catalyst headline"]
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { parse } from "yaml";
 import { AlpacaMarketData } from "../src/broker/AlpacaClient.ts";
 import type { ClefApi, ClefQuestion } from "../src/clef/ClefClient.ts";
@@ -117,8 +117,38 @@ const bull = await router.run(
 if (!bull) throw new Error("no bull");
 console.log("bull:", JSON.stringify(bull.value));
 const checked = checkBull(bull.value, e, d);
+const saveEarly = (verdict: string): void => {
+  const at = process.argv.indexOf("--save");
+  if (at < 0) return;
+  const session: CourtSession = {
+    symbol,
+    arena: e.arena,
+    catalyst: e.catalyst,
+    bid: e.quote.bid,
+    atr: e.technicals.atr14,
+    bull: { ...bull.value, by: `${bull.provider}/${bull.model}` },
+    facts: e.facts?.values ?? null,
+    kronos: e.forecast?.view ?? null,
+    verdict,
+    ok: false,
+  } as CourtSession;
+  const file = process.argv[at + 1] as string;
+  writeFileSync(
+    file,
+    `${JSON.stringify({ recorded_at: new Date(now).toISOString(), contract_valid: false, session }, null, 1)}\n`,
+  );
+  console.log(`saved the hearing to ${file}`);
+};
 console.log("bull check:", checked.ok ? `OK ${checked.notes.join("; ")}` : checked.reasons.join("; "));
-if (!checked.ok) process.exit(0);
+if (!checked.ok) {
+  // the hearing ends here: the advocate declined, or code refused its plan. Still a real hearing worth keeping.
+  saveEarly(
+    checked.reasons.some((r) => /declined/.test(r))
+      ? `The advocate declined to argue a long trade. No trade.`
+      : `Code checked the advocate's plan and refused it: ${checked.reasons.join("; ")}. No trade.`,
+  );
+  process.exit(0);
+}
 
 const bear = await router.run(
   d.llm_routing.bear_chain,
@@ -232,8 +262,10 @@ console.log(
     : parsed.error.issues,
 );
 
+// --save FILE: keep the hearing for the demo's replay (ADR-123). The session only: no prompts, no keys.
 // --post: show the card in #bull-vs-bear-court (labelled as a smoke test; nothing is traded).
-if (process.argv.includes("--post") && env.DISCORD_BOT_TOKEN && env.DISCORD_CHANNEL_COURT) {
+const saveAt = process.argv.indexOf("--save");
+if (saveAt > 0 || (process.argv.includes("--post") && env.DISCORD_BOT_TOKEN && env.DISCORD_CHANNEL_COURT)) {
   const session: CourtSession = {
     symbol,
     arena: e.arena,
@@ -250,6 +282,16 @@ if (process.argv.includes("--post") && env.DISCORD_BOT_TOKEN && env.DISCORD_CHAN
     verdict: `🧪 Smoke test from the dev machine — not routed to any account. Contract ${parsed.success ? "valid" : "INVALID"}.`,
     ok: false,
   };
+  if (saveAt > 0) {
+    const file = process.argv[saveAt + 1] as string;
+    writeFileSync(
+      file,
+      `${JSON.stringify({ recorded_at: new Date(now).toISOString(), contract_valid: parsed.success, session }, null, 1)}\n`,
+    );
+    console.log(`saved the hearing to ${file}`);
+  }
+  if (!process.argv.includes("--post") || !env.DISCORD_BOT_TOKEN || !env.DISCORD_CHANNEL_COURT)
+    process.exit(0);
   const r = await fetch(`https://discord.com/api/v10/channels/${env.DISCORD_CHANNEL_COURT}/messages`, {
     method: "POST",
     headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, "content-type": "application/json" },

@@ -1,0 +1,36 @@
+{
+  "recorded_at": "2026-11-10T02:35:13.892Z",
+  "contract_valid": false,
+  "session": {
+    "symbol": "SOL/USD",
+    "arena": "CRYPTO",
+    "catalyst": {
+      "candidateId": "recorded",
+      "kind": "news",
+      "headline": "Bitcoin, Dogecoin Steady, While Ethereum, XRP Dip: Analyst Calls BTC Accumulation by Major Cohorts During Selloff a 'Bullish Signal'",
+      "source": "Alpaca news",
+      "url": null,
+      "ageMinutes": 0,
+      "tier1": null
+    },
+    "bid": 85.751,
+    "atr": 4.194649,
+    "bull": {
+      "no_trade": true,
+      "thesis": "SOL sits near its 20-day low of 85.07 with price 9% below EMA20 (94.31) in a clear short-term downtrend. Despite oversold RSI14 at 26.39, the lack of a SOL-specific catalyst or bottoming pattern makes a long position high risk.",
+      "setup": "no_trade",
+      "entry_low": 1,
+      "entry_high": 1,
+      "stop": 1,
+      "targets": [1],
+      "horizon_hours": 24,
+      "conviction": 1,
+      "receipts": ["close", "atr14", "ema20", "rsi14", "low20", "catalyst"],
+      "by": "gemini/gemini-3.5-flash"
+    },
+    "facts": null,
+    "kronos": null,
+    "verdict": "The advocate declined to argue a long trade. No trade.",
+    "ok": false
+  }
+}

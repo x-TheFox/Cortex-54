@@ -1,4 +1,19 @@
 import type { Plugin } from "vite";
+import type { CourtSession } from "../src/cortex/cards.ts";
+import { replaySteps } from "../src/court/replay.ts";
+import aapl from "./demo-hearings/aapl.json";
+import btcusd from "./demo-hearings/btcusd.json";
+import solusd from "./demo-hearings/solusd.json";
+
+interface RecordedHearing {
+  recorded_at: string;
+  session: { symbol: string; arena: string; verdict: string };
+}
+const HEARINGS: { id: string; file: RecordedHearing }[] = [
+  { id: "recorded-aapl", file: aapl as RecordedHearing },
+  { id: "recorded-btcusd", file: btcusd as RecordedHearing },
+  { id: "recorded-solusd", file: solusd as RecordedHearing },
+];
 
 /**
  * Dev-only mock of the worker's /api routes (`pnpm web:dev`). Every value here is SYNTHETIC design material,
@@ -480,6 +495,39 @@ function feed(now: number, channel: string | null) {
  * The synthetic API as a pure function: the dev server (`pnpm web:dev`) and the static demo cockpit (`pnpm web:demo`,
  * ADR-077) both answer from here. Scenario: normal | empty | alert | live.
  */
+
+/** ADR-123: real hearings recorded with the shipped court on live data (scripts/court-smoke.ts --save), replayed. */
+function hearingsRoute(params: URLSearchParams): { status: number; body: unknown } {
+  const okH = (body: unknown) => ({ status: 200, body });
+  // ADR-123: real hearings recorded with the shipped court on live data (scripts/court-smoke.ts --save), replayed
+  const id = params.get("id");
+  if (id) {
+    const h = HEARINGS.find((x) => x.id === id);
+    return h
+      ? okH({
+          steps: replaySteps(h.file.session as unknown as CourtSession),
+          eli5: null,
+          eli5_enabled: false,
+          recorded: {
+            at: h.file.recorded_at,
+            label: `A real hearing on ${h.file.session.symbol}: a real headline, real AI models, the shipped court rules.`,
+          },
+        })
+      : { status: 404, body: { error: "not found" } };
+  }
+  return okH(
+    HEARINGS.map((h) => ({
+      sprint_id: h.id,
+      symbol: h.file.session.symbol,
+      arena: h.file.session.arena,
+      started_at: Date.parse(h.file.recorded_at),
+      ended_at: Date.parse(h.file.recorded_at),
+      ok: 0,
+      verdict: `Historical simulation · ${h.file.session.verdict}`,
+    })),
+  );
+}
+
 export function mockRoute(
   path: string,
   params: URLSearchParams,
@@ -532,6 +580,7 @@ export function mockRoute(
     });
   if (path.startsWith("/api/settings/"))
     return ok({ ok: true, message: "(demo) Nothing is saved here: this cockpit runs on synthetic data." });
+  if (path === "/api/hearings") return hearingsRoute(params);
   switch (path) {
     case "/api/state": {
       const st = state(now, empty);
@@ -806,7 +855,7 @@ export function momentRoute(
           })),
       );
     case "/api/hearings":
-      return ok([]);
+      return ok([]); // a historical moment has no recorded hearings
     default:
       return null;
   }
