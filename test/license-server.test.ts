@@ -452,6 +452,12 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
         cancels.push({ id: cm[1] as string, mode: JSON.parse(String(i.body)).cancellation_mode });
         return Response.json({ id: cm[1], status: "canceled" });
       }
+      const g = /^\/payments\/(pay_\w+)\/generate_pdf$/.exec(path);
+      if (g && i?.method === "POST")
+        return Response.json({
+          url: `https://files.whop.test/${g[1]}.pdf?sig=x`,
+          expires_at: "2026-11-09T13:00:00Z",
+        });
       const m = /^\/payments\/(pay_\w+)(\/refund)?$/.exec(path);
       if (m) {
         const pay = pays[m[1] as string];
@@ -491,6 +497,11 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
       message: "This payment was already refunded.",
     });
     expect(refunds).toHaveLength(1);
+    // SAV-PAY-004: a receipt is generated on request, for the caller's own payments only
+    const rc = await handle(as("alice", "/v1/account/receipt", { payment: "pay_old" }), e, f);
+    expect(await rc.json()).toMatchObject({ ok: true, url: "https://files.whop.test/pay_old.pdf?sig=x" });
+    expect((await handle(as("alice", "/v1/account/receipt", { payment: "pay_bob" }), e, f)).status).toBe(404);
+    expect((await handle(as("alice", "/v1/account/receipt", { payment: "nope" }), e, f)).status).toBe(400);
   });
 
   it("SAV-PAY-005: a charge Whop can't refund yet (unsettled balance) gets a plain answer, not 'try again in a minute'", async () => {

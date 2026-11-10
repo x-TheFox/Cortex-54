@@ -19,6 +19,7 @@
     "deploy:cortex": "pnpm config:build && pnpm web:build && wrangler deploy",
     "sentinel:dev": "wrangler dev -c workers/sentinel/wrangler.jsonc",
     "deploy:landing": "pnpm deploy:site",
+    "support:inbox": "tsx scripts/support-inbox.ts",
     "deploy:site": "pnpm config:build && pnpm landing:build && wrangler deploy -c workers/site/wrangler.jsonc",
     "deploy:license": "wrangler deploy -c workers/license/wrangler.jsonc",
     "deploy:downloads": "wrangler deploy -c workers/downloads/wrangler.jsonc",

@@ -50,7 +50,7 @@ footer { margin-top:3rem; color:var(--dim); font-size:.9rem; }
 <main>
 <nav aria-label="Legal"><b>SAVANT</b>${LEGAL_DOCS.map((d) => `<a href="${d}.html">${d === "eula" ? "EULA" : d === "risk" ? "Risk" : d[0]?.toUpperCase() + d.slice(1)}</a>`).join("")}</nav>
 ${body}
-<footer>Savant · ${esc(title)} · version ${esc(meta.version ?? "1")}${meta.effective ? ` · effective ${esc(meta.effective)}` : ""}</footer>
+<footer>Savant · ${esc(title)} · version ${esc(meta.version ?? "1")}${meta.effective ? ` · effective ${esc(meta.effective)}` : ""} · questions: <a href="https://getsavant.pro/contact/">getsavant.pro/contact</a> or sam@getsavant.pro</footer>
 </main>
 </body>
 </html>

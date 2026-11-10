@@ -29,6 +29,7 @@ import {
  *   POST /v1/account/deactivate   {membership}                    → free the licence from its computer
  *   GET  /v1/account/payments                                     → the user's charges, receipts and refund status
  *   POST /v1/account/refund        {payment, reason}               → self-serve refund under the 14-day policy
+ *   POST /v1/account/receipt       {payment}                       → a short-lived link to the payment's receipt PDF
  *   POST /v1/device/start  {machine, name}  (the app)            → {user_code, verify_url, device_secret}
  *   GET  /v1/device/info?code=              (signed in)           → which computer is asking
  *   POST /v1/device/approve {code, move?}   (signed in)           → binds the licence to that computer
@@ -302,6 +303,24 @@ export async function accountRoutes(request: Request, env: Env, f: Fetch, url: U
     }
     out.sort((a, b) => (b.paid_at ?? "").localeCompare(a.paid_at ?? ""));
     return json({ ok: true, payments: out, refund_days: REFUND_DAYS });
+  }
+  // SAV-PAY-004: Whop stopped putting a receipt link on payments (API 2026-10-09); a receipt is generated on request
+  if (p === "/v1/account/receipt" && request.method === "POST") {
+    const id = str(body, "payment", 60);
+    if (!/^pay_[A-Za-z0-9]+$/.test(id)) return fail("bad_request", "Which payment?");
+    const r = await whop(env, f, "GET", `/payments/${encodeURIComponent(id)}`);
+    if (!r.ok) return fail("not_found", "That payment wasn't found.", 404);
+    const pay = (await r.json()) as WhopPayment;
+    const list = await memberships(env, f, user);
+    if (list instanceof Response) return list;
+    // only the caller's own payment, for a Savant plan
+    if (!list.some((x) => x.id === pay.membership_id) || (pay.user_id && pay.user_id !== user.id))
+      return fail("not_found", "That payment isn't on your account.", 404);
+    const g = await whop(env, f, "POST", `/payments/${encodeURIComponent(id)}/generate_pdf`, {});
+    const d = (await g.json().catch(() => ({}))) as { url?: string; expires_at?: string };
+    if (!g.ok || !d.url || !/^https:\/\//.test(d.url))
+      return fail("unavailable", "The receipt couldn't be made right now. Try again in a minute.", 502);
+    return json({ ok: true, url: d.url, expires_at: d.expires_at ?? null });
   }
   if (p === "/v1/account/refund" && request.method === "POST") {
     const id = str(body, "payment", 60);

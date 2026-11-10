@@ -300,6 +300,7 @@ export default defineConfig({
         community: fileURLToPath(new URL("./community/index.html", import.meta.url)),
         communityAgent: fileURLToPath(new URL("./community/agent/index.html", import.meta.url)),
         impact: fileURLToPath(new URL("./impact/index.html", import.meta.url)),
+        contact: fileURLToPath(new URL("./contact/index.html", import.meta.url)),
       },
     },
     emptyOutDir: true,

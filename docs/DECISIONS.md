@@ -1639,3 +1639,30 @@ Vercel project is left in place (not deleted) as the rollback.
 **Rollback.** Point the apex and www DNS records back at Vercel and redeploy `landing-dist` there (`vercel.json` still
 travels in the build).
 
+## ADR-122 — Support channel: scrubbed bug reports, contact page, EU withdrawal route, operator inbox (2026-11-09)
+**Context.** The source repository goes private and Discord is dropped, so buyers need a direct, free way to report
+bugs and reach the publisher without exposing secrets or paying for a helpdesk. EU consumer law (Directive (EU)
+2023/2673, Art. 11a CRD) also asks for a clearly labelled online withdrawal function with an immediate acknowledgement.
+**Decision.** One queue on the hub's D1 (migration 0006): `POST /v1/support/report` takes a bug-report bundle and
+`POST /v1/support/contact` a message on one of five topics (bug, billing & licence, EU/consumer withdrawal, security,
+general). Both answer `{ref: "SAV-TKT-XXXXXX", received_at}` (Crockford base32, unique across both tables). Each
+network is limited per hour by a salted hash of its address (the address itself is never stored), a hidden honeypot
+field is accepted and dropped, browser calls are allowed only from getsavant.pro and localhost, and a licence key is
+never stored: the browser or app sends its SHA-256, which marks a paying customer as priority (withdrawals and
+security reports are priority too). The app builds the bundle in `local/report.ts` from the home's databases (rung,
+breaker, mode per account, hot schema version, journal head, last pulse, licence ok), `savant doctor` checks and the
+last 100 error lines of the logs, then `local/scrub.ts` removes keys of every known provider, licence keys and tokens,
+webhook URLs, account numbers, money amounts, emails, IPs and the user's name in paths (`$HOME`, `$SAVANT_HOME`);
+`test/scrub.test.ts` injects each kind. The user sees the exact JSON before sending (`savant report` prints it and asks;
+Help → Report a problem shows it), may send metadata only, and gets the reference. When the hub can't be reached or
+refuses, the bundle is saved under `$SAVANT_HOME/reports/` (mode 600) and a prefilled `mailto:sam@getsavant.pro` is
+offered. getsavant.pro/contact and Help → Contact us post to the same queue; the email address is printed beside both
+forms. "Withdraw from contract here" (account page and contact page) opens the withdrawal topic and ends on a receipt
+with the reference and the received time (local and UTC). The operator reads the queue with `pnpm support:inbox`
+(wrangler d1 with their own login; `--show`, `--dump` for replay, `--close`); there is no admin HTTP endpoint. Every
+support link that pointed buyers at Whop chat, Discord or GitHub now points at the contact page or the reporter. Also:
+the account page's Receipt link asks Whop for a fresh receipt PDF (Whop removed `receipt_url` in API 2026-10-09;
+SAV-PAY-004), and the device sign-in page shows when the sign-in was requested (SAV-LIC-001).
+**Rollback.** Remove the routes from the hub; the forms then fail over to the printed email address. Migration 0006
+only adds tables.
+

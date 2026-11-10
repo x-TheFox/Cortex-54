@@ -42,3 +42,6 @@ landing-dist/
 
 # engine lab / replay harness scratch output and downloaded market history (docs/LAB.md)
 /.lab/
+
+# ADR-122: bug report bundles dumped by pnpm support:inbox (customer data, never committed)
+/support-dumps/
