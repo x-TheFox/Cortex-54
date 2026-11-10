@@ -1928,3 +1928,18 @@ turns a thin edge into a ladder. Post-cutoff was not re-run (the permission name
 count 800.
 **Still open for the operator.** Keep the memory for Standard, or apply it to Growth only (Standard never restarted
 through RED in any window; its 12–13% out-of-sample drop came through five ORANGE re-baselines).
+
+### Round 4 — the drawdown memory is Growth's, not Standard's (operator, 2026-11-10: "Growth only")
+`breakers.peak_memory.enabled` (new, default false) is false in the shipped doctrine; the Growth preset sets it true.
+No new replays: with the memory off Standard trades exactly as in the `f-*` / `fh-*` / `fp-*` runs (the tuning run with
+the memory code present, `g-std`, matched `f-std` to the cent), and Growth with it on is the `g-gro*` / `gh-gro*` runs.
+**The engine on this branch, $1,000:**
+
+| | Tuning 2018–22 | Tuning, strictA | Held-out, Binance | Held-out, Alpaca | Post-cutoff, Alpaca |
+|---|---|---|---|---|---|
+| Standard (CAGR / max DD / Calmar) | 11.82% / 6.68% / 1.77 | 11.33% / 6.05% / 1.87 | 6.64% / 12.51% / 0.53 | 6.68% / 11.35% / 0.59 | 17.42% / 5.37% / 3.24 |
+| Growth, with the memory | 20.74% / 10.48% / 1.98 | 20.56% / 10.48% / 1.96 | 0.84% / 18.76% / 0.04 | 4.64% / 17.26% / 0.27 | not re-run with the memory (33.50% / 6.66% without) |
+
+Standard: floor PASS on tuning, strictA and post-cutoff; FAIL on the held-out window (Calmar and DSR; on Binance bars
+also drawdown 12.5% and CAGR below the old engine's). Growth: FAIL on worst day on tuning, FAIL on the held-out window.
+The profile ladder holds on the tuning years and not out of sample; Growth's text says so.

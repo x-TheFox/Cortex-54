@@ -54,10 +54,10 @@ export function evaluateBreaker(i: BreakerInput, d: Doctrine): BreakerState {
 
 /**
  * ADR-125: size multiplier from the drawdown since the account's all-time equity peak (pure). The smallest multiplier
- * among the steps reached; 1 when the doctrine has no `peak_memory` or the peak is unknown.
+ * among the steps reached; 1 when `peak_memory` is absent or not enabled, or the peak is unknown.
  */
 export function peakMemoryMultiplier(equityCents: number, peakCents: number | null, d: Doctrine): number {
-  const steps = d.breakers.peak_memory?.steps;
+  const steps = d.breakers.peak_memory?.enabled ? d.breakers.peak_memory.steps : undefined;
   if (!steps || peakCents === null || !(peakCents > 0)) return 1;
   const dd = Math.max(0, (peakCents - equityCents) / peakCents);
   let m = 1;

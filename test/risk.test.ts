@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { applyPreset } from "../src/contracts/presets.ts";
 import { evaluateBreaker, peakMemoryMultiplier } from "../src/risk/CircuitBreakerLadder.ts";
 import { clearsFeeHurdle, modeledPaperCostCents, roundTripFeeRate } from "../src/risk/fees.ts";
 import { edgeGate, type SizingInput, sizePosition } from "../src/risk/PositionSizer.ts";
@@ -280,6 +281,7 @@ describe("PreTradeValidator", () => {
 describe("ADR-125 drawdown memory", () => {
   const mem = doctrineWith((x) => {
     x.breakers.peak_memory = {
+      enabled: true,
       steps: [
         { drawdown: 0.1, multiplier: 0.5 },
         { drawdown: 0.15, multiplier: 0.25 },
@@ -298,7 +300,13 @@ describe("ADR-125 drawdown memory", () => {
     expect(peakMemoryMultiplier(50_000, 100_000, d)).toBe(1);
     expect(peakMemoryMultiplier(50_000, null, mem)).toBe(1);
   });
-  it("the shipped doctrine has it, at the RED line and beyond", () => {
+  it("is shipped off for Standard and on for Growth, at the RED line and beyond", () => {
+    expect(shippedDoctrine.breakers.peak_memory?.enabled).toBe(false);
+    expect(peakMemoryMultiplier(50_000, 100_000, shippedDoctrine)).toBe(1);
+    const growth = applyPreset(shippedDoctrine, "growth");
+    expect(growth.breakers.peak_memory?.enabled).toBe(true);
+    expect(peakMemoryMultiplier(89_000, 100_000, growth)).toBe(0.5);
+    expect(peakMemoryMultiplier(84_000, 100_000, growth)).toBe(0.25);
     const steps = shippedDoctrine.breakers.peak_memory?.steps ?? [];
     expect(steps.length).toBeGreaterThan(0);
     expect(Math.min(...steps.map((x) => x.drawdown))).toBeGreaterThanOrEqual(

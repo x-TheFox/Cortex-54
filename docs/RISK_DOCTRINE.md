@@ -67,7 +67,7 @@ beta bucket) share one slot's risk.
 
 Constitution caps: Red at no worse than 12% DD and 6% daily loss.
 
-**Drawdown memory (ADR-125, `breakers.peak_memory`).** The bands above are measured from the high-water mark, and a
+**Drawdown memory (ADR-125, `breakers.peak_memory`; on in the Growth profile, off in Standard).** The bands above are measured from the high-water mark, and a
 RED unlock or an ORANGE re-baseline restarts it, so by themselves they forget earlier losses: an account can fall
 10%, restart, and fall 10% again. The memory is measured from the highest equity the account has ever had and
 survives every unlock: 10% or more under that peak, new entries are sized at half; 15% or more, at a quarter; full

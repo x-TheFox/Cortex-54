@@ -334,7 +334,7 @@ describe("Brain pulse (simulated Alpaca)", () => {
 
   it("ADR-125: after a RED unlock restarts the high-water mark, the drawdown from the all-time peak still halves new entries", async () => {
     const d = doctrineWith((x) => {
-      x.breakers.peak_memory = { steps: [{ drawdown: 0.1, multiplier: 0.5 }] };
+      x.breakers.peak_memory = { enabled: true, steps: [{ drawdown: 0.1, multiplier: 0.5 }] };
     });
     const hurt = setup({ d });
     await hurt.brain.pulse(); // first sight of $54: peak and high-water mark

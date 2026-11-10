@@ -50,6 +50,8 @@ export const DoctrineSchema = z.object({
      */
     peak_memory: z
       .object({
+        /** off unless true: the shipped Standard leaves it off, the Growth preset switches it on (ADR-125 round 4) */
+        enabled: z.boolean().default(false),
         steps: z.array(z.object({ drawdown: Fraction, multiplier: z.number().gt(0).max(1) })).min(1),
       })
       .optional(),

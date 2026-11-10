@@ -32,7 +32,7 @@ export const RISK_RULES_CHANGES: Record<number, string[]> = {
     "The stop on a trend position is checked once an hour instead of every minute, so a brief price spike on a thin market doesn't sell it; a second, wider stop stays at the broker at all times.",
     "Three stop-outs within 24 hours now pause new trades for a day instead of selling everything and locking the account. The drawdown and daily-loss locks are unchanged.",
     "Growth now scales the trend strategy (2% risk per trade). The Aggressive profile is removed; an account that had chosen it returns to Standard.",
-    "New: a drawdown memory. Once the account is 10% under its best-ever balance, new trades are half size (a quarter size at 15% under) until it recovers, even after a lock has been cleared.",
+    "New in Growth: a drawdown memory. Once the account is 10% under its best-ever balance, new trades are half size (a quarter size at 15% under) until it recovers, even after a lock has been cleared. Standard does not use it.",
   ],
 };
 

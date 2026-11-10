@@ -75,7 +75,10 @@ breakers:
   # ADR-125 drawdown memory: measured from the account's all-time equity peak, so it survives RED unlocks and ORANGE
   # re-baselines (which restart the high-water mark). 10% under the peak (the RED line) → new entries at half size;
   # 15% under → quarter size. Full size returns when equity is back within 10% of the peak. Shrink-only.
+  # Round 4 (operator): off for Standard, which never restarted through RED in any replay and lost about two points
+  # a year to it out of sample; the Growth preset switches it on.
   peak_memory:
+    enabled: false
     steps:
       - { drawdown: 0.10, multiplier: 0.5 }
       - { drawdown: 0.15, multiplier: 0.25 }
@@ -689,3 +692,4 @@ presets:
     set:
       s.CRYPTO_TREND_CORE_V1.conviction: 10
       rungs.R4.per_trade_risk: 0.02
+      breakers.peak_memory.enabled: true
