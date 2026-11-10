@@ -49,6 +49,13 @@ data and news; ntfy receives alert text, which may include positions and P&L). T
 Choose providers you trust; some free AI tiers may use prompts for training (Google's free Gemini tier does, and Google doesn't offer it to people in the EU, EEA, Switzerland or the UK). Savant sends AI models news, market data and its own reasoning, never your broker keys or licence key. To read some web pages the research
 desk uses a reader service (r.jina.ai), which sees the address of each page it fetches, never your keys or account.
 
+Some connections happen even before you set anything up, including in the keyless demo. They carry no personal data
+beyond your IP address: live crypto prices from Alpaca's public market-data feed (data.alpaca.markets) and a price
+cross-check from Coinbase (api.exchange.coinbase.com); the research desk's public sources (CoinGecko, OKX, GDELT, the
+SEC, Nasdaq's earnings calendar and trading-halt feed, news search pages); a one-time download of the open-source research tools Savant builds on, from
+GitHub (codeload.github.com); and update checks with getsavant.pro. Charts in Discord cards are drawn by quickchart.io,
+only if you connect Discord.
+
 ## Legal bases, retention and your rights
 
 We process the data above to perform our contract with you (licences, support) and for our legitimate interest in
