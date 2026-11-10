@@ -39,6 +39,7 @@ import {
   newConfig,
   saveConfig,
 } from "./config.ts";
+import { ConfigWatch } from "./config-watch.ts";
 import { deploy, verifyDeploy } from "./deploy.ts";
 import { type Check, configChecks } from "./health.ts";
 import { LocalJobs } from "./jobs.ts";
@@ -271,7 +272,7 @@ async function start(home: string, first: LocalConfig, minutes?: number): Promis
         await c.stop();
         write();
         cfg = loadConfig(home) ?? cfg;
-        seen = JSON.stringify(cfg);
+        watch.mark(cfg);
         c = new LocalCortex({ home, root: ROOT, cfg, settings, onModelsChanged: () => settings.reloadNow() });
         await c.start();
       } finally {
@@ -297,7 +298,7 @@ async function start(home: string, first: LocalConfig, minutes?: number): Promis
         try {
           await c.stop();
           cfg = loadConfig(home) ?? cfg;
-          seen = JSON.stringify(cfg);
+          watch.mark(cfg);
           c = new LocalCortex({
             home,
             root: ROOT,
@@ -318,17 +319,13 @@ async function start(home: string, first: LocalConfig, minutes?: number): Promis
   c = new LocalCortex({ home, root: ROOT, cfg, settings, onModelsChanged: () => settings.reloadNow() });
   await c.start();
   // ADR-073: changes made outside the app (an agent running `savant llm add`, `savant setup --set …`) apply live
-  let seen = JSON.stringify(cfg);
-  watchFile(configPath(home), { interval: 1500 }, () => {
-    try {
-      const next = loadConfig(home);
-      if (!next || JSON.stringify(next) === seen || reloading) return;
-      seen = JSON.stringify(next);
-      settings.reloadNow();
-    } catch {
-      /* half-written file: the next tick reads it whole */
-    }
-  });
+  const watch = new ConfigWatch(
+    home,
+    cfg,
+    () => settings.reloadNow(),
+    () => reloading,
+  );
+  watchFile(configPath(home), { interval: 1500 }, () => void watch.check());
   // ADR-086 / audit LIC-01: check the licence with the server every 3 hours, so a refund, cancellation or a
   // computer removed from the account reaches the app within a few hours while online
   const refresh = () =>

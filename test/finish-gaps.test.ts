@@ -324,3 +324,37 @@ describe("F-108 the LAB brain is cloud-only", () => {
     expect(rt).not.toMatch(/LabCortex|lab\.ts|LAB_ALPACA|accounts\.LAB/);
   });
 });
+
+describe("F-076 settings changed outside the app apply live", () => {
+  it("reloads once per real change, not for the app's own saves, and not mid-reload", async () => {
+    const { ConfigWatch } = await import("../local/config-watch.ts");
+    const { loadConfig, newConfig, saveConfig } = await import("../local/config.ts");
+    const home = mkdtempSync(join(tmpdir(), "watch-"));
+    const cfg = newConfig("demo");
+    saveConfig(cfg, home);
+    let reloads = 0;
+    let busy = false;
+    const w = new ConfigWatch(
+      home,
+      loadConfig(home) ?? cfg,
+      () => reloads++,
+      () => busy,
+    );
+    expect(w.check()).toBe(false); // nothing new
+    saveConfig({ ...cfg, port: cfg.port + 1 }, home); // e.g. `savant setup --set port=…`
+    expect(w.check()).toBe(true);
+    expect(w.check()).toBe(false); // same content again
+    const own = { ...cfg, port: cfg.port + 2 };
+    saveConfig(own, home);
+    w.mark(loadConfig(home) ?? own); // the app saved it itself
+    expect(w.check()).toBe(false);
+    busy = true;
+    saveConfig({ ...cfg, port: cfg.port + 3 }, home);
+    expect(w.check()).toBe(false);
+    busy = false;
+    expect(w.check()).toBe(true);
+    expect(reloads).toBe(2);
+    writeFileSync(join(home, "config.json"), "{ half-written");
+    expect(w.check()).toBe(false);
+  });
+});
