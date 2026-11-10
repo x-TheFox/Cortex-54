@@ -107,3 +107,33 @@ GitHub secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
   2 pulses (the sentinel now re-flattens up to 5 times if anything stays open), then
   `gh workflow run kill-switch -f action=rearm`.
 - Monthly: revoke paper keys to simulate auth failure; verify REDUCE_ONLY + alarm.
+
+## E. If a provider suspends us (single points of failure)
+
+Savant's customers run the robot on their own computers, so no provider outage can place, change or close a customer's
+trade. What each provider can take away, and what to do:
+
+| Provider | What depends on it | If it's suspended or down | What to do |
+|---|---|---|---|
+| **Cloudflare** | getsavant.pro (site Worker), api.getsavant.pro (licences), dl.getsavant.pro (downloads), hub.getsavant.pro, the DNS zone, the operator's own cloud brain and sentinel | New buyers can't download or activate. Installed apps keep trading on their current licence token (it works offline for up to 14 days), stops and exits never depend on it. The hub and support form go quiet; the forms fall back to the printed email. | Open a Cloudflare support case. Keep the 14-day offline window in mind: if it will run out, publish the status on the email list / Whop community and, if needed, raise the offline window with a fixed build. Keep a copy of every Worker's code (this repo) and a D1 export (`wrangler d1 export savant-hub --remote --output hub-YYYYMMDD.sql`, monthly) so they can be redeployed to a new account. |
+| **Whop** | checkout, licence keys, refunds, the customer account page | No new sales or refunds; licence refresh fails, so installed apps keep their current token up to 14 days, then hold new entries (stops and exits keep running). | Contact Whop support; tell customers by email (Whop's member list export). Until resolved, licences can be issued by hand with `pnpm cortex license install FILE` files signed by the publisher key (`~/.cortex-publisher/`). |
+| **GitHub** | the private source repository, CI and release builds, the binary-only releases repo that the downloads Worker streams from | No new releases; if the releases repo is unavailable, downloads fail (installed apps are unaffected; updates pause). | Keep a local clone and a copy of the last release's installers and `latest.json`. The downloads Worker can point at another store by changing `assetUrl` (one line) and `RELEASES_REPO`. |
+| **Domain registrar** | getsavant.pro, edencorp.org | Site, licence server and downloads unreachable by name. | Keep auto-renew on and the registrar login in the password manager. |
+| **Alpaca** (the customer's broker) | the customer's own account | The robot fails closed: reduce-only until the broker answers (constitution rule 6). | Nothing on our side; the app says so. |
+
+Keep the publisher's long-lived secrets (licence signing key, updater minisign key, Whop API key, Cloudflare token)
+in the password manager, not only on this Mac.
+
+## F. Rolling back a release
+
+Before every release, note the rollback points in the release PR: the `origin/main` tag, each Worker's current version
+(`wrangler deployments list -c <config>`), and the site deployment.
+
+- **App release:** clients never downgrade, so a bad release is fixed forward: publish a new patch version. To stop a
+  bad update spreading, delete its `latest.json` from the releases repo (installed apps keep the version they have).
+- **Workers** (`cortex`, `sentinel`, `savant-license`, `savant-hub`, `savant-downloads`, `savant-site`):
+  `wrangler rollback <version-id> -c <config>`.
+- **Hub D1:** migrations only add tables and columns; export before migrating
+  (`wrangler d1 export savant-hub --remote --output …`) and restore from that file if needed.
+- **Site:** `wrangler rollback` on `savant-site`, or point getsavant.pro back at the Vercel project (ADR-121).
+- **Engine defaults:** revert the doctrine commit; each engine ADR (ADR-105 onward) has its own rollback line.
