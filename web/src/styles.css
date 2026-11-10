@@ -562,7 +562,13 @@ table.ecam td.num {
   padding: 12px 14px;
   background: var(--shell-2);
   border-radius: 8px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.04),
+    0 -8px 24px rgb(0 0 0 / 0.45);
+  /* R1:UX-11: the page keys stay on screen at any window height, like a tab bar */
+  position: sticky;
+  bottom: 8px;
+  z-index: 5;
 }
 .key {
   appearance: none;
@@ -2514,5 +2520,12 @@ a.onb-btn {
     mask-image: linear-gradient(to right, #000 82%, transparent);
     scroll-snap-type: x proximity;
     padding-right: 48px;
+  }
+}
+
+/* keep the sticky page keys on one row at the app's default window size */
+@media (max-width: 1400px) {
+  .ecp .note {
+    display: none;
   }
 }
