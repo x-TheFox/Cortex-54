@@ -102,7 +102,7 @@ describe("release and downloads (RULE-437, RULE-441, F-122)", () => {
     const publish = Object.values(rel.jobs).find((j) =>
       j.steps.some((s) => /--draft=false --latest/.test(s.run ?? "")),
     );
-    expect(publish?.needs).toEqual(["plan", "build", "demo"]);
+    expect(publish?.needs).toEqual(["plan", "build", "demo", "windows-smoke"]); // the Windows installer smoke test gates the release too
     expect(publish?.if).toContain("needs.build.result == 'success'");
     expect(publish?.if).toContain("needs.demo.result == 'success'");
   });
