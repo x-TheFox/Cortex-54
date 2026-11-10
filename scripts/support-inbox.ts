@@ -145,7 +145,7 @@ function main(argv: string[]): void {
   if (show) {
     const hit = findOne(exec, show);
     if (!hit) throw new Error(`${show} not found`);
-    const row = { ...hit.row, ip: undefined };
+    const row: Record<string, unknown> = { ...hit.row, ip: undefined };
     if (hit.table === "support_reports") row.bundle = JSON.parse(String(row.bundle));
     console.log(JSON.stringify(row, null, 2));
     return;

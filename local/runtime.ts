@@ -51,6 +51,7 @@ import { entriesBlocked, readLicense } from "./license.ts";
 import { loadLocalScar, mergeScar } from "./memory.ts";
 import { PowerGuard } from "./power.ts";
 import { loadLocalCalibration } from "./proposals.ts";
+import { APP_VERSION } from "./report.ts";
 import { SimBroker } from "./simbroker.ts";
 import { fileD1, fileSql, type LocalD1 } from "./store.ts";
 
@@ -324,6 +325,11 @@ export class LocalCortex {
       host: "local",
       mode: cfg.mode,
     });
+    // ADR-123: the first launch after an update says so once, in plain words, with a link to the notes
+    this.brain.noteAppVersion(
+      APP_VERSION,
+      `https://github.com/x-TheFox/savant-releases/releases/tag/v${APP_VERSION}`,
+    );
   }
 
   url(): string {

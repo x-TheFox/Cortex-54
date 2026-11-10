@@ -214,6 +214,16 @@ import {
   terminalLine,
 } from "./cards.ts";
 import { dueJobs, type WorkflowDispatcher } from "./dispatch.ts";
+import {
+  type BreakerLimits,
+  firstBreakerCard,
+  firstLossCard,
+  firstUpdateCard,
+  licenceLapseCard,
+  modelsOutCard,
+  plainReason,
+  quietStretchCard,
+} from "./moments.ts";
 import { RISK_RULES_CHANGES, RISK_RULES_VERSION, ratifiedRulesVersion } from "./risk-rules.ts";
 import { getKV, one, type SqlLike, type SqlValue, setKV } from "./store.ts";
 
@@ -829,6 +839,7 @@ export class Brain {
         await this.applyBreaker(account, broker);
         if (this.killedFor(account))
           await this.cancelEntries(account, broker, `KILLED (${this.killReason()})`);
+        this.noteLicenceLapse(account);
         // audit F-A2-01R: every path into REDUCE_ONLY or PAUSED (auto issues, oversized equity, budget, operator)
         // takes resting entries down at once, not only the flatten path
         const mode = this.account(account)?.mode;
@@ -863,6 +874,7 @@ export class Brain {
         const t = await withTimeout(this.triageTier1(), STEP_MS.model, "Tier 1 triage");
         report.triaged += t.triaged;
         report.promoted += t.promoted;
+        if (t.triaged) this.bumpDaily("tier1", this.deps.now(), t.triaged);
         if (t.triaged === 0) break;
       }
     } catch (e) {
@@ -901,6 +913,18 @@ export class Brain {
       );
       if (getKV(this.sql, "llm_depleted_since") === null) {
         setKV(this.sql, "llm_depleted_since", String(started), started);
+        // ADR-123: the first time the free allowance runs out, explain it once in plain words
+        if (this.momentOnce("models_out", started))
+          void this.deps.notifier.post(
+            "briefs",
+            modelsOutCard(
+              (this.deps.llm?.providerStatus() ?? [])
+                .filter((p) => p.cooling_until !== null && p.cooling_until > started)
+                .map((p) => p.provider)
+                .filter((x, i, a) => x && a.indexOf(x) === i)
+                .slice(0, 4),
+            ),
+          );
         this.journal.append(
           "SYSTEM",
           "LLM_POOL_DEPLETED",
@@ -1124,6 +1148,34 @@ export class Brain {
     }
   }
 
+  /**
+   * ADR-123: a licence that lapses while positions are open gets one plain card per lapse: open trades keep their stops,
+   * only new trades wait. The lapse ends (and may be explained again next time) once the licence is valid again.
+   */
+  private noteLicenceLapse(account: AccountId): void {
+    const now = this.deps.now();
+    const reason = this.killReason();
+    const lapsed = this.killedFor(account) && /licen[cs]e/i.test(reason);
+    const key = `licence_lapse_since:${account}`;
+    if (!lapsed) {
+      if (getKV(this.sql, key)) this.sql.exec("DELETE FROM settings WHERE key = ?", key);
+      return;
+    }
+    const n = this.positions(account).length;
+    if (n === 0 || getKV(this.sql, key)) return;
+    setKV(this.sql, key, String(now), now);
+    void this.deps.notifier.post(
+      "alarms",
+      licenceLapseCard(
+        account,
+        n,
+        reason === "no valid licence"
+          ? "Savant couldn't confirm a valid licence for this computer (it may have ended, been refunded, or moved to another computer)."
+          : `Savant paused new trades: ${reason}.`,
+      ),
+    );
+  }
+
   /** True when the current kill flag covers this account. */
   killedFor(account: AccountId): boolean {
     try {
@@ -1179,6 +1231,7 @@ export class Brain {
         content: `🔗 Journal anchor ${day}: seq ${head.seq} · \`${head.sha}\``,
       });
       if (prev) this.postProtection(prev, now);
+      if (prev) this.postQuietStretch(now);
       // SAV-ENG-015: keep the newest ids however old: the activity at the cursor is returned again on every pulse
       this.sql.exec(
         "DELETE FROM seen_activities WHERE at < ? AND id NOT IN (SELECT id FROM seen_activities ORDER BY at DESC LIMIT 200)",
@@ -1835,6 +1888,67 @@ export class Brain {
         },
       ],
     });
+    // ADR-123: the first losing trade gets a full, plain explanation once (the moment that decides whether people stay)
+    if (pnlCents !== null && pnlCents < 0 && this.momentOnce(`first_loss:${account}`, now)) {
+      const qty = Number(pos.qty);
+      const entry = Number(pos.avg_entry);
+      const row = this.account(account);
+      const planned = w
+        ? Math.round((qty * Math.max(0, entry - w.initial_stop) + qty * entry * pos.fee_rt) * 100)
+        : null;
+      void this.deps.notifier.post(
+        "briefs",
+        firstLossCard(
+          {
+            account,
+            symbol: pos.symbol,
+            entry,
+            exit: qty > 0 ? entry + pnlCents / 100 / qty : null,
+            qty,
+            lossCents: -pnlCents,
+            plannedCents: planned,
+            reason,
+            breaker: row?.breaker ?? "GREEN",
+            equityCents: row ? this.effectiveEquityCents(row) : null,
+            heldHours: (now - pos.opened_at) / 3_600_000,
+          },
+          this.breakerLimits(),
+        ),
+      );
+    }
+  }
+
+  /** ADR-123: a moment card is shown once; true the first time `key` is asked for (and records it). */
+  private momentOnce(key: string, now: number): boolean {
+    const k = `moment:${key}`;
+    if (getKV(this.sql, k)) return false;
+    setKV(this.sql, k, String(now), now);
+    return true;
+  }
+
+  private breakerLimits(): BreakerLimits {
+    const b = this.d.breakers;
+    return {
+      yellow: b.yellow_drawdown,
+      orange: b.orange_drawdown,
+      red: b.red_drawdown,
+      redDaily: b.red_daily_loss,
+      yellowSize: b.multipliers.YELLOW,
+    };
+  }
+
+  /**
+   * ADR-123: the app's version this brain last ran. On a change it posts the update card once per version (the
+   * desktop app calls this at start with its build version; a fresh install records it silently).
+   */
+  noteAppVersion(version: string, notesUrl: string): void {
+    if (!version || version === "dev") return;
+    const now = this.deps.now();
+    const prev = getKV(this.sql, "app_version");
+    if (prev === version) return;
+    setKV(this.sql, "app_version", version, now);
+    if (prev && this.momentOnce(`update:${version}`, now))
+      void this.deps.notifier.post("briefs", firstUpdateCard(prev, version, notesUrl));
   }
 
   // ------------------------------------------------------------------ exits & stops
@@ -2612,6 +2726,15 @@ export class Brain {
     if (state.band !== row.breaker || rung !== row.rung) {
       this.sql.exec("UPDATE accounts SET breaker = ?, rung = ? WHERE account = ?", state.band, rung, account);
       this.journal.append(account, "BREAKER", null, { from: row.breaker, to: state.band, ...state }, now);
+      if (
+        state.band !== "GREEN" &&
+        state.band !== row.breaker &&
+        this.momentOnce(`first_breaker:${account}`, now)
+      )
+        void this.deps.notifier.post(
+          "briefs",
+          firstBreakerCard(account, state.band, state.drawdown, this.breakerLimits()),
+        );
       const color =
         state.band === "GREEN"
           ? COLORS.green
@@ -3550,6 +3673,7 @@ ${postmortem}`,
       last = new Date(Math.min(now, Math.max(Date.parse(last), n.createdAt + 1000))).toISOString();
       const id = `news:${n.id}`;
       if (!this.markSeen(id, now)) continue;
+      this.bumpDaily("seen", now); // ADR-123: the quiet-stretch card says how much it read
       if (open) {
         const v = prefilter(
           { headline: n.headline, summary: n.summary, symbols: n.symbols, source: n.source },
@@ -3687,9 +3811,9 @@ ${postmortem}`,
       : proxyRiskOn;
   }
 
-  private bumpDaily(key: string, now: number): number {
+  private bumpDaily(key: string, now: number, by = 1): number {
     const k = `count:${key}:${utcDay(now)}`;
-    const n = Number(getKV(this.sql, k) ?? 0) + 1;
+    const n = Number(getKV(this.sql, k) ?? 0) + by;
     setKV(this.sql, k, String(n), now);
     return n;
   }
@@ -6584,6 +6708,9 @@ ${postmortem}`,
     setKV(this.sql, key, JSON.stringify(xs.slice(-30)), now);
     const day = `count:taken:${account}:${utcDay(now)}`;
     setKV(this.sql, day, String(Number(getKV(this.sql, day) ?? 0) + 1), now);
+    // ADR-123: a trade ends any quiet stretch
+    setKV(this.sql, `last_entry_at:${account}`, String(now), now);
+    setKV(this.sql, `quiet_reasons:${account}`, "{}", now);
   }
 
   private async resolveShadows(now: number): Promise<void> {
@@ -6622,6 +6749,96 @@ ${postmortem}`,
         outcome ? r : null,
         outcome ? now : null,
         t.contract_id,
+      );
+    }
+  }
+
+  /** ADR-123: why setups were passed since the last trade (plain reason → count), for the quiet-stretch card. */
+  private tallyPass(account: AccountId, code: string, now: number): void {
+    const key = `quiet_reasons:${account}`;
+    let m: Record<string, number> = {};
+    try {
+      m = JSON.parse(getKV(this.sql, key) ?? "{}") as Record<string, number>;
+    } catch {}
+    const r = plainReason(code);
+    m[r] = (m[r] ?? 0) + 1;
+    setKV(this.sql, key, JSON.stringify(m), now);
+  }
+
+  /**
+   * ADR-123: after three days with no new trade on an account that could trade, one card says what the robot watched,
+   * why it passed and what it is waiting for (from the funnel counters, the pass tally and the regime). At most every
+   * three days; never while paused, killed or locked (those have their own cards).
+   */
+  private postQuietStretch(now: number): void {
+    const DAYS = 3;
+    const day = 86_400_000;
+    for (const a of this.sql.exec<{
+      account: AccountId;
+      mode: string;
+      locked: number;
+      autonomy_stop: number;
+    }>("SELECT account, mode, locked, autonomy_stop FROM accounts")) {
+      if (a.locked === 1 || a.mode === "PAUSED" || a.autonomy_stop === 0 || this.killedFor(a.account))
+        continue;
+      const since = Number(
+        getKV(this.sql, `last_entry_at:${a.account}`) ?? getKV(this.sql, `quiet_from:${a.account}`) ?? 0,
+      );
+      if (!since) {
+        setKV(this.sql, `quiet_from:${a.account}`, String(now), now); // count from the first day the robot ran
+        continue;
+      }
+      if (now - since < DAYS * day) continue;
+      const last = Number(getKV(this.sql, `quiet_card_at:${a.account}`) ?? 0);
+      if (now - last < DAYS * day) continue;
+      setKV(this.sql, `quiet_card_at:${a.account}`, String(now), now);
+      const sum = (k: string) => {
+        let n = 0;
+        for (let i = 1; i <= DAYS; i++)
+          n += Number(getKV(this.sql, `count:${k}:${utcDay(now - i * day)}`) ?? 0);
+        return n;
+      };
+      const setups =
+        (this.sql.exec<{ n: number }>(
+          "SELECT COUNT(*) AS n FROM shadow_trades WHERE account = ? AND opened_at >= ?",
+          a.account,
+          now - DAYS * day,
+        )[0]?.n ?? 0) + sum(`taken:${a.account}`);
+      let reasons: [string, number][] = [];
+      try {
+        reasons = Object.entries(
+          JSON.parse(getKV(this.sql, `quiet_reasons:${a.account}`) ?? "{}") as Record<string, number>,
+        ).sort((x, y) => y[1] - x[1]);
+      } catch {}
+      const posture = (arena: string) =>
+        this.sql.exec<{ posture: string }>("SELECT posture FROM regime_state WHERE arena = ?", arena)[0]
+          ?.posture ?? null;
+      const crypto = posture("CRYPTO_PROXY") ?? posture("CRYPTO");
+      const stocks = posture("EQUITIES");
+      const waiting = [
+        crypto === "NEW_ENTRY_ALLOWED"
+          ? "Crypto: Bitcoin's trend is up; it waits for a coin to break above its recent high on rising volume."
+          : "Crypto: Bitcoin's trend is down or unclear, so it waits in cash until the trend turns up.",
+        stocks === null
+          ? "Stocks: it waits for a sharp dip in a share that is still in a long-term uptrend."
+          : stocks === "NEW_ENTRY_ALLOWED"
+            ? "Stocks: the market's trend is up; it waits for a sharp dip in a share that is still in a long-term uptrend, away from earnings reports."
+            : "Stocks: the market is below its long-term average, so it waits for the trend to recover before buying dips.",
+        "News: a headline important enough to win a court hearing, with odds good enough after calibration.",
+      ];
+      void this.deps.notifier.post(
+        "briefs",
+        quietStretchCard({
+          account: a.account,
+          days: Math.floor((now - since) / day),
+          seen: sum("seen"),
+          triaged: sum("tier1"),
+          deep: sum("tier2"),
+          hearings: sum("court"),
+          setups,
+          reasons,
+          waiting,
+        }),
       );
     }
   }
@@ -6690,6 +6907,7 @@ ${postmortem}`,
     now: number,
   ): void {
     this.lastRejections.set(contract.contract_id, reasons);
+    this.tallyPass(account, reasons[0] ?? stage, now);
     if (stage === "VALIDATOR") this.openShadow(account, contract, reasons, now);
     // audit RISK-01: a small account can't fit the broker's $10 crypto minimum inside its per-trade risk cap when the
     // stop is wide. The caps stay; the user is told once a day why, and what works at their size.

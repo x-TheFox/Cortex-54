@@ -32,6 +32,16 @@ export interface DiscordMessage {
   content?: string;
   embeds?: Embed[];
   components?: { type: 1; components: Button[] }[];
+  /** ADR-123: read only by the cockpit (hallmark badge, plain subline, an action); stripped before Discord */
+  app?: AppCard;
+}
+
+export interface AppCard {
+  kind: string;
+  hallmark?: string;
+  subline?: string;
+  open?: "engine-card";
+  openLabel?: string;
 }
 
 export const COLORS = {
@@ -76,7 +86,7 @@ export class DiscordNotifier implements Notifier {
       return await this.fetcher(`https://discord.com/api/v10${path}`, {
         method,
         headers: { authorization: `Bot ${this.botToken}`, "content-type": "application/json" },
-        body: JSON.stringify({ ...msg, allowed_mentions: { parse: [] } }),
+        body: JSON.stringify({ ...msg, app: undefined, allowed_mentions: { parse: [] } }),
         signal: AbortSignal.timeout(5_000),
       });
     } catch (e) {

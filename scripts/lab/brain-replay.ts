@@ -242,7 +242,10 @@ if (fillsMode) {
   };
   const origMatch = proto.match;
   const origFill = proto.fill;
-  proto.match = function (this: { market: { quotes: Record<string, { bid: number; ask: number }> } }, o: unknown) {
+  proto.match = function (
+    this: { market: { quotes: Record<string, { bid: number; ask: number }> } },
+    o: unknown,
+  ) {
     const ord = o as { type: string; side: string; limit_price?: string; symbol: string; rested?: boolean };
     const q = this.market.quotes[ord.symbol];
     if (q && ord.type === "limit" && ord.rested) {
@@ -563,7 +566,12 @@ const out = {
   sets: Object.fromEntries(sets),
   tilt: tilt.length === 4 ? tilt : null,
   beyondConstitution: climits ? JSON.parse(climits) : null,
-  stress: { bars: barsMode, stockList: stockList || null, fills: fillsMode || null, liveRulesDays: liveRulesDays || null },
+  stress: {
+    bars: barsMode,
+    stockList: stockList || null,
+    fills: fillsMode || null,
+    liveRulesDays: liveRulesDays || null,
+  },
   ownerUnlocks,
   lockedDays: lockedHours / 24,
   longestUnderwaterDays: underwater(curve),
