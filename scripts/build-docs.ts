@@ -117,13 +117,26 @@ ${body}
 `;
 }
 
-export function buildDocs(src: string, out: string, skip: string[] = []): string[] {
+/** `%%TOKEN%%` → value; an unknown token fails the build so the docs can't print a hole. */
+export function fillDocVars(md: string, vars: Record<string, string>, page = ""): string {
+  const out = md.replace(/%%([A-Z0-9_]+)%%/g, (m, k: string) => vars[k] ?? m);
+  const left = out.match(/%%[A-Z0-9_]+%%/g);
+  if (left) throw new Error(`docs ${page}: unknown tokens ${left.join(", ")}`);
+  return out;
+}
+
+export function buildDocs(
+  src: string,
+  out: string,
+  skip: string[] = [],
+  vars: Record<string, string> = {},
+): string[] {
   const pages = readdirSync(src)
     .filter((f) => f.endsWith(".md"))
     .map((f) => f.replace(/\.md$/, ""))
     .filter((p) => !skip.includes(p));
   const rendered = Object.fromEntries(
-    pages.map((p) => [p, render(readFileSync(join(src, `${p}.md`), "utf8"))]),
+    pages.map((p) => [p, render(fillDocVars(readFileSync(join(src, `${p}.md`), "utf8"), vars, p))]),
   );
   const titles = Object.fromEntries(pages.map((p) => [p, rendered[p]?.title ?? p]));
   for (const p of pages) {
@@ -136,4 +149,11 @@ export function buildDocs(src: string, out: string, skip: string[] = []): string
 }
 
 if (process.argv[1]?.endsWith("build-docs.ts"))
-  console.log(buildDocs("landing/docs", process.argv[2] ?? "landing-dist/docs"));
+  console.log(
+    buildDocs(
+      "landing/docs",
+      process.argv[2] ?? "landing-dist/docs",
+      [],
+      (await import("./docs-vars.ts")).docsVars(),
+    ),
+  );

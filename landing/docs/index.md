@@ -9,6 +9,7 @@ robot, and cover your account, live trading and what to do when something looks 
 - **[Install Savant](install/)** on macOS, Windows or Linux, including the one-time security prompts.
 - **[Getting started](getting-started/)**: first launch, signing in, your paper account, AI models, alerts.
 - **[Your account](account/)**: plans, the free trial, moving to another computer, cancelling, refunds.
+- **[What Savant trades](trading/)**: crypto and stocks, the crypto minimum, trade sizes, risk profiles.
 - **[Live trading](live-trading/)**: connecting a real-money account and switching it on.
 - **[Troubleshooting](troubleshooting/)**: the common problems and their fixes.
 - **[Uninstall](uninstall/)**: removing the app and everything it keeps.

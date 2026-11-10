@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { docsVars } from "../../scripts/docs-vars.ts";
 
 const url = vi.hoisted(() => ({ value: "https://whop.com/savant-agent/" }));
 vi.mock("../../landing/checkout.ts", async (orig) => {
@@ -85,7 +86,7 @@ describe("technical SEO (RULE-451)", () => {
   it("RULE-451: every docs page carries a canonical, Open Graph and a Twitter card", async () => {
     const { buildDocs } = await import("../../scripts/build-docs.ts");
     const out = mkdtempSync(join(tmpdir(), "savant-docs-"));
-    const pages = buildDocs("landing/docs", out);
+    const pages = buildDocs("landing/docs", out, [], docsVars());
     expect(pages.length).toBeGreaterThan(3);
     for (const p of pages) {
       const html = readFileSync(join(out, p === "index" ? "" : p, "index.html"), "utf8");

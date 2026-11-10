@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildDocs } from "./build-docs.ts";
 import { buildLegal, page } from "./build-legal.ts";
+import { docsVars } from "./docs-vars.ts";
 
 /**
  * ADR-121 / LEGAL_STRATEGY §5.1 (operator approved, 2026-11-09): the results exhibit, the method page and results.json
@@ -22,7 +23,7 @@ run(["vite", "build", "--config", "landing/vite.config.ts"]);
 run(["vite", "build", "--config", "web/vite.demo.config.ts", "--outDir", "../landing-dist/demo"]);
 for (const f of ["landing-dist/demo/_headers", "landing-dist/demo/sw.js"]) if (existsSync(f)) rmSync(f);
 buildLegal(["landing-dist/legal"]); // ADR-087: terms, EULA, privacy, refunds, risk
-buildDocs("landing/docs", "landing-dist/docs", RESULTS_ON ? [] : ["results"]); // ADR-093: install guide and help
+buildDocs("landing/docs", "landing-dist/docs", RESULTS_ON ? [] : ["results"], docsVars()); // ADR-093: install guide and help
 if (!RESULTS_ON) rmSync("landing-dist/results.json", { force: true });
 // and the third-party notices, the same file every installer ships
 const tp = join(mkdtempSync(join(tmpdir(), "savant-tp-")), "THIRD_PARTY_NOTICES.md");
