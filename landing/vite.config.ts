@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { CONSTITUTION, CONSTITUTION_SHA256, DOCTRINE, DOCTRINE_SHA256 } from "../src/generated/config.ts";
@@ -121,6 +121,20 @@ function cryptoMin(): string {
   if (!m) throw new Error("landing: no crypto minimum in doctrine (ADR-112)");
   return `$${m.toLocaleString("en-US")}`;
 }
+/** Exhibit B: how many test cases ship with the engine, counted from test/ at build time (rounded down to 50). */
+function testCount(): string {
+  const dir = fileURLToPath(new URL("../test", import.meta.url));
+  let n = 0;
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (e.isDirectory()) walk(`${d}/${e.name}`);
+      else if (/\.test\.ts$/.test(e.name))
+        n += (readFileSync(`${d}/${e.name}`, "utf8").match(/^\s*(?:it|test)(?:\.each\([^)]*\))?\(/gm) ?? []).length;
+    }
+  };
+  walk(dir);
+  return `${Math.floor(n / 50) * 50}+`;
+}
 /** Yearly vs twelve monthly payments, from the prices in checkout.ts (never typed). */
 function yearlySaving(): string {
   const n = (s: string) => Number(s.replace(/[^0-9.]/g, ""));
@@ -165,6 +179,7 @@ function tokens(): Record<string, string> {
     CHECKOUT_DEMO: esc(PLANS.demo.url),
     TRIAL_DAYS: String(TRIAL_DAYS),
     CRYPTO_MIN: cryptoMin(),
+    TEST_COUNT: testCount(),
     YEARLY_SAVING: yearlySaving(),
     ORDERS_URL: esc(ORDERS_URL),
     RUNG_ROWS: rungRows(),
