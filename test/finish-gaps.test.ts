@@ -1,0 +1,150 @@
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { shouldAutoKeychain } from "../local/keychain.ts";
+import { install, plan, uninstall } from "../local/service.ts";
+import { Brain } from "../src/cortex/Brain.ts";
+import { HOT_SCHEMA } from "../src/cortex/hot-schema.ts";
+import { readiness } from "../src/cortex/readiness.ts";
+import { NullNotifier } from "../src/discord/notifier.ts";
+import { InboxNotifier, readFeed } from "../src/notify/inbox.ts";
+import { PushNotifier } from "../src/notify/push.ts";
+import { constitution, doctrine, doctrineWith } from "./helpers.ts";
+import { FakeBroker, FakeMarketData, Market } from "./sim/FakeBroker.ts";
+import { memoryD1, memorySql } from "./sim/sqlite.ts";
+
+/** Finish pass: features the audit marked as covered only partly, each with the missing assertion. */
+
+describe("F-072 FEED", () => {
+  it("keeps at most `keep` cards and nothing older than the age limit", async () => {
+    const sql = memorySql();
+    for (const s of HOT_SCHEMA) sql.exec(s);
+    let now = 1_000_000;
+    const inbox = new InboxNotifier(sql, new NullNotifier(), () => now, 5, 10_000);
+    for (let i = 0; i < 120; i++) {
+      now += 100;
+      await inbox.post("briefs", { content: `card ${i}` });
+    }
+    const feed = readFeed(sql, { limit: 200 });
+    expect(feed.length).toBeLessThanOrEqual(5 + 50); // pruned every 50 writes
+    expect(feed.every((f) => f.ts >= now - 10_000)).toBe(true);
+    expect(feed[0]?.msg.content).toBe("card 119");
+  });
+
+  it("the cockpit renders card text as text, never as HTML", () => {
+    for (const f of ["web/src/feed.tsx", "web/src/assize.tsx", "web/src/engine.tsx", "web/src/support.tsx"])
+      if (existsSync(f)) expect(readFileSync(f, "utf8")).not.toContain("dangerouslySetInnerHTML");
+  });
+});
+
+describe("F-112 phone push", () => {
+  it("sends only to the topic URL, with no credentials, and only the channels meant for a phone", async () => {
+    const calls: { url: string; headers: Record<string, string> }[] = [];
+    const push = new PushNotifier(
+      new NullNotifier(),
+      "https://ntfy.sh/savant-test-topic",
+      () => undefined,
+      async (url, init) => {
+        calls.push({ url, headers: init?.headers as Record<string, string> });
+        return new Response("ok");
+      },
+    );
+    await push.post("alarms", {
+      embeds: [{ title: "PAPER breaker GREEN → YELLOW", description: "drawdown 3.1%" }],
+    });
+    await push.post("briefs", { content: "a daily brief stays in the app" });
+    await push.post("court", { embeds: [{ title: "Opening statement" }] }); // court only pushes rulings
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("https://ntfy.sh/savant-test-topic");
+    const keys = Object.keys(calls[0]?.headers ?? {}).map((k) => k.toLowerCase());
+    expect(keys).not.toContain("authorization");
+    expect(keys.sort()).toEqual(["priority", "tags", "title"]);
+  });
+});
+
+describe("F-084 keychain by default on the desktop", () => {
+  it("moves keys to the system keychain once, unless the user already chose", () => {
+    expect(shouldAutoKeychain({ secret_store: "file" })).toBe(true);
+    expect(shouldAutoKeychain({ secret_store: "file", secret_store_chosen: true })).toBe(false);
+    expect(shouldAutoKeychain({ secret_store: "keychain" })).toBe(false);
+  });
+});
+
+describe("F-101 background service", () => {
+  it("install writes the unit and uninstall removes it (Linux plan, enable/disable stubbed)", () => {
+    const home = mkdtempSync(join(tmpdir(), "svc-"));
+    const p = plan(
+      "linux",
+      ["/usr/bin/node", "/opt/savant/cortexd.mjs"],
+      { CORTEX_HOME: join(home, ".savant") },
+      home,
+    );
+    const quiet = { ...p, enable: [], disable: [] };
+    expect(install(quiet).some((x) => x.startsWith("wrote"))).toBe(true);
+    expect(p.file && existsSync(p.file)).toBe(true);
+    expect(readFileSync(p.file as string, "utf8")).toContain("/opt/savant/cortexd.mjs");
+    expect(uninstall(quiet).some((x) => x.startsWith("removed"))).toBe(true);
+    expect(existsSync(p.file as string)).toBe(false);
+  });
+  it("macOS uses a LaunchAgent named com.savant.daemon", () => {
+    const p = plan("darwin", ["/x/node", "/x/cortexd.mjs"], { CORTEX_HOME: "/h/.savant" }, "/h");
+    expect(p.file).toBe("/h/Library/LaunchAgents/com.savant.daemon.plist");
+    expect(p.content).toContain("<string>/x/cortexd.mjs</string>");
+  });
+});
+
+describe("F-135 first-run warm-up", () => {
+  it("before the first scan finishes, the ready banner says so in plain words", () => {
+    const r = readiness({
+      killed: false,
+      license: { required: false, ok: true },
+      realAccount: true,
+      termsAccepted: true,
+      modelsOk: true,
+      account: null,
+      warmingUp: true,
+    });
+    expect(r.ready).toBe(false);
+    expect(r.headline).toBe("Getting ready");
+    expect(r.detail).toMatch(/first market scan is running.*within a few minutes/);
+  });
+});
+
+describe("F-130 the LIVE gate is advice, not a block (ADR-083)", () => {
+  it("status shows the gate's verdict, and RATIFY works even when the gate fails", () => {
+    let now = Date.UTC(2026, 10, 9, 12);
+    const market = new Market(() => now);
+    const sql = memorySql();
+    for (const s of HOT_SCHEMA) sql.exec(s);
+    const d = doctrineWith((x) => {
+      const live = x.accounts.LIVE as { enabled?: boolean } | undefined;
+      if (live) live.enabled = true;
+    });
+    const brain = new Brain({
+      sql,
+      d: d ?? doctrine,
+      c: constitution,
+      brokers: { PAPER: new FakeBroker(market, 54, () => now), LIVE: new FakeBroker(market, 54, () => now) },
+      market: new FakeMarketData(market),
+      notifier: new NullNotifier(),
+      d1: memoryD1(),
+      readKillFlag: async () => false,
+      now: () => now,
+      clef: null,
+      llm: null,
+      dispatcher: null,
+      scar: null,
+      clairic: null,
+    });
+    brain.init({ test: true });
+    sql.exec(
+      "INSERT INTO settings (key, value, updated_at) VALUES ('live_gate', ?, 0)",
+      JSON.stringify({ at: now, rows: [{ criterion: "(b) ≥30 days", status: "FAIL", value: "3 days" }] }),
+    );
+    expect(brain.status().liveGate?.rows[0]).toMatchObject({ status: "FAIL" });
+    expect(brain.setDial("LIVE", 3, "owner", true)).toMatch(/RATIFY recorded/);
+    now += 11 * 60_000;
+    expect(brain.setDial("LIVE", 3, "owner", true)).toMatch(/Stop 3/);
+  });
+});

@@ -631,6 +631,26 @@ describe("autonomy policy (ADR-024/025)", () => {
     expect(t.brain.setDial("LIVE", 3, "test", true)).toMatch(/Stop 3/);
   });
 
+  it("F-054: LIVE at Stop 0 journals a SHADOW row for the contract and sends nothing to the broker", async () => {
+    const t = setup({ live: true, d: doctrineWith(enableLive) });
+    breakout(t);
+    await t.brain.pulse();
+    await t.brain.flushJournal();
+    expect(t.live.orders.size).toBe(0);
+    expect(
+      t.d1.db.prepare("SELECT COUNT(*) AS n FROM journal WHERE kind = 'SHADOW' AND account = 'LIVE'").get(),
+    ).toEqual({ n: 1 });
+  });
+
+  it("F-056: PAPER accepts only Stops 0, 2, 4 and LIVE only 0, 3, 4", () => {
+    const t = setup({ live: true, d: doctrineWith(enableLive) });
+    for (const stop of [1, 3])
+      expect(t.brain.setDial("PAPER", stop, "t", true)).toMatch(/must be one of 0, 2, 4/);
+    for (const stop of [1, 2])
+      expect(t.brain.setDial("LIVE", stop, "t", true)).toMatch(/must be one of 0, 3, 4/);
+    expect(t.brain.setDial("PAPER", 4, "t", true)).not.toMatch(/must be one of/);
+  });
+
   // ADR-117: a LIVE account ratified before a risk-changing update holds new entries until the owner ratifies the
   // rules this version ships; a ratification made now covers them and LIVE trades.
   it("ADR-117: LIVE ratified under older risk rules holds entries until it is ratified again", async () => {
@@ -2946,5 +2966,50 @@ describe("exit-path liveness (audit BL-4, F-A1-01…04)", () => {
     );
     await t.brain.pulse();
     expect(t.paper.calls).toContain(`cancel:${o.id}`);
+  });
+});
+
+describe("finish pass: brain gaps the audit found untested", () => {
+  it("F-019 / F-053: a position Savant didn't open blocks entries and the user is told", async () => {
+    const t = setup();
+    await t.paper.submitOrder({
+      symbol: "SOL/USD",
+      side: "buy",
+      type: "limit",
+      limit_price: "101",
+      qty: "0.05",
+      time_in_force: "gtc",
+      client_order_id: "manual-outside-1",
+    } as Parameters<FakeBroker["submitOrder"]>[0]);
+    breakout(t);
+    const r = await t.brain.pulse();
+    expect(r.entries).toBe(0);
+    const told = t.notifier.sent.find((m) => JSON.stringify(m.msg).includes("didn't open"));
+    expect(told).toBeTruthy();
+    expect(JSON.stringify(told?.msg)).toContain("SOL/USD");
+  });
+
+  it("F-022: with the whole model pool out, new entries wait but stops still exit", async () => {
+    let out = false;
+    const llm = {
+      depleted: () => out,
+      providerStatus: () => [{ provider: "groq", cooling_until: out ? Date.now() + 3_600_000 : null }],
+    } as unknown as LlmRouter;
+    const t = setup({ llm });
+    breakout(t);
+    await t.brain.pulse();
+    t.advance(60_000);
+    t.market.set("SOL/USD", 101.99, 102);
+    t.paper.tick();
+    await t.brain.pulse();
+    expect(t.brain.status().accounts[0]?.positions.length).toBe(1);
+    out = true;
+    t.advance(60_000);
+    t.market.set("SOL/USD", 97.9, 97.95);
+    t.paper.tick();
+    const r = await t.brain.pulse();
+    expect(r.llmDepleted).toBe(true);
+    expect(r.accounts.PAPER?.positions).toBe(0); // the stop still closed it
+    expect(t.notifier.sent.some((m) => JSON.stringify(m.msg).includes("holds new trades"))).toBe(true);
   });
 });
