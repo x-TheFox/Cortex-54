@@ -23,6 +23,14 @@
   "sha256": "6f8e6d9a410c65bccaeeb9ce0f282182c6e9716249d19656b91ea3dd63efbdfd",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=AAVE/USD&timeframe=1Day"
  },
+ "alpaca-AAVEUSD-1h": {
+  "first": 1626354000000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:54.306470+00:00",
+  "rows": 46520,
+  "sha256": "f3d68b02804f8a0b9f7261effebcf61ab59ecf525acd408b6fb4ec13c2c9e978",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=AAVE/USD&timeframe=1Hour"
+ },
  "alpaca-ADAUSD-1d": {
   "first": 1770940800000,
   "last": 1794268800000,
@@ -30,6 +38,14 @@
   "rows": 271,
   "sha256": "e06db282662b72eb27c6748dd8cb9ce42766baf38f106801ad26fe5ec8a1189c",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=ADA/USD&timeframe=1Day"
+ },
+ "alpaca-ADAUSD-1h": {
+  "first": 1770984000000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:54.338049+00:00",
+  "rows": 6468,
+  "sha256": "209accb86f350a078140ba143151e2e3d4da58967b39215ad3c34b61a29f8c28",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=ADA/USD&timeframe=1Hour"
  },
  "alpaca-AMD-1d-all": {
   "first": 1451883600000,
@@ -71,6 +87,14 @@
   "sha256": "13d2c98740b4738908043b64d240f3fbd09f39afd6c1ce679062dae6c60588e6",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=AVAX/USD&timeframe=1Day"
  },
+ "alpaca-AVAXUSD-1h": {
+  "first": 1637240400000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:52.984338+00:00",
+  "rows": 43611,
+  "sha256": "5a434bacf0c70951085702f241297f4baaca936cf457f8e0dc960a9bfd26e202",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=AVAX/USD&timeframe=1Hour"
+ },
  "alpaca-AVGO-1d-all": {
   "first": 1451883600000,
   "last": 1793682000000,
@@ -94,6 +118,14 @@
   "rows": 2140,
   "sha256": "ca9e685f0548b35568d9c1180ad0d6b3ecba244461e1405cb0618d475864b1a2",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=BCH/USD&timeframe=1Day"
+ },
+ "alpaca-BCHUSD-1h": {
+  "first": 1609480800000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:53.715468+00:00",
+  "rows": 51194,
+  "sha256": "371e4bca0531841e660b474a19bb92723a87f1753e48b84f2fe3b464ef1e5987",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=BCH/USD&timeframe=1Hour"
  },
  "alpaca-BIL-1d-all": {
   "first": 1451883600000,
@@ -135,6 +167,14 @@
   "sha256": "e7a36d8adadc0882aefa220d3f704f523dc9f0ed31b22b39c65ad2b2d0e9fadf",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=BTC/USD&timeframe=1Day"
  },
+ "alpaca-BTCUSD-1h": {
+  "first": 1609480800000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:51.655816+00:00",
+  "rows": 51317,
+  "sha256": "2ef41df5b6e67c9ecbbbb02b2ce2cfbe1ce36f3bab96098320f7d95e781fde79",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=BTC/USD&timeframe=1Hour"
+ },
  "alpaca-COIN-1d-all": {
   "first": 1618372800000,
   "last": 1793682000000,
@@ -175,6 +215,14 @@
   "sha256": "a7ba548a1189e74e1ed6bf620c7004cb6d7ca8e7db5423a58fd4f5cd5e4c3eaf",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=DOGE/USD&timeframe=1Day"
  },
+ "alpaca-DOGEUSD-1h": {
+  "first": 1609480800000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:53.201987+00:00",
+  "rows": 51307,
+  "sha256": "128a935ab348c932165e8c13d161a2ae253ef6245967872ca8f173b2bd21cc8d",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=DOGE/USD&timeframe=1Hour"
+ },
  "alpaca-DOTUSD-1d": {
   "first": 1692316800000,
   "last": 1794268800000,
@@ -183,6 +231,14 @@
   "sha256": "3cd3850b683b005053d877f48a051857c0fbff40d42ee844aab877d1bc890f6f",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=DOT/USD&timeframe=1Day"
  },
+ "alpaca-DOTUSD-1h": {
+  "first": 1692363600000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:53.840442+00:00",
+  "rows": 28296,
+  "sha256": "523c4eb9d29850c7e09dfe617df3952187deeb7ffb36715e94fd58115a189e24",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=DOT/USD&timeframe=1Hour"
+ },
  "alpaca-ETHUSD-1d": {
   "first": 1609459200000,
   "last": 1794268800000,
@@ -190,6 +246,14 @@
   "rows": 2140,
   "sha256": "c93c05e5263c0f4bd6aa9dd9dea0108c2303a4200c4d4b4a334238a2e0490a6e",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=ETH/USD&timeframe=1Day"
+ },
+ "alpaca-ETHUSD-1h": {
+  "first": 1609480800000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:52.076709+00:00",
+  "rows": 51315,
+  "sha256": "400f939be949f96a2d9b73055f4bb256f64bc2f012ac5ea0d005e416a17bac4b",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=ETH/USD&timeframe=1Hour"
  },
  "alpaca-GLD-1d-all": {
   "first": 1451883600000,
@@ -279,6 +343,14 @@
   "sha256": "445492debe78b4d8930347d903fc070ceab770d3cc31318be119b4dd3a740a7d",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=LINK/USD&timeframe=1Day"
  },
+ "alpaca-LINKUSD-1h": {
+  "first": 1609480800000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:52.741042+00:00",
+  "rows": 51305,
+  "sha256": "a124643de9fb3abec706d4656bd3ad0344f8af2950dee03c8bdcf6dd2eac3796",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=LINK/USD&timeframe=1Hour"
+ },
  "alpaca-LTCUSD-1d": {
   "first": 1609459200000,
   "last": 1794268800000,
@@ -286,6 +358,14 @@
   "rows": 2140,
   "sha256": "d014da5d1076095a0569d0873486c7432de01e405d85195f11289e06f00d0d84",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=LTC/USD&timeframe=1Day"
+ },
+ "alpaca-LTCUSD-1h": {
+  "first": 1609480800000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:53.465505+00:00",
+  "rows": 51313,
+  "sha256": "742749632e2797d36c54e3bce4fa8693d1bfbacb26a8c7d7871950ff52c5b047",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=LTC/USD&timeframe=1Hour"
  },
  "alpaca-META-1d-all": {
   "first": 1451883600000,
@@ -439,6 +519,14 @@
   "sha256": "f0ab5ed52e37af55c2675efcb92b6c13eafcbff746d800324e36329de5e1703b",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=SOL/USD&timeframe=1Day"
  },
+ "alpaca-SOLUSD-1h": {
+  "first": 1609480800000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:52.354379+00:00",
+  "rows": 41235,
+  "sha256": "c9d774474c3a5e68ca21988e0a6632bc74f66be4823ecccc406081c898a5cce6",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=SOL/USD&timeframe=1Hour"
+ },
  "alpaca-SPY-1d-all": {
   "first": 1451883600000,
   "last": 1793682000000,
@@ -495,6 +583,14 @@
   "sha256": "01516a1a650c21ba30b90b6af9010bb73be5ac63ad6f0a73501ddd9a6cf48af8",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=UNI/USD&timeframe=1Day"
  },
+ "alpaca-UNIUSD-1h": {
+  "first": 1609480800000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:54.063732+00:00",
+  "rows": 51247,
+  "sha256": "f21f4359b4593bee2579939326026972350de259d65fdcf4f0e65c1be23a2d29",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=UNI/USD&timeframe=1Hour"
+ },
  "alpaca-XOM-1d-all": {
   "first": 1451883600000,
   "last": 1793682000000,
@@ -518,6 +614,14 @@
   "rows": 1045,
   "sha256": "e92e6a32c0da5421cb66660c20b6d6cd852f650b445c1c8061c26fa571fdbfaa",
   "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=XRP/USD&timeframe=1Day"
+ },
+ "alpaca-XRPUSD-1h": {
+  "first": 1704088800000,
+  "last": 1794268800000,
+  "retrieved": "2026-11-10T15:30:52.485331+00:00",
+  "rows": 25014,
+  "sha256": "e5d1741fd4946099e191c3dfd50f16f13fa09cc62a8f42e6bced1f27693b37f7",
+  "source": "https://data.alpaca.markets/v1beta3/crypto/us/bars?symbols=XRP/USD&timeframe=1Hour"
  },
  "binance-AAVEUSDT-1d": {
   "first": 1602720000000,
