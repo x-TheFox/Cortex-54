@@ -2486,3 +2486,33 @@ a.onb-btn {
     transition: none;
   }
 }
+
+/* JP-P1.5: on phones the cockpit's smallest labels grow to 11 px and every control is at least 44 px tall */
+@media (pointer: coarse), (max-width: 640px) {
+  .dial-label,
+  .key .hot,
+  .ctl,
+  .set-badge,
+  .tag-free {
+    font-size: 11px;
+  }
+  .rotary button {
+    width: 44px;
+    height: 44px;
+  }
+  .guide-btn,
+  .field {
+    min-height: 44px;
+  }
+  .linkish {
+    padding-block: 11px;
+    margin-block: -11px;
+  }
+  /* the tab strip scrolls sideways: fade its right edge so it's clear there is more */
+  .ecp {
+    -webkit-mask-image: linear-gradient(to right, #000 82%, transparent);
+    mask-image: linear-gradient(to right, #000 82%, transparent);
+    scroll-snap-type: x proximity;
+    padding-right: 48px;
+  }
+}

@@ -98,6 +98,7 @@ blockquote { margin: 1.4rem 0; padding: 12px 16px; border-left: 3px solid var(--
 blockquote p { margin: 0; }
 footer { margin-top:3rem; color:var(--dim); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; }
 @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; gap: 20px; } nav.side { position: static; flex-direction:row; flex-wrap:wrap; } }
+@media (pointer: coarse), (max-width: 640px) { nav.side a { padding:12px 12px; } nav.top a { display:inline-block; padding-block:12px; margin-block:-12px; } }
 </style>
 </head>
 <body>

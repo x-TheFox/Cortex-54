@@ -2629,3 +2629,51 @@ html.has-dialog {
 .comm-root {
   min-height: 60vh;
 }
+
+/* JP-P1.x: on touch screens every control is at least 44 px tall. Inline links grow their hit area with padding that
+   negative margins cancel, so the text layout doesn't move. */
+@media (pointer: coarse), (max-width: 640px) {
+  .btn-sm {
+    --h: 44px;
+  }
+  .seg-row span {
+    height: 44px;
+  }
+  input[type="range"] {
+    height: 44px;
+  }
+  .faq-item summary {
+    padding-block: 9px;
+  }
+  .crow-payload input {
+    min-height: 44px;
+  }
+  .wordmark,
+  .linklike,
+  .foot-small a {
+    display: inline-block;
+    padding-block: 15px;
+    margin-block: -15px;
+  }
+}
+
+/* JP-P1.3: on phones wide tables keep their row label in view while the numbers scroll, and fade at the right edge
+   to show there is more */
+@media (max-width: 640px) {
+  .table-wrap th:first-child,
+  .table-wrap td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--night);
+    box-shadow: 1px 0 0 var(--night-rule);
+  }
+  .rungs-table th:first-child,
+  .rungs-table td:first-child {
+    background: #f6f3ec;
+  }
+  .table-wrap {
+    -webkit-mask-image: linear-gradient(to right, #000 88%, rgb(0 0 0 / 0.25));
+    mask-image: linear-gradient(to right, #000 88%, rgb(0 0 0 / 0.25));
+  }
+}

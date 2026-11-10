@@ -115,29 +115,38 @@ def alpaca_env():
 
 def crypto_alpaca():
     """W5-D-001: Alpaca's own crypto bars (USD pairs, from 2021-01-01), for every number that gets published.
-    Binance's public data stays for private research on 2018-2020 only (its terms exclude commercial use)."""
+    Binance's public data stays for private research on 2018-2020 only (its terms exclude commercial use).
+    Alpaca pages hold about a week of bars, so all coins go in one request and each year is fetched in parallel."""
+    from concurrent.futures import ThreadPoolExecutor
+
     h = alpaca_env()
     base = "https://data.alpaca.markets/v1beta3/crypto/us/bars"
-    for sym in CRYPTO:
-        for tf, interval in (("1Day", "1d"), ("1Hour", "1h")):
-            name = f"alpaca-{sym}USD-{interval}"
-            rows, token = [], None
-            while True:
-                q = {"symbols": f"{sym}/USD", "timeframe": tf, "start": "2021-01-01T00:00:00Z", "limit": 10000,
-                     "end": datetime.now(timezone.utc).strftime("%Y-%m-%dT00:00:00Z"), "sort": "asc"}
-                if token:
-                    q["page_token"] = token
-                d = get(f"{base}?{urllib.parse.urlencode(q)}", h)
-                for b in (d.get("bars") or {}).get(f"{sym}/USD", []):
-                    t = int(datetime.fromisoformat(b["t"].replace("Z", "+00:00")).timestamp() * 1000)
-                    rows.append([t, b["o"], b["h"], b["l"], b["c"], b["v"], b.get("vw")])
-                token = d.get("next_page_token")
-                if not token:
-                    break
-                time.sleep(0.3)
+    syms = [f"{c}/USD" for c in CRYPTO]
+    now = datetime.now(timezone.utc)
+
+    def chunk(tf, y):
+        a, b = f"{y}-01-01T00:00:00Z", min(f"{y + 1}-01-01T00:00:00Z", now.strftime("%Y-%m-%dT00:00:00Z"))
+        out, token = {s: [] for s in syms}, None
+        while True:
+            q = {"symbols": ",".join(syms), "timeframe": tf, "start": a, "end": b, "limit": 10000, "sort": "asc"}
+            if token:
+                q["page_token"] = token
+            d = get(f"{base}?{urllib.parse.urlencode(q)}", h)
+            for s, bars in (d.get("bars") or {}).items():
+                for x in bars:
+                    t = int(datetime.fromisoformat(x["t"].replace("Z", "+00:00")).timestamp() * 1000)
+                    out[s].append([t, x["o"], x["h"], x["l"], x["c"], x["v"], x.get("vw")])
+            token = d.get("next_page_token")
+            if not token:
+                return out
+
+    for tf, interval in (("1Day", "1d"), ("1Hour", "1h")):
+        with ThreadPoolExecutor(max_workers=6) as ex:
+            parts = list(ex.map(lambda y: chunk(tf, y), range(2021, now.year + 1)))
+        for s in syms:
+            rows = sorted({r[0]: r for p in parts for r in p[s]}.values())
             if rows:
-                save(name, rows, f"{base}?symbols={sym}/USD&timeframe={tf}")
-            time.sleep(0.3)
+                save(f"alpaca-{s.replace('/', '')}-{interval}", rows, f"{base}?symbols={s}&timeframe={tf}")
 
 
 if __name__ == "__main__":
