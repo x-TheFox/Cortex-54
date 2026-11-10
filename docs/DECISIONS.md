@@ -1610,14 +1610,14 @@ checks above for every step until the Governor publishes those numbers to the ap
 ## ADR-120 — Hallmarks: proper names for the core mechanisms, plain words underneath (2026-11-09)
 **Context.** ADR-104 made every customer-facing word plain. The operator asked for a signature identity: short,
 memorable proper names for the parent studio and each core subsystem, so Savant doesn't read like a generic dashboard.
-**Decision.** Refines ADR-104. Subsystem titles and badges use proper nouns from `docs/HALLMARKS.md`: Corvane Labs
-(studio identity), Keel (execution and sizing engine), Wake (replay simulator), Riffle (funnel), Assize (court), Writ
+**Decision.** Refines ADR-104. Subsystem titles and badges use proper nouns from `docs/HALLMARKS.md`: EdenCORP
+(the parent company, edencorp.org; operator 2026-11-09), Keel (execution and sizing engine), Wake (replay simulator), Riffle (funnel), Assize (court), Writ
 (verdict record), Ironbook (journal and schema), Bulwark (constitution, breakers, kill switch), Scarline (scar tissue),
 Vigil (sentinel), Ascender (size tiers), Whetstone (Governor review). On first sight each is paired with a plain
 subline; explanations, risk warnings and numbers under them stay plain. Hallmarks head only the surfaces listed in
 HALLMARKS.md; alerts, FEED lines and errors stay plain. "Cortex" remains the internal agent name and is not shown to
-buyers as a brand. Corvane Labs is a brand identity, not a legal entity: the terms keep naming the seller, and no
-registration number or address is invented. Every mark is unregistered until counsel clears it
+buyers as a brand. EdenCORP is the company name the operator is registering; until it is registered the terms keep naming the
+seller as today, and no registration number or address is invented. Every mark is unregistered until counsel clears it
 (`docs/TRADEMARK_DOCKET.md`), so no ® anywhere.
 **Rollback.** Remove the badges; the plain headings underneath already stand on their own.
 

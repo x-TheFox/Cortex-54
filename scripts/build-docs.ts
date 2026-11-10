@@ -109,7 +109,7 @@ footer { margin-top:3rem; color:var(--dim); font: 14px/1.5 ui-sans-serif, system
 <nav class="side" aria-label="Docs">${nav}</nav>
 <main>
 ${body}
-<footer>Savant docs · <a href="/contact/">Contact</a> · <a href="/legal/terms.html">Terms</a> · <a href="/legal/privacy.html">Privacy</a> · <a href="/legal/risk.html">Risk disclosure</a><br>© 2026 Corvane Labs. Savant is made by Corvane Labs.</footer>
+<footer>Savant docs · <a href="/contact/">Contact</a> · <a href="/legal/terms.html">Terms</a> · <a href="/legal/privacy.html">Privacy</a> · <a href="/legal/risk.html">Risk disclosure</a><br>© 2026 EdenCORP. Savant is made by <a href="https://edencorp.org">EdenCORP</a>.</footer>
 </main>
 </div>
 </body>

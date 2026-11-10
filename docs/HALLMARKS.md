@@ -7,21 +7,34 @@ a plain-English subline, and every number, warning and rule underneath stays in 
 Coined names are working marks. None is registered; the lawyer clears them (`docs/TRADEMARK_DOCKET.md`). Don't use ® anywhere.
 ™ may follow a mark on its first prominent use on the site, never in the app's running text.
 
-## The parent identity
+## The parent company
 
-**Corvane Labs** — the studio identity behind Savant.
+**EdenCORP** (edencorp.org) — the company behind Savant.
 
-- **What it is:** a brand identity, not a company. The terms keep naming the operator as the seller until a legal
-  entity exists (an operator step; nothing here invents a registration number or an address).
-- **Mission:** build trading software that tells you the truth about itself — every decision on a record, every limit
-  written down, no promise it can't keep.
-- **Voice:** plain, exact, a little dry. Short sentences. Say what happened and what it means for your money. Never hype,
+- **What it is:** the operator's company name for registration (MSME / Udyam) and the copyright line. The terms keep
+  naming the seller as it is today until EdenCORP is registered; nothing here invents a registration number or an
+  address. Once registered, the terms, the privacy policy and the footer name the registered entity exactly.
+- **Copyright line:** `© 2026 EdenCORP. Savant is made by EdenCORP.` with EdenCORP linking to https://edencorp.org
+  (update the year each January).
+- **How to write it:** EdenCORP, one word, capital E, "CORP" in capitals. Never "Eden Corp", "Edencorp" or "EDENCORP".
+
+## Savant — vision, mission, voice
+
+- **Vision:** trading software anyone can trust with their own money, because it shows its working: every decision on a
+  record, every limit written down, every result measured the hard way.
+- **Mission:** give individual traders an autonomous agent that argues every idea before it acts, sizes every trade
+  with plain code, protects the account before it chases returns, and tells the truth about what it did and why.
+- **Promises (what the product must always keep):**
+  1. Models reason, code computes, the risk engine decides, you govern.
+  2. No trade without a written decision, a size from code and a stop.
+  3. Your keys and your money stay with you; we never hold either.
+  4. Every number we publish comes from a run you can check.
+  5. Losing makes it smaller; losing more makes it stop.
+- **Voice:** plain, exact, a little dry. Short sentences. Say what happened and what it means for the money. Never hype,
   never urgency, never "AI magic". Numbers come from the code or a run record, never from a keyboard.
-- **Type and colour:** inherits the site's record-on-paper system (Newsreader display, IBM Plex Sans text, IBM Plex
-  Mono labels; paper `#efebe3`, ink `#15130f`). Hallmarks are set in the label face (Plex Mono, uppercase, tracked
-  +0.08em) as badges, or in Newsreader as a heading; never in a logo lockup of their own.
-- **Copyright line:** `© 2026 Corvane Labs. Savant is made by Corvane Labs.` (update the year each January; the
-  legal pages still name the seller.)
+- **Type and colour:** the site's record-on-paper system (Newsreader display, IBM Plex Sans text, IBM Plex Mono
+  labels; paper `#efebe3`, ink `#15130f`); the cockpit's dark instrument panel. Hallmarks are set in the label face
+  (mono, uppercase, tracked +0.08em to +0.24em) as badges, or in Newsreader as a heading; never in a logo lockup.
 
 ## The hallmarks
 
@@ -73,4 +86,4 @@ hallmark to understand a message.
 3. Follow it with the generic noun at least once per page: Keel engine, Assize court, Ironbook journal, Bulwark limits,
    Vigil watchdog, Ascender tiers, Riffle filter, Whetstone review, Wake replays, Writ record, Scarline rules.
 4. Don't translate or abbreviate them. Don't put them in URLs, file names shown to buyers, or command names.
-5. "Savant" follows the same rules; "Corvane Labs" is always the full two words.
+5. "Savant" follows the same rules; "EdenCORP" is always written exactly that way.
