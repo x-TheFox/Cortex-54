@@ -1291,6 +1291,25 @@ describe("court end-to-end (Phase 3)", () => {
     expect(calls.length).toBe(n); // cached
   });
 
+  it("F-028: Tier 2 stops for the day at its cap (funnel.tier2.max_per_day); Tier 1 still triages", async () => {
+    const clef = new ScriptedClef(answers);
+    const t = setup({ clef });
+    await t.brain.ingestBatch(cryptoBatch);
+    t.market.set("BTC/USD", 130, 130.02);
+    t.market.news.push(btcNews);
+    const day = new Date(T0).toISOString().slice(0, 10);
+    t.sql.exec(
+      "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)",
+      `count:tier2:${day}`,
+      String(doctrine.funnel.tier2.max_per_day),
+      T0,
+    );
+    const r = await t.brain.pulse();
+    expect(r.promoted).toBe(1);
+    expect(r.tier2).toBe(0);
+    expect(clef.calls).toEqual(["clef-flash"]);
+  });
+
   it("headline → Tier 1 → Tier 2 → bull/bear/synth → COURT contract → paper order", async () => {
     const calls: string[] = [];
     let now = T0;

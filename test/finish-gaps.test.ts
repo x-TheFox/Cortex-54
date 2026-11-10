@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -246,5 +246,33 @@ describe("copy fixes the audit made without a test", () => {
     const c = flat("landing/src/community-page.ts");
     expect(c).not.toMatch(/quietly deleted|can't be (edited|deleted)/);
     expect(c).toContain("doesn't prove the broker fills were real or that every trade was published");
+  });
+});
+
+describe("F-087 / RULE-408 reset", () => {
+  it("deletes the Savant home and its keychain item, and nothing else", async () => {
+    const { wipeHome } = await import("../local/wipe.ts");
+    const { newConfig, saveConfig } = await import("../local/config.ts");
+    const root = mkdtempSync(join(tmpdir(), "wipe-"));
+    const home = join(root, ".savant");
+    saveConfig(newConfig("demo"), home);
+    writeFileSync(join(root, "neighbour.txt"), "keep me");
+    const deleted: string[] = [];
+    const secrets = { get: () => null, set: () => undefined, del: (a: string) => void deleted.push(a) };
+    wipeHome(home, secrets as never);
+    expect(existsSync(home)).toBe(false);
+    expect(deleted).toHaveLength(1);
+    expect(readFileSync(join(root, "neighbour.txt"), "utf8")).toBe("keep me");
+  });
+  it("refuses a folder that isn't a Savant home", async () => {
+    const { wipeHome } = await import("../local/wipe.ts");
+    const dir = mkdtempSync(join(tmpdir(), "notsavant-"));
+    writeFileSync(join(dir, "important.doc"), "x");
+    expect(() => wipeHome(dir, { del: () => undefined } as never)).toThrow(/doesn't look like a Savant home/);
+    expect(existsSync(join(dir, "important.doc"))).toBe(true);
+  });
+  it("the reset path never talks to the broker", () => {
+    const w = readFileSync("local/wipe.ts", "utf8");
+    expect(w).not.toMatch(/broker|alpaca|fetch\(/i);
   });
 });

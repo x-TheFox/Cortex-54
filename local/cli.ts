@@ -42,7 +42,7 @@ import {
 import { deploy, verifyDeploy } from "./deploy.ts";
 import { type Check, configChecks } from "./health.ts";
 import { LocalJobs } from "./jobs.ts";
-import { accountFor, secretBackend, shouldAutoKeychain } from "./keychain.ts";
+import { secretBackend, shouldAutoKeychain } from "./keychain.ts";
 import { activateKey, installLicense, readLicense, refreshLicense, releaseKey } from "./license.ts";
 import { applyPack, exportPack, loadLocalScar, mergeScar, stagePack } from "./memory.ts";
 import { stateFromHome } from "./report.ts";
@@ -51,6 +51,7 @@ import { clefNotice, LocalCortex, resolveClef } from "./runtime.ts";
 import { install, plan, uninstall } from "./service.ts";
 import { LocalSettings, mergeEndpoints } from "./settings.ts";
 import { fileSql } from "./store.ts";
+import { wipeHome } from "./wipe.ts";
 
 /**
  * `cortex` — the Savant command line (ADR-064). Every command has a plain-text and a `--json` form so a human or
@@ -851,18 +852,6 @@ async function main(): Promise<void> {
         "savant setup | doctor | start | demo | link | report [--metadata-only] [--note …] [--email …] [--yes] | support | llm list|add|remove|models|prefs | backup | restore | keychain | license install | reset | service install|uninstall|print | kill | rearm | keys | hub | memory | deploy | runner   (--json for machine output)",
       );
   }
-}
-
-/** Delete the Savant home and its keychain item (reset). Refuses anything that isn't a Savant home. */
-function wipeHome(home: string): void {
-  if (!existsSync(configPath(home)) && !existsSync(join(home, "hot.sqlite")))
-    throw new Error(`${home} doesn't look like a Savant home`);
-  try {
-    secretBackend(home).del(accountFor(home));
-  } catch {
-    /* no keychain item */
-  }
-  rmSync(home, { recursive: true, force: true });
 }
 
 async function running(home: string): Promise<boolean> {
