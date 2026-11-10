@@ -507,6 +507,32 @@ const diag = {
   },
 };
 const exits = sql.exec<{ reason: string; pnl_cents: number | null }>("SELECT reason, pnl_cents FROM exits");
+// engine research (ADR-124): P&L per strategy and per exit reason, and why each RED lock fired
+const perStrategy: Record<string, { n: number; wins: number; pnl: number; byReason: Record<string, number> }> = {};
+const stratOf = new Map(
+  (
+    (d1 as unknown as { db: { prepare(q: string): { all(): unknown[] } } }).db
+      .prepare("SELECT contract_id, strategy_id FROM decision_contracts")
+      .all() as { contract_id: string; strategy_id: string }[]
+  ).map((r) => [r.contract_id, r.strategy_id]),
+);
+for (const e of sql.exec<{ reason: string; pnl_cents: number | null; contract_id: string }>(
+  "SELECT reason, pnl_cents, contract_id FROM exits",
+)) {
+  const id = stratOf.get(e.contract_id) ?? "?";
+  const r = (perStrategy[id] ??= { n: 0, wins: 0, pnl: 0, byReason: {} });
+  r.n++;
+  if ((e.pnl_cents ?? 0) > 0) r.wins++;
+  r.pnl = Math.round((r.pnl + (e.pnl_cents ?? 0) / 100) * 100) / 100;
+  r.byReason[e.reason] = Math.round(((r.byReason[e.reason] ?? 0) + (e.pnl_cents ?? 0) / 100) * 100) / 100;
+}
+const redWhy: Record<string, number> = {};
+for (const r of jrows as unknown as { kind: string; payload_json: string }[])
+  if (r.kind === "RED_LOCK")
+    for (const w of (JSON.parse(r.payload_json) as { reasons?: string[] }).reasons ?? ["?"]) {
+      const k = w.replace(/[0-9.]+/g, "#").slice(0, 60);
+      redWhy[k] = (redWhy[k] ?? 0) + 1;
+    }
 const byReason: Record<string, number> = {};
 for (const e of exits) byReason[e.reason] = (byReason[e.reason] ?? 0) + 1;
 const end = curve.at(-1)?.eq ?? equity0;
@@ -566,6 +592,8 @@ const out = {
   sets: Object.fromEntries(sets),
   tilt: tilt.length === 4 ? tilt : null,
   beyondConstitution: climits ? JSON.parse(climits) : null,
+  perStrategy,
+  redWhy,
   stress: {
     bars: barsMode,
     stockList: stockList || null,
