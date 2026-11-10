@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { evaluateBreaker } from "../src/risk/CircuitBreakerLadder.ts";
+import { evaluateBreaker, peakMemoryMultiplier } from "../src/risk/CircuitBreakerLadder.ts";
 import { clearsFeeHurdle, modeledPaperCostCents, roundTripFeeRate } from "../src/risk/fees.ts";
 import { edgeGate, type SizingInput, sizePosition } from "../src/risk/PositionSizer.ts";
 import { validateEntry } from "../src/risk/PreTradeValidator.ts";
 import { effectiveRung, rungForEquity } from "../src/risk/rungs.ts";
-import { constitution as c, doctrine as d, doctrineWith } from "./helpers.ts";
+import { constitution as c, doctrine as d, doctrineWith, shippedDoctrine } from "./helpers.ts";
 
 const base: SizingInput = {
   equityUsd: 54,
@@ -274,5 +274,36 @@ describe("PreTradeValidator", () => {
       c,
     );
     expect(!tiny.ok && tiny.reasons[0]?.startsWith("expected move below fee hurdle")).toBe(true);
+  });
+});
+
+describe("ADR-125 drawdown memory", () => {
+  const mem = doctrineWith((x) => {
+    x.breakers.peak_memory = {
+      steps: [
+        { drawdown: 0.1, multiplier: 0.5 },
+        { drawdown: 0.15, multiplier: 0.25 },
+      ],
+    };
+  });
+  it("shrinks size by the drawdown from the all-time peak, never to zero, and restores it on recovery", () => {
+    expect(peakMemoryMultiplier(100_000, 100_000, mem)).toBe(1);
+    expect(peakMemoryMultiplier(90_100, 100_000, mem)).toBe(1);
+    expect(peakMemoryMultiplier(90_000, 100_000, mem)).toBe(0.5);
+    expect(peakMemoryMultiplier(85_000, 100_000, mem)).toBe(0.25);
+    expect(peakMemoryMultiplier(40_000, 100_000, mem)).toBe(0.25);
+    expect(peakMemoryMultiplier(95_000, 100_000, mem)).toBe(1); // back within 10% of the peak
+  });
+  it("is off without the doctrine block or without a known peak", () => {
+    expect(peakMemoryMultiplier(50_000, 100_000, d)).toBe(1);
+    expect(peakMemoryMultiplier(50_000, null, mem)).toBe(1);
+  });
+  it("the shipped doctrine has it, at the RED line and beyond", () => {
+    const steps = shippedDoctrine.breakers.peak_memory?.steps ?? [];
+    expect(steps.length).toBeGreaterThan(0);
+    expect(Math.min(...steps.map((x) => x.drawdown))).toBeGreaterThanOrEqual(
+      shippedDoctrine.breakers.red_drawdown,
+    );
+    for (const x of steps) expect(x.multiplier).toBeGreaterThan(0);
   });
 });

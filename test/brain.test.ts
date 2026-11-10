@@ -332,6 +332,37 @@ describe("Brain pulse (simulated Alpaca)", () => {
     expect(["STOP_BROKER", "STOP_SYNTHETIC"]).toContain(why);
   });
 
+  it("ADR-125: after a RED unlock restarts the high-water mark, the drawdown from the all-time peak still halves new entries", async () => {
+    const d = doctrineWith((x) => {
+      x.breakers.peak_memory = { steps: [{ drawdown: 0.1, multiplier: 0.5 }] };
+    });
+    const hurt = setup({ d });
+    await hurt.brain.pulse(); // first sight of $54: peak and high-water mark
+    expect(hurt.brain.accountView("PAPER", hurt.now())?.breakerMultiplier).toBe(1);
+    hurt.paper.cash = 54 * 0.88;
+    await hurt.brain.pulse(); // RED on drawdown → lock
+    expect(hurt.brain.status().accounts.find((a) => a.account === "PAPER")?.locked).toBe(true);
+    hurt.brain.unlock(
+      "PAPER",
+      "Postmortem: lost twelve percent in the test, read the lock and the journal, restarting.",
+      "owner",
+    );
+    await hurt.brain.pulse();
+    const a = hurt.brain.status().accounts.find((x) => x.account === "PAPER");
+    expect(a?.breaker).toBe("GREEN"); // the band has forgotten (high-water mark restarted at $47.52) …
+    expect(a?.hwmUsd).toBeCloseTo(47.52, 2);
+    // … the memory has not: entries are sized at half until equity is back within 10% of the $54 peak
+    expect(hurt.brain.accountView("PAPER", hurt.now())?.breakerMultiplier).toBe(0.5);
+    hurt.paper.cash = 49;
+    await hurt.brain.pulse();
+    expect(hurt.brain.accountView("PAPER", hurt.now())?.breakerMultiplier).toBe(1);
+    await hurt.brain.flushJournal();
+    const j = hurt.d1.db.prepare("SELECT COUNT(*) AS n FROM journal WHERE kind = 'PEAK_MEMORY'").get() as {
+      n: number;
+    };
+    expect(j.n).toBe(2); // on, then off
+  });
+
   it("target hit → cancels the broker stop, exits with an IOC limit inside the collar", async () => {
     breakout(t);
     await t.brain.pulse();

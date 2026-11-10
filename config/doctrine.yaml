@@ -72,6 +72,13 @@ breakers:
   # in the 2018–2022 replays came from this trip, and each lock reset the high-water mark (drawdown 19% behind a 10% line).
   stopout_streak_action: pause
   paper_auto_unlock_hours: 24 # PAPER self-recovers after RED once flat (ADR-025); LIVE never does
+  # ADR-125 drawdown memory: measured from the account's all-time equity peak, so it survives RED unlocks and ORANGE
+  # re-baselines (which restart the high-water mark). 10% under the peak (the RED line) → new entries at half size;
+  # 15% under → quarter size. Full size returns when equity is back within 10% of the peak. Shrink-only.
+  peak_memory:
+    steps:
+      - { drawdown: 0.10, multiplier: 0.5 }
+      - { drawdown: 0.15, multiplier: 0.25 }
   multipliers: { GREEN: 1.0, YELLOW: 0.5, ORANGE: 0.0, RED: 0.0 }
   recovery_margin: 0.005 # audit W3-01: recover only once 0.5% clear of the threshold …
   recovery_pulses: 3 # … for 3 pulses in a row (worse bands still apply at once)
@@ -676,14 +683,14 @@ presets:
   growth:
     label: Growth
     summary: "The same trend-following trades as Standard at the full risk per trade the size tier allows (2% instead of about 1.2% for accounts from $250 to $2,500). In our replays it earned more than Standard in 2018–2022 and about the same in 2023–2025, with much larger drops."
-    warning: "Growth risks 2% of your account on each trade (Standard: about 1.2%) with up to 8 positions open, so a bad day in crypto hits about twice as hard. In historical replays ($1,000 account, not real money) its largest drop from a peak was about 12% in 2018–2022 and about 31% in 2023–2025 (Standard: about 7% and 13%), and its worst single day was about −7%. In 2023–2025 it earned no more than Standard for more than twice the drop: the drawdown breaker sold everything and restarted from a lower balance six times. Crypto trends come in bursts, and in 2018 and 2022 the same replays made nothing. Past results don't predict future results. Every hard limit still applies: a stop on every position, no margin, and the daily-loss and drawdown breakers."
+    warning: "Growth risks 2% of your account on each trade (Standard: about 1.2%) with up to 8 positions open, so a bad day in crypto hits about twice as hard. In historical replays ($1,000 account, not real money) its largest drop from a peak was about 10% in 2018–2022 and its worst single day about −7% (Standard: about 7% and −5%). In 2023–2025, before the drawdown memory was added, it earned no more than Standard and fell about 31% (Standard: about 13%), because the breaker sold everything and restarted from a lower balance six times. Since then, once the account is 10% under its best-ever balance new trades are half size, and a quarter size at 15% under; that rule has not been tested on 2023–2025. Crypto trends come in bursts, and in 2018 and 2022 the same replays made nothing. Past results don't predict future results. Every hard limit still applies: a stop on every position, no margin, and the daily-loss and drawdown breakers."
     set:
       s.CRYPTO_TREND_CORE_V1.conviction: 10
       rungs.R4.per_trade_risk: 0.02
   aggressive:
     label: Aggressive
-    summary: "Trend-following at the most the hard limits allow: 2.5% risk on every trade and up to 35% of the account in one position. The most return in a strong crypto year, the deepest drops in a choppy one."
-    warning: "Aggressive risks 2.5% of your account on each trade, the hard limit, with up to 8 positions open at once. In historical replays ($1,000 account, not real money) its largest drop from a peak was about 16% in 2018–2022 and about 35% in 2023–2025, its worst single day about −7%, and the safety breakers sold everything and paused trading about twice a year in 2018–2022 and about five times a year in 2023–2025. In 2023–2025 it earned about the same as Standard for nearly three times the drop. Crypto can fall faster than a stop can sell. A $1,000 account could be worth $650 at its worst point before recovering, or not recover. Only use money you can afford to lose. Past results don't predict future results."
+    summary: "Trend-following at the most the hard limits allow: 2.5% risk on every trade and up to 35% of the account in one position. In our 2018–2022 replays it earned about the same as Growth with deeper drops and worse single days."
+    warning: "Aggressive risks 2.5% of your account on each trade, the hard limit, with up to 8 positions open at once. In historical replays ($1,000 account, not real money) its largest drop from a peak was about 14% in 2018–2022, its worst single day about −9%, and the safety breakers sold everything and paused trading about twice a year; it earned about the same as Growth (about 21% a year against 21%) for the bigger drop. In 2023–2025, before the drawdown memory was added, it earned about the same as Standard and fell about 35%. Since then, once the account is 10% under its best-ever balance new trades are half size, and a quarter size at 15% under; that rule has not been tested on 2023–2025. Crypto can fall faster than a stop can sell. A $1,000 account could be worth $650 at its worst point before recovering, or not recover. Only use money you can afford to lose. Past results don't predict future results."
     set:
       rungs.R3.per_trade_risk: 0.025
       rungs.R3.total_heat: 0.2

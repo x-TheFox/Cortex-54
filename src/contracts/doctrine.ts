@@ -42,6 +42,17 @@ export const DoctrineSchema = z.object({
      */
     stopout_streak_action: z.enum(["flatten", "pause"]).default("flatten"),
     paper_auto_unlock_hours: z.number().positive(),
+    /**
+     * ADR-125: drawdown memory. A RED unlock and an ORANGE re-baseline restart the high-water mark, so the bands
+     * forget what was lost before them. These steps do not: they are measured from the highest equity the account has
+     * ever had and survive every unlock. At or past a step's drawdown, new entries are sized by its multiplier (on
+     * top of the band's). Shrink-only, never zero (a flat account must be able to recover), absent = off.
+     */
+    peak_memory: z
+      .object({
+        steps: z.array(z.object({ drawdown: Fraction, multiplier: z.number().gt(0).max(1) })).min(1),
+      })
+      .optional(),
     multipliers: z.object({ GREEN: Fraction, YELLOW: Fraction, ORANGE: Fraction, RED: z.literal(0) }),
     /** Audit W3-01: recovery to a better band needs the drawdown this far under its threshold … */
     recovery_margin: Fraction.default(0.005),

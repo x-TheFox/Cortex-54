@@ -14,7 +14,7 @@ import { doctrineWith, shippedDoctrine } from "./helpers.ts";
  */
 const PIN: Record<number, string> = {
   2: "95f07bd8b1223371a70ff5b8c6feab1cccfe78bba2e4f15b1a66c4b751090fcc",
-  3: "8ddd1379df32b4768dd9156e484db9b76dde66c49d946a990fe8c7eab0d0c01b", // ADR-125
+  3: "03ec54fc83c42accaf69c17d04a37d9c33eeb5857ec87d1af00189407ad3281d", // ADR-125
 };
 
 describe("ADR-117 risk rules version", () => {

@@ -67,6 +67,13 @@ beta bucket) share one slot's risk.
 
 Constitution caps: Red at no worse than 12% DD and 6% daily loss.
 
+**Drawdown memory (ADR-125, `breakers.peak_memory`).** The bands above are measured from the high-water mark, and a
+RED unlock or an ORANGE re-baseline restarts it, so by themselves they forget earlier losses: an account can fall
+10%, restart, and fall 10% again. The memory is measured from the highest equity the account has ever had and
+survives every unlock: 10% or more under that peak, new entries are sized at half; 15% or more, at a quarter; full
+size returns once equity is back within 10% of the peak. It multiplies the band's multiplier, only ever shrinks, and
+is never zero (a flat account must be able to earn its way back). Only a fresh start (`reset`) clears it.
+
 **Which "day" (audit F-A2-06).** Two independent checks use two clocks on purpose. The brain's daily loss is measured
 from equity at 00:00 UTC (its `DAY_ROLL`), trips RED at 5% and is the normal path. The sentinel's backstop uses
 Alpaca's own `last_equity` (the previous trading session's close, ET) and flattens LIVE at 6%. Near the UTC/ET

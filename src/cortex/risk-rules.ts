@@ -12,7 +12,8 @@ import { sha256Hex } from "../lib/sha256.ts";
 
 /**
  * 1 = everything up to 0.1.9; 2 = ADR-111/112/113/114/115 (retuned breakout, profiles, stocks, more slots);
- * 3 = ADR-125 (trend-following is the rule strategy; breakout and stock dip-buying off; hourly stop check; streak pause).
+ * 3 = ADR-125 (trend-following is the rule strategy; breakout and stock dip-buying off; hourly stop check; streak pause;
+ * drawdown memory).
  */
 export const RISK_RULES_VERSION = 3;
 
@@ -30,7 +31,8 @@ export const RISK_RULES_CHANGES: Record<number, string[]> = {
     "Each trend trade risks about 1.2% of the account at the middle size tier, and accounts from $250 to $2,500 can hold up to 8 positions at once (was 4).",
     "The stop on a trend position is checked once an hour instead of every minute, so a brief price spike on a thin market doesn't sell it; a second, wider stop stays at the broker at all times.",
     "Three stop-outs within 24 hours now pause new trades for a day instead of selling everything and locking the account. The drawdown and daily-loss locks are unchanged.",
-    "Growth and Aggressive now scale the trend strategy (more risk per trade, and for Aggressive more positions).",
+    "Growth and Aggressive now scale the trend strategy (more risk per trade).",
+    "New: a drawdown memory. Once the account is 10% under its best-ever balance, new trades are half size (a quarter size at 15% under) until it recovers, even after a lock has been cleared.",
   ],
 };
 

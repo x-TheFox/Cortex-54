@@ -1865,3 +1865,37 @@ used; they are counted. The Phase 1 look and the final look are the only held-ou
 **Not covered.** The court, news and stocks are not in these replays; accounts under $250 now have no rule strategy;
 $10,000 accounts (R4: 0.9% a trade, 10 slots) were not replayed this round. Historical simulation, not a promise.
 **Rollback.** Revert this commit: the shipped doctrine, statuses, presets and risk-rules version 2 return.
+
+### Round 2 — a drawdown memory, so a profile cannot fall 10% again and again (operator: "hold, fix the ladder first")
+**Problem.** A RED unlock and an ORANGE re-baseline restart the high-water mark. Out of sample that let Growth and
+Aggressive fall 25–35% behind a 10% line (six to twelve restarts), and it is how Standard reached 12.5% without one RED.
+**Decision.** `breakers.peak_memory` (new, optional; pure `peakMemoryMultiplier`; `Brain.applyBreaker` keeps the
+all-time equity peak in `peak_equity:<account>`): 10% or more under the peak, new entries are sized at half; 15% or
+more, at a quarter; full size once equity is back within 10% of the peak. It multiplies the band's multiplier, only
+shrinks, is never zero (a flat account must be able to recover, ADR-105), survives every unlock and re-baseline, and is
+cleared only by a fresh start. Each change is journaled (`PEAK_MEMORY`). The steps are the RED line and 1.5 × it, set
+by reasoning and not searched. RED, the lock, the kill switch and the bands are unchanged. Tests: test/risk.test.ts
+"ADR-125 drawdown memory", test/brain.test.ts "ADR-125: after a RED unlock …".
+**Measured on the tuning window only** (expectations were written in the notebook first; `.lab/runs/brain-g-*`):
+
+| 2018–22, $1,000 | CAGR before → with memory | Max DD | Calmar | Sharpe | Worst day | RED locks |
+|---|---|---|---|---|---|---|
+| Standard | +11.82% → +11.82% | 6.68% → 6.68% | 1.77 → 1.77 | 1.39 → 1.39 | −4.79% | 0 → 0 |
+| Growth | +21.14% → +20.74% | 11.80% → 10.48% | 1.79 → 1.98 | 1.32 → 1.37 | −7.33% → −7.10% | 6 → 5 |
+| Growth, strictA | +20.95% → +20.56% | 11.91% → 10.48% | 1.76 → 1.96 | 1.31 → 1.36 | −7.34% → −7.10% | 6 → 5 |
+| Aggressive | +26.87% → +21.22% | 16.39% → 14.22% | 1.64 → 1.49 | 1.41 → 1.27 | −6.78% → −8.85% | 9 → 8 |
+| Aggressive, strictA | +25.16% → +20.50% | 17.78% → 14.26% | 1.42 → 1.44 | 1.32 → 1.24 | −6.79% → −8.86% | 9 → 9 |
+
+Standard is untouched (it was never 10% under its peak on these years). Growth is a little better on every measure.
+Aggressive lost 5.7 points of return for 2.2 points of drawdown, more than expected: a good part of its return came
+from taking full risk again straight after a restart. **The top of the ladder is now flat on the tuning years**
+(Growth 20.7% / 10.5%, Aggressive 21.2% / 14.2%): Aggressive buys almost no extra return for its extra drawdown and
+its worse days. Its in-app text says so. Floor: Growth fails on worst day only (−7.1%); Aggressive fails drawdown and
+worst day.
+**Not measured.** The held-out and post-cutoff windows: both looks were spent before this change, and the change was
+prompted by what the held-out look showed, so a third look would not be a clean out-of-sample test either. The
+out-of-sample drawdowns of Growth and Aggressive with the memory are therefore unknown; the arithmetic says the second
+10% is taken at half size and anything past 15% at a quarter, but that is an argument, not a measurement. Standard's
+held-out result (6.6% / 12.5%) may also change, since it did pass 10% under its peak there. Variant count 796.
+**Open for the operator.** (1) Whether to spend a third held-out look on this change. (2) Whether Aggressive stays on
+the menu, given that it no longer earns its risk on the years it was tuned on.

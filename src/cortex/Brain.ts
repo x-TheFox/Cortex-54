@@ -143,7 +143,12 @@ import {
   tripwires,
 } from "../portfolio/exits.ts";
 import { lateness } from "../portfolio/lateness.ts";
-import { type Band, evaluateBreaker, withHysteresis } from "../risk/CircuitBreakerLadder.ts";
+import {
+  type Band,
+  evaluateBreaker,
+  peakMemoryMultiplier,
+  withHysteresis,
+} from "../risk/CircuitBreakerLadder.ts";
 import { correlation, correlationVeto } from "../risk/correlation.ts";
 import { type Arena, modeledPaperCostCents, roundTripFeeRate } from "../risk/fees.ts";
 import { type AccountView, type AssetView, validateEntry } from "../risk/PreTradeValidator.ts";
@@ -2741,6 +2746,23 @@ export class Brain {
       },
       this.d,
     );
+    // ADR-125 drawdown memory: the all-time equity peak outlives RED unlocks and ORANGE re-baselines
+    const peakKey = `peak_equity:${account}`;
+    const peakWas = Number(getKV(this.sql, peakKey) ?? 0);
+    const peak = Math.max(peakWas, eq, row.hwm_cents);
+    if (peak > peakWas) setKV(this.sql, peakKey, String(peak), now);
+    const memKey = `peak_memory_mult:${account}`;
+    const mem = peakMemoryMultiplier(eq, peak, this.d);
+    if (String(mem) !== (getKV(this.sql, memKey) ?? "1")) {
+      setKV(this.sql, memKey, String(mem), now);
+      this.journal.append(
+        account,
+        "PEAK_MEMORY",
+        null,
+        { multiplier: mem, peak_cents: peak, equity_cents: eq, drawdown: (peak - eq) / peak },
+        now,
+      );
+    }
     const streakKey = `breaker_recover:${account}`;
     const h = withHysteresis(row.breaker, raw, Number(getKV(this.sql, streakKey) ?? 0), this.d);
     if (String(h.streak) !== (getKV(this.sql, streakKey) ?? "0"))
@@ -7178,7 +7200,14 @@ ${postmortem}`,
       availableCashUsd: Math.max(0, cashCents) / 100,
       rung: row.rung,
       band: row.breaker,
-      breakerMultiplier: this.d.breakers.multipliers[row.breaker],
+      // ADR-125: the band's multiplier, shrunk further by the drawdown since the all-time peak (never to zero)
+      breakerMultiplier:
+        this.d.breakers.multipliers[row.breaker] *
+        peakMemoryMultiplier(
+          eqCents ?? 0,
+          Number(getKV(this.sql, `peak_equity:${account}`) ?? 0) || null,
+          this.d,
+        ),
       autonomyStop: row.autonomy_stop,
       mode,
       killed: getKV(this.sql, "kill_seen") === "1" && this.killedFor(account),
@@ -7539,6 +7568,12 @@ ${postmortem}`,
     );
     this.sql.exec("DELETE FROM settings WHERE key IN ('equity_hour', 'day_pulses', 'day_max_gap_s')");
     this.sql.exec("DELETE FROM settings WHERE key = ?", `start_equity:${account}`);
+    // a fresh start is a new account: its drawdown memory starts again too
+    this.sql.exec(
+      "DELETE FROM settings WHERE key IN (?, ?)",
+      `peak_equity:${account}`,
+      `peak_memory_mult:${account}`,
+    );
     this.journal.append(account, "RESET", null, { by, broker_equity: equity, reason }, now);
     await this.flushJournal();
     await this.deps.notifier.post("alarms", {

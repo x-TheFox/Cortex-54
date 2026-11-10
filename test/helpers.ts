@@ -28,6 +28,7 @@ export const doctrine: Doctrine = (() => {
   }
   d.lab.strategies = d.lab.strategies.filter((x) => x !== "CRYPTO_BREAKOUT_BASELINE_V1");
   d.breakers.stopout_streak_action = "flatten";
+  delete d.breakers.peak_memory; // ADR-125 drawdown memory is tested on its own (test/risk.test.ts, brain.test.ts)
   d.rungs.R3.max_positions = 4;
   return d;
 })();
