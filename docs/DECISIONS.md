@@ -1746,3 +1746,122 @@ high-water mark, which is how an engine with a 10% RED line shows a 19–41% dro
 seven of the eight Standard/Growth tuning runs (its broker stops alone cost $800–$920 in the two plain runs); (3) the crypto breakout's profit on the
 held-out years disappears on Alpaca's own bars (+$164 → +$2 for Standard), so the published numbers were resting on
 the Binance series.
+
+### Phase 2 — the trend core becomes the default; it passes the floor on the tuning years and fails it out of sample
+**Read this first.** The new default passes the floor on 2018–2022, plain and under every stress flag, and on the
+post-cutoff months. It **fails the floor on the held-out window** (2023-01-31 → 2025-06-30): +6.6% a year with a 12.5%
+drop on Binance bars, +6.7% with 11.3% on Alpaca bars, Calmar 0.5–0.6, deflated Sharpe 0.22–0.24. Growth and
+Aggressive are much worse there (drops of 25–35% for the same return). Per the measurement rules nothing was retuned
+after that look. The shipped engine it replaces fails the floor on 2018–2022 in every run, and on the publishable
+(Alpaca) bars it is worse than the new one in every window. Calmar 6 was not approached: the best honest figure is 1.8
+on the tuning years and 0.6 out of sample. Whether this branch ships is the operator's decision.
+
+**What changed (all in doctrine unless said; constitution and CLAUDE.md §2 untouched).**
+1. `CRYPTO_TREND_CORE_V1` (ADR-106) is ACTIVE and is the only rule strategy on PAPER. `min_equity_usd: 250` (ADR-112's
+   reason applies to it too).
+2. `CRYPTO_BREAKOUT_BASELINE_V1` and `EQUITY_RSI2_PULLBACK_V1` are SHADOW and run in the LAB brain. The pullback lost
+   money in 7 of 8 Phase 1 tuning runs; the breakout alone made 5.7%/yr with a 9.9% drop (Calmar 0.57), earned −$9
+   beside the trend core while taking its slots, and its held-out profit does not exist on Alpaca's bars.
+3. `breakers.stopout_streak_action: pause` (new field, default `flatten`): three stop-outs in 24 h hold new entries
+   until the streak ages out; nothing is sold and nothing locks. RED on drawdown and daily loss is unchanged, as are the
+   kill switch, the lock and the unlock rules. Code: `evaluateBreaker` returns `paused`; `Brain.stopoutPause`.
+4. `rungs.R3.max_positions` 4 → 8. The trend core was refused 2,839 times for "max positions" with 3.3% of the account
+   deployed. 8 × 1.2% = 9.6% heat at Standard, 16% at Growth, under the tier's 18%.
+5. New per-strategy exit settings `stop_check: hourly` and `broker_stop_extra_atr` (code: `Brain.stopPolicy`,
+   `stopHit`, `brokerStopPrice`; RISK_DOCTRINE "Stops on a thin venue"), and a close-based ATR (`atrClose`,
+   `atr_mode: close`). The trend core's working stop is checked on the first fresh quote of each UTC hour; the broker
+   stop rests 6 ATR lower as the disaster stop and a fall to it sells at once. Reason: Alpaca's own crypto bars have
+   daily ranges two to four times Binance's for the same coin and day (BCH 21% against 5.7%, UNI 24.5% against 5.5% in
+   2023) while closes agree to 0.1%. Every position still has a stop at the broker and a synthetic one (U4).
+6. Profiles: Standard = conviction 6 (about 1.2% a trade at $250–$2,500). Growth = conviction 10 (2%). Aggressive =
+   2.5% a trade, 20% heat, 35% per position. Their in-app texts quote the worst window each was tested on.
+7. `RISK_RULES_VERSION` 3 (ADR-117): a LIVE owner is asked to ratify again. The small-account note now says
+   "rule-based crypto trades start at $250".
+8. Lab: `brain-replay --variant shipped` is the doctrine as it stands (it used to force the trend core off);
+   `--set s.<id>.exits.<key>`; `lab-engine.ts` (daily-lab screens: next-open entries, low-filled stops, slot caps,
+   cash-collateralised shorts with carry, Ulcer index and five-worst-drawdown measures). The fill model, `floor.py`
+   and the stress flags were not changed.
+
+**Results, new default against the shipped engine (before), $1,000.** Run records `.lab/runs/brain-f*` (new),
+`brain-p1*` (before). The new runs were made on the working tree that this commit records. DSR at 787 variants
+(791 after the last recount; the difference is in the third decimal).
+
+| Standard | CAGR before → after | Max DD before → after | Calmar | Sharpe | DSR | Worst day | RED locks |
+|---|---|---|---|---|---|---|---|
+| Tuning 2018–22 | +0.99% → **+11.82%** | 18.93% → **6.68%** | 0.05 → 1.77 | 0.16 → 1.39 | 0.02 → 0.73 | −2.89% → −4.79% | 16 → 0 |
+| Tuning, `--fills strictA` | −0.82% → +11.33% | 20.43% → 6.05% | −0.04 → 1.87 | −0.06 → 1.33 | 0.00 → 0.69 | −2.95% → −3.21% | 16 → 0 |
+| Tuning, `--stocklist 2018` | +0.65% → +11.82% | 15.71% → 6.68% | 0.04 → 1.77 | 0.12 → 1.39 | 0.01 → 0.73 | −3.19% → −4.79% | 15 → 0 |
+| Tuning, `--bars raw` | +1.28% → +11.82% | 19.46% → 6.68% | 0.07 → 1.77 | 0.20 → 1.39 | 0.02 → 0.73 | −2.85% → −4.79% | 16 → 0 |
+| Held-out, Binance bars | +11.54% → **+6.64%** | 8.22% → **12.51%** | 1.40 → 0.53 | 1.22 → 0.63 | 0.56 → 0.22 | −3.35% → −3.94% | 10 → 0 |
+| Held-out, Alpaca bars (publishable) | +3.94% → +6.68% | 9.35% → 11.35% | 0.42 → 0.59 | 0.51 → 0.67 | 0.17 → 0.24 | −3.34% → −3.22% | 9 → 0 |
+| Post-cutoff, Binance (annualised) | +6.81% → +16.46% | 4.30% → 5.22% | 1.58 → 3.15 | 0.82 → 1.11 | | −1.40% → −1.80% | 2 → 0 |
+| Post-cutoff, Alpaca (publishable) | −2.42% → +17.42% | 4.29% → 5.37% | −0.56 → 3.24 | −0.25 → 1.14 | | −1.40% → −1.81% | 2 → 0 |
+
+The stock-list and raw-bar flags change nothing because no rule strategy trades stocks any more. Held-out by
+sub-period (2023 / 2024 / 2025-H1): +12.2% / +10.0% / −5.0% on Binance bars, +9.5% / +9.4% / −1.8% on Alpaca bars.
+Binance and Alpaca results now agree closely for Standard (they differed by 7.6 points for the old engine).
+
+| Growth | CAGR before → after | Max DD before → after | Calmar | Sharpe | Worst day | RED locks |
+|---|---|---|---|---|---|---|
+| Tuning | +5.62% → +21.14% | 20.82% → 11.80% | 0.27 → 1.79 | 0.54 → 1.32 | −4.28% → −7.33% | 13 → 6 |
+| Tuning, strictA | +1.51% → +20.95% | 27.49% → 11.91% | 0.05 → 1.76 | 0.19 → 1.31 | −4.32% → −7.34% | 14 → 6 |
+| Held-out, Binance | +13.87% → +7.68% | 11.54% → **31.40%** | 1.20 → 0.24 | 1.13 → 0.47 | −3.91% → −5.99% | 10 → 6 |
+| Held-out, Alpaca | +5.75% → +1.97% | 9.71% → **26.87%** | 0.59 → 0.07 | 0.59 → 0.20 | −4.19% → −6.14% | 9 → 2 |
+| Post-cutoff, Binance / Alpaca | +12.74% → +29.06% / −3.32% → +33.50% | 4.55% → 7.18% / 5.20% → 6.66% | 2.80 → 4.05 / −0.64 → 5.03 | | | 2 → 0 |
+
+| Aggressive | CAGR before → after | Max DD before → after | Calmar | Sharpe | Worst day | RED locks |
+|---|---|---|---|---|---|---|
+| Tuning | +6.46% → +26.87% | 41.25% → 16.39% | 0.16 → 1.64 | 0.41 → 1.41 | −10.11% → −6.78% | 23 → 9 |
+| Tuning, strictA | (not run before) → +25.16% | → 17.78% | 1.42 | 1.32 | −6.79% | 9 |
+| Held-out, Binance | +21.71% → +7.48% | 16.88% → **34.61%** | 1.29 → 0.22 | 1.03 → 0.42 | −5.35% → −6.79% | 10 → 12 |
+| Held-out, Alpaca | −2.31% → +7.42% | 20.80% → 25.30% | −0.11 → 0.29 | −0.03 → 0.43 | −5.59% → −6.57% | 9 → 8 |
+| Post-cutoff, Binance / Alpaca | −4.85% → −1.47% / −5.62% → −0.66% | 10.86% → 17.53% / 6.51% → 17.42% | negative | | | 3 → 3 |
+
+**The ladder.** On the tuning years each profile earns more for proportionally more drawdown (11.8 / 21.1 / 26.9% for
+6.7 / 11.8 / 16.4%). Out of sample it does not: all three earn about 7% and the higher profiles only add drawdown
+(12.5 / 31.4 / 34.6%), because each RED lock restarts the high-water mark and the next 10% is measured from a lower
+balance. The profile texts say so. Fixing that (a drawdown limit that remembers) is the first follow-up.
+**Floor verdicts** (`floor.py`, against the shipped engine's run on the same window and bars). Standard: tuning PASS;
+strictA PASS; post-cutoff PASS on both bar sets; held-out Binance FAIL (drawdown 12.5% > 12%, CAGR below the old
+engine's, Calmar 0.5, DSR 0.22); held-out Alpaca FAIL (Calmar 0.6, DSR 0.24; drawdown, worst day, CVaR, CAGR above
+baseline and 2-of-3 sub-periods pass). Growth: tuning FAIL on worst day only (−7.3%); held-out FAIL. Aggressive: FAIL
+(drawdown and worst day) everywhere. Target Calmar ≥ 6: missed by 4.2 on the tuning years, by 5.4 out of sample.
+**Long-only, cash-only candidate.** The engine above is long-only and cash-only; there is no second candidate.
+**Shorting, margin, leverage.** Not adopted, so the constitution is unchanged. Lab screen with carry costs (crypto
+15%/yr, stocks 3%/yr, cash-collateralised): a crypto short-trend sleeve made +4% in 2018 and +1% in 2022 and lost 2–3%
+a year in 2019–21 (profit factor 0.79); index shorts 0.53; with the trend core Calmar fell from 1.43–1.68 to
+1.21–1.44. Inverse ETFs lost too (profit factor 0.47). **What the configured broker can execute at $1,000:** Alpaca is
+the only adapter. Spot crypto and stocks, long, in a cash account: yes, and that is all this engine needs. Alpaca does
+not offer crypto shorting, and stock shorting needs a margin account with at least $2,000 (Alpaca's published rule as
+of my knowledge; not re-checked online in this session), so a short sleeve could not have gone live at this size.
+**Idle cash (not engine performance).** Standard has about 4% of the account deployed on average (12% in 2023–25). A
+Treasury-bill ETF returned 1.09% a year on 2018–22 and 4.94% a year on the held-out window (BIL, dividends included).
+Inside the limits a bill ETF is one position of at most 30% of the account, worth about 0.3 points a year on the
+tuning window and 1.5 on the held-out one; sweeping all idle cash would need the per-position limit lifted for cash
+equivalents, which is a constitution change this round was not given. Not implemented; listed as a follow-up.
+
+**Variant count.** 572 before; +22 for the scrapped attempt; +197 this round (lab screens 119, real-Brain replays 64,
+6 timing or accidental runs, 8 counted twice) = **791** (`docs/results/runs/lab-variants.json`, dated notes; the lab open-risk screen is
+counted twice, which only raises the bar).
+**Incident.** A timing test was started with its flags in an unsplit shell variable, so the replay ran its defaults:
+the trend core alone on the held-out window. The run record and log were deleted unread and nothing from them was
+used; they are counted. The Phase 1 look and the final look are the only held-out results seen.
+
+**Tried and failed** (details and every number in `.lab/NOTEBOOK.md`):
+- Stock pullback rebuilt: wider stops, bounce exits, next-open or at-close entries, index funds only, 2018 list:
+  profit factor 0.78–1.12, never above +0.9%/yr.
+- Momentum rotation on ETFs with gold and bonds (0.4–1.1%/yr), on the 16 stocks (9.8%/yr, 3.0% on the 2018 list),
+  stock trend (0.3–2.8%/yr), crypto rotation (no better than the trend core).
+- Inverse-ETF trend in stock bear markets; short sleeves (above).
+- Breakout beside the trend core; breakout alone with the pause.
+- Trend core variants: exit below the 50-day average, 4-ATR trail, 60-day momentum, majors only, a 1-year hold limit
+  (void: the contract schema caps holds at 30 days), an open-risk cap (no effect: the trail already uses the entry ATR).
+- Breaker ladder shapes (YELLOW at full or three-quarter size, ORANGE at half or full): the shipped ladder was best.
+- Slots × risk: 4, 8 and 10 slots at 1.2%, 1.6% and 2%: Calmar 1.5–2.0 throughout.
+- From the operator's and a reviewer's notes: a breadth gate (Ulcer index 8–14% lower, drawdown and Sharpe unchanged),
+  a 50/100/200 lookback ensemble (worse), risk stepping down as the book fills (no gain).
+- Promising but not adopted: tightening the trail from 6 to 4 ATR once a position is 3R ahead (lab: Calmar 1.55 →
+  1.86, Sharpe 1.17 → 1.30), because the neighbouring value (3 ATR) showed no gain and no out-of-sample look was left.
+**Not covered.** The court, news and stocks are not in these replays; accounts under $250 now have no rule strategy;
+$10,000 accounts (R4: 0.9% a trade, 10 slots) were not replayed this round. Historical simulation, not a promise.
+**Rollback.** Revert this commit: the shipped doctrine, statuses, presets and risk-rules version 2 return.

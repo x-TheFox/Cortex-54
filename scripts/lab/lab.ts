@@ -162,6 +162,12 @@ export interface Plan {
   /** exit when this returns true at a close (e.g. trend broken) */
   exitRule?: string;
   rank?: number; // higher first when slots are scarce
+  /** ADR-125 research: a SHORT (sell first, stop above). Cash-collateralised: the full notional is set aside. */
+  short?: boolean | undefined;
+  /** ADR-125 research: once the best close is `r` × the initial risk above the entry, trail `atr` × ATR instead */
+  ratchet?: { r: number; atr: number } | undefined;
+  /** buy at the close the signal was computed on instead of the next open */
+  fillAtClose?: boolean | undefined;
 }
 export interface Ctx {
   t: number; // decision time = close of day t (bars with b.t <= t are complete)
@@ -188,6 +194,8 @@ export interface Position {
   best: number;
   trailAtr: number | null | undefined;
   feesPaid: number;
+  short?: boolean | undefined;
+  ratchet?: { r: number; atr: number } | undefined;
 }
 
 // ------------------------------------------------------------------ engine
@@ -198,11 +206,21 @@ export interface Opts {
   to: string;
   strategies: Strategy[];
   breakers?: boolean; // default true
-  orangeMultiplier?: number; // doctrine ORANGE multiplier override (experiment)
+  orangeMultiplier?: number | undefined; // doctrine ORANGE multiplier override (experiment)
   breakerOverride?: Partial<Doctrine["breakers"]>;
   doctrineExits?: boolean; // breakeven + chandelier from doctrine.exits (default true)
   maxPositions?: number; // override rung max positions
   seed?: number;
+  /** ADR-125 research: at most this many open positions per strategy id (slots are shared otherwise) */
+  slotCap?: Record<string, number>;
+  /** ADR-125 research: TIME and RULE exits of stocks sell at the NEXT session's open (the close is already gone) */
+  exitNextOpen?: boolean;
+  /** ADR-125 research: yearly carry charged on a short's notional (borrow fee, funding, margin interest), by arena */
+  shortCarry?: Partial<Record<Arena, number>>;
+  /** ADR-125 research: ratchet a long's stop up so (close − stop) × qty ≤ this fraction of equity */
+  openRiskCap?: number | undefined;
+  /** ADR-125 research: a stop fills at the bar's low when "low" (the real-Brain replay's pessimism), not at the stop */
+  stopFill?: "stop" | "low";
 }
 export interface Trade {
   sym: string;
@@ -244,6 +262,7 @@ export function run(o: Opts, uni: Series[]): Result {
   let locked = false;
   let lockedAt = 0;
   let band = "GREEN";
+  let paused = false; // ADR-125: stop-out streak with stopout_streak_action: pause
   let orangeFlatSince = 0;
   const stopouts: number[] = [];
   const breakerDays: Record<string, number> = { GREEN: 0, YELLOW: 0, ORANGE: 0, RED: 0 };
@@ -280,6 +299,24 @@ export function run(o: Opts, uni: Series[]): Result {
     };
   const close = (p: Position, price: number, t: number, reason: string) => {
     const a = p.arena;
+    if (p.short) {
+      // buy to cover: pay slippage and taker fee, plus carry for the days held; collateral (entry notional) returns
+      const pxS = price * (1 + slip(a));
+      const days = Math.max(1, (t - p.entryT) / DAY);
+      const carry = p.entry * p.qty * ((o.shortCarry?.[a] ?? 0) / 365) * days;
+      const feeS = (a === "CRYPTO" ? pxS * p.qty * d.fees.crypto_taker : 0) + carry;
+      const pnlS = (p.entry - pxS) * p.qty - feeS - p.feesPaid;
+      cash += p.entry * p.qty + (p.entry - pxS) * p.qty - feeS;
+      feesPaid += feeS;
+      const riskS = (p.initialStop - p.entry) * p.qty;
+      trades.push({
+        sym: p.sym, strategy: p.strategy, entryT: p.entryT, exitT: t, entry: p.entry, exit: pxS, qty: p.qty,
+        pnl: pnlS, fees: feeS + p.feesPaid, reason, r: riskS > 0 ? pnlS / riskS : 0,
+      }); // biome-ignore format: compact
+      if (reason === "STOP") stopouts.push(t);
+      pos.delete(p.sym);
+      return;
+    }
     const px = price * (1 - slip(a));
     const notional = px * p.qty;
     const fee =
@@ -304,79 +341,116 @@ export function run(o: Opts, uni: Series[]): Result {
     if (reason === "STOP") stopouts.push(t);
     pos.delete(p.sym);
   };
+  const exitQueue = new Map<string, string>(); // symbol → reason, sold at the next bar's open (exitNextOpen)
+  const stopPx = (stop: number, low: number) => (o.stopFill === "low" ? Math.min(stop, low) : stop);
   const equityAt = (t: number) => {
     let eq = cash;
-    for (const p of pos.values()) eq += (lastClose(p.sym, t) ?? p.entry) * p.qty;
+    for (const p of pos.values()) {
+      const m = lastClose(p.sym, t) ?? p.entry;
+      eq += p.short ? (2 * p.entry - m) * p.qty : m * p.qty;
+    }
     return eq;
+  };
+
+  /** Open a position for `plan` at price `px` (before slippage); `ref` = the day whose closes mark the book. */
+  const fill = (plan: Plan, arena: Arena, t: number, px: number, ref: number) => {
+    if (pos.has(plan.sym)) return;
+    const cap = o.slotCap?.[plan.strategy];
+    if (cap !== undefined && [...pos.values()].filter((x) => x.strategy === plan.strategy).length >= cap)
+      return;
+    if (locked || band === "RED" || (band === "ORANGE" && !o.orangeMultiplier)) return;
+    const eq = equityAt(ref);
+    const rungName = rungForEquity(eq, d);
+    const rung = d.rungs[rungName];
+    const maxPos = o.maxPositions ?? rung.max_positions;
+    if (pos.size >= maxPos) return;
+    const entry = plan.short ? px * (1 - slip(arena)) : px * (1 + slip(arena));
+    if (plan.short ? !(plan.stop > entry) : !(plan.stop < entry)) return;
+    // a short is sized like a long with the same stop distance (mirror the stop below the entry)
+    const sizeStop = plan.short ? entry - (plan.stop - entry) : plan.stop;
+    let heatUsed = 0;
+    for (const p of pos.values())
+      heatUsed += Math.max(0, ((lastClose(p.sym, ref) ?? p.entry) - p.stop) * p.qty * (p.short ? -1 : 1));
+    const mult =
+      band === "ORANGE" ? (o.orangeMultiplier ?? 0) : (bd.breakers.multipliers[band as "GREEN"] ?? 1);
+    const feeRt = roundTripFeeRate(arena, Math.min(eq * rung.max_position_notional, cash), d);
+    const sized =
+      plan.riskFrac !== undefined
+        ? sizeByRisk(
+            { ...plan, stop: sizeStop },
+            entry,
+            eq,
+            rung,
+            cash,
+            rung.total_heat * eq - heatUsed,
+            feeRt,
+            mult,
+            d,
+            arena,
+          )
+        : sizePosition(
+            {
+              equityUsd: eq,
+              rung,
+              conviction: plan.conviction,
+              pWin: plan.pWin,
+              bearLethality: 0,
+              reputationWeight: 1,
+              breakerMultiplier: mult,
+              entry,
+              stop: sizeStop,
+              atr: plan.atr,
+              feeRt,
+              spreadFrac: 0.0005,
+              availableCashUsd: cash,
+              heatRoomUsd: rung.total_heat * eq - heatUsed,
+              minNotionalUsd: d.execution.min_order_notional_usd[arena] ?? 1,
+              minQty: 0,
+              qtyIncrement: 1e-8,
+            },
+            d,
+          );
+    if (!sized.ok) return;
+    const qty = Number(sized.qty);
+    const notional = qty * entry;
+    if (!(qty > 0) || notional > cash) return;
+    const fee = arena === "CRYPTO" ? notional * d.fees.crypto_maker : 0;
+    cash -= notional + fee;
+    feesPaid += fee;
+    pos.set(plan.sym, {
+      sym: plan.sym,
+      arena,
+      strategy: plan.strategy,
+      qty,
+      entry,
+      entryT: t,
+      stop: plan.stop,
+      initialStop: plan.stop,
+      target: plan.target,
+      maxHoldDays: plan.maxHoldDays,
+      atr: plan.atr,
+      best: entry,
+      trailAtr: plan.trailAtr,
+      feesPaid: fee,
+      short: plan.short,
+      ratchet: plan.ratchet,
+    });
   };
 
   for (let t = t0; t <= t1; t += DAY) {
     // 1. fills of yesterday's decisions at today's open
+    for (const [sym, reason] of [...exitQueue]) {
+      const p = pos.get(sym);
+      const b = barOn(sym, t);
+      if (!p) exitQueue.delete(sym);
+      else if (b) {
+        close(p, b.o, t, reason);
+        exitQueue.delete(sym);
+      }
+    }
     for (const { plan, arena } of pending.splice(0)) {
       const b = barOn(plan.sym, t);
-      if (!b || pos.has(plan.sym)) continue;
-      if (locked || band === "RED" || (band === "ORANGE" && !o.orangeMultiplier)) continue;
-      const eq = equityAt(t - DAY);
-      const rungName = rungForEquity(eq, d);
-      const rung = d.rungs[rungName];
-      const maxPos = o.maxPositions ?? rung.max_positions;
-      if (pos.size >= maxPos) continue;
-      const entry = b.o * (1 + slip(arena));
-      if (!(plan.stop < entry)) continue;
-      let heatUsed = 0;
-      for (const p of pos.values())
-        heatUsed += Math.max(0, ((lastClose(p.sym, t - DAY) ?? p.entry) - p.stop) * p.qty);
-      const mult =
-        band === "ORANGE" ? (o.orangeMultiplier ?? 0) : (bd.breakers.multipliers[band as "GREEN"] ?? 1);
-      const feeRt = roundTripFeeRate(arena, Math.min(eq * rung.max_position_notional, cash), d);
-      const sized =
-        plan.riskFrac !== undefined
-          ? sizeByRisk(plan, entry, eq, rung, cash, rung.total_heat * eq - heatUsed, feeRt, mult, d, arena)
-          : sizePosition(
-              {
-                equityUsd: eq,
-                rung,
-                conviction: plan.conviction,
-                pWin: plan.pWin,
-                bearLethality: 0,
-                reputationWeight: 1,
-                breakerMultiplier: mult,
-                entry,
-                stop: plan.stop,
-                atr: plan.atr,
-                feeRt,
-                spreadFrac: 0.0005,
-                availableCashUsd: cash,
-                heatRoomUsd: rung.total_heat * eq - heatUsed,
-                minNotionalUsd: d.execution.min_order_notional_usd[arena] ?? 1,
-                minQty: 0,
-                qtyIncrement: 1e-8,
-              },
-              d,
-            );
-      if (!sized.ok) continue;
-      const qty = Number(sized.qty);
-      const notional = qty * entry;
-      if (!(qty > 0) || notional > cash) continue;
-      const fee = arena === "CRYPTO" ? notional * d.fees.crypto_maker : 0;
-      cash -= notional + fee;
-      feesPaid += fee;
-      pos.set(plan.sym, {
-        sym: plan.sym,
-        arena,
-        strategy: plan.strategy,
-        qty,
-        entry,
-        entryT: t,
-        stop: plan.stop,
-        initialStop: plan.stop,
-        target: plan.target,
-        maxHoldDays: plan.maxHoldDays,
-        atr: plan.atr,
-        best: entry,
-        trailAtr: plan.trailAtr,
-        feesPaid: fee,
-      });
+      if (b) fill(plan, arena, t, b.o, t - DAY);
     }
 
     // 2a. crypto hour by hour: stops / targets on each hour's range, equity marked hourly, RED intraday
@@ -388,15 +462,23 @@ export function run(o: Opts, uni: Series[]): Result {
         if (!hb) continue;
         any = true;
         if (!(p.stop > 0)) stopViolations++;
-        if (hb.o <= p.stop) close(p, hb.o, t, "STOP");
-        else if (hb.l <= p.stop) close(p, p.stop, t, "STOP");
+        if (p.short) {
+          if (hb.o >= p.stop) close(p, hb.o, t, "STOP");
+          else if (hb.h >= p.stop)
+            close(p, o.stopFill === "low" ? Math.max(p.stop, hb.h) : p.stop, t, "STOP");
+          else hourMark.set(p.sym, hb.c);
+        } else if (hb.o <= p.stop) close(p, hb.o, t, "STOP");
+        else if (hb.l <= p.stop) close(p, stopPx(p.stop, hb.l), t, "STOP");
         else if (p.target !== null && hb.h >= p.target) close(p, p.target, t, "TARGET");
         else hourMark.set(p.sym, hb.c);
       }
       if (!any || locked) continue;
       let eqH = cash;
       for (const p of pos.values())
-        eqH += (hourMark.get(p.sym) ?? lastClose(p.sym, t - DAY) ?? p.entry) * p.qty;
+        eqH +=
+          (p.short
+            ? 2 * p.entry - (hourMark.get(p.sym) ?? lastClose(p.sym, t - DAY) ?? p.entry)
+            : (hourMark.get(p.sym) ?? lastClose(p.sym, t - DAY) ?? p.entry)) * p.qty;
       hwm = Math.max(hwm, eqH);
       const dd = hwm > 0 ? (hwm - eqH) / hwm : 0;
       const dl = dayStart > 0 ? (dayStart - eqH) / dayStart : 0;
@@ -417,8 +499,11 @@ export function run(o: Opts, uni: Series[]): Result {
       const b = barOn(p.sym, t);
       if (!b) continue;
       if (!(p.stop > 0)) stopViolations++;
-      if (b.o <= p.stop) close(p, b.o, t, "STOP");
-      else if (b.l <= p.stop) close(p, p.stop, t, "STOP");
+      if (p.short) {
+        if (b.o >= p.stop) close(p, b.o, t, "STOP");
+        else if (b.h >= p.stop) close(p, o.stopFill === "low" ? Math.max(p.stop, b.h) : p.stop, t, "STOP");
+      } else if (b.o <= p.stop) close(p, b.o, t, "STOP");
+      else if (b.l <= p.stop) close(p, stopPx(p.stop, b.l), t, "STOP");
       else if (p.target !== null && b.h >= p.target) close(p, p.target, t, "TARGET");
     }
     // 3. at the close: trailing, time stops, rule exits
@@ -427,19 +512,35 @@ export function run(o: Opts, uni: Series[]): Result {
     for (const p of [...pos.values()]) {
       const b = barOn(p.sym, t);
       if (!b) continue;
-      p.best = Math.max(p.best, b.c);
+      p.best = p.short ? Math.min(p.best, b.c) : Math.max(p.best, b.c);
       const R = p.entry - p.initialStop;
-      if (p.trailAtr) p.stop = Math.max(p.stop, p.best - p.trailAtr * p.atr);
-      else if (o.doctrineExits !== false && d.exits.enabled) {
+      if (p.short) {
+        if (p.trailAtr) p.stop = Math.min(p.stop, p.best + p.trailAtr * p.atr);
+      } else if (p.trailAtr) {
+        const k = p.ratchet && p.best >= p.entry + p.ratchet.r * R ? p.ratchet.atr : p.trailAtr;
+        p.stop = Math.max(p.stop, p.best - k * p.atr);
+      } else if (o.doctrineExits !== false && d.exits.enabled) {
         if (p.best >= p.entry + d.exits.breakeven_at_r * R) p.stop = Math.max(p.stop, p.entry * 1.004);
         if (p.best >= p.entry + d.exits.trail_after_r * R) {
           const k = regime.btcAboveEma20 ? d.exits.trail_atr.calm : d.exits.trail_atr.stressed;
           p.stop = Math.max(p.stop, p.best - k * p.atr);
         }
       }
+      // ADR-125 research: open risk cap — the distance to the stop, in dollars, never exceeds this share of equity
+      if (o.openRiskCap && !p.short) {
+        const room = (o.openRiskCap * equityAt(t)) / p.qty;
+        if (b.c - p.stop > room) p.stop = b.c - room;
+      }
       const strat = o.strategies.find((s) => s.id === p.strategy);
-      if (p.maxHoldDays !== null && t - p.entryT >= p.maxHoldDays * DAY) close(p, b.c, t, "TIME");
-      else if (strat?.exit?.(ctx, p)) close(p, b.c, t, "RULE");
+      const why =
+        p.maxHoldDays !== null && t - p.entryT >= p.maxHoldDays * DAY
+          ? "TIME"
+          : strat?.exit?.(ctx, p)
+            ? "RULE"
+            : null;
+      if (!why) continue;
+      if (o.exitNextOpen && p.arena === "EQUITIES") exitQueue.set(p.sym, why);
+      else close(p, b.c, t, why);
     }
 
     // 4. mark to market + breaker
@@ -460,6 +561,7 @@ export function run(o: Opts, uni: Series[]): Result {
         bd,
       );
       band = st.band;
+      paused = st.paused;
       if (band === "RED" && !locked) {
         reds++;
         for (const p of [...pos.values()]) close(p, lastClose(p.sym, t) ?? p.entry, t, "RED");
@@ -486,7 +588,7 @@ export function run(o: Opts, uni: Series[]): Result {
     dayStart = equityAt(t);
 
     // 5. signals at the close → fills at tomorrow's open
-    if (locked || band === "RED" || (band === "ORANGE" && !o.orangeMultiplier)) continue;
+    if (locked || paused || band === "RED" || (band === "ORANGE" && !o.orangeMultiplier)) continue;
     const plans: Plan[] = [];
     for (const s of o.strategies) for (const p of s.signals(ctx)) if (!pos.has(p.sym)) plans.push(p);
     plans.sort((a, b) => (b.rank ?? 0) - (a.rank ?? 0));
@@ -495,7 +597,11 @@ export function run(o: Opts, uni: Series[]): Result {
       if (seen.has(p.sym)) continue;
       seen.add(p.sym);
       const s = series.get(p.sym);
-      if (s) pending.push({ plan: p, arena: s.arena });
+      if (!s) continue;
+      // ADR-125 research: a plan may buy at the close it was decided on (marketable order in the last session hour)
+      const bc = p.fillAtClose ? barOn(p.sym, t) : null;
+      if (bc) fill(p, s.arena, t, bc.c, t);
+      else pending.push({ plan: p, arena: s.arena });
     }
   }
   // close anything still open at the last close (mark only; counted in equity)

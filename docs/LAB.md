@@ -33,11 +33,25 @@ on every position, caps held); the journal's hash chain is verified at the end. 
 Sharpe, exits by reason, P&L per strategy (`perStrategy`), why each RED lock fired (`redWhy`) and the git commit.
 
 Options: `--arena crypto|equities|all`, `--preset standard|growth|aggressive`, `--set path=value,…` (doctrine overrides,
-`s.<strategy>.<param>` for strategy parameters), `--earnings idio|proxy|off`, `--tag`.
+`s.<strategy>.<param>` for strategy parameters, `s.<strategy>.exits.<key>` for its exit settings, `s.<strategy>.status`),
+`--earnings idio|proxy|off`, `--tag`. `--variant shipped` replays the doctrine as it stands (always pass it, with
+`--from/--to`: the defaults are an old trend-core-only variant on the held-out window); `t4` is the trend core alone.
 `SAVANT_LAB_DOCTRINE=<file>` replays another doctrine on today's code (e.g. the pre-ADR-105 engine).
 
 Windows: tuning 2018-01-01→2022-12-31; held-out 2023-01-31→2025-06-30 (open once, at the end of a change); post-cutoff
 2026-07-01→2026-11-02.
+
+## Screening on the daily lab (ADR-125)
+
+```bash
+pnpm exec tsx scripts/lab/lab-engine.ts <batch>     # base | pull | pullc | rot | combo | brk | trend2 | ladder | short | openrisk
+```
+
+`lab-engine.ts` runs candidate strategies on the daily simulator (`lab.ts`): decisions on completed bars, buys at the
+next open, stock rule exits at the next open, stops filled at the bar's low, optional per-strategy slot caps, and
+cash-collateralised shorts with a yearly carry cost. It only ranks ideas on the tuning window (it refuses any other);
+every line it prints is counted in `.lab/runs/lab-variants.json`, and anything that survives is measured again in the
+real-Brain replay. The intraday crypto breakout cannot run there.
 
 ## §stress
 

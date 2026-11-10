@@ -88,6 +88,7 @@ export const STRATEGY_PARAMS: Record<string, z.ZodType> = {
     max_new_per_run: int,
     prior_win_prob: prob,
     conviction,
+    atr_mode: z.enum(["range", "close"]).optional(),
   }),
   CRYPTO_TREND_V1: z.object({
     lookbacks: z.array(int).min(1),

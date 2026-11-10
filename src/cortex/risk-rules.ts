@@ -10,8 +10,11 @@
 import type { Doctrine } from "../contracts/doctrine.ts";
 import { sha256Hex } from "../lib/sha256.ts";
 
-/** 1 = everything up to 0.1.9; 2 = ADR-111/112/113/114/115 (retuned breakout, profiles, stocks, more slots). */
-export const RISK_RULES_VERSION = 2;
+/**
+ * 1 = everything up to 0.1.9; 2 = ADR-111/112/113/114/115 (retuned breakout, profiles, stocks, more slots);
+ * 3 = ADR-125 (trend-following is the rule strategy; breakout and stock dip-buying off; hourly stop check; streak pause).
+ */
+export const RISK_RULES_VERSION = 3;
 
 /** What changed in each version, said plainly (shown to the LIVE owner before they ratify again). */
 export const RISK_RULES_CHANGES: Record<number, string[]> = {
@@ -21,6 +24,13 @@ export const RISK_RULES_CHANGES: Record<number, string[]> = {
     "Stocks: 16 large US companies and index funds (was 4 index funds), bought on sharp dips in an uptrend and sold a few days later.",
     "Accounts from $2,500 to $25,000 can hold up to 10 positions at once.",
     "Risk profiles: Standard by default; Growth and Aggressive only if you choose them.",
+  ],
+  3: [
+    "The rule-based trades are now crypto trend-following: it buys coins in an established uptrend while Bitcoin is above its 200-day average, and holds them for days to weeks. The crypto breakout and the stock dip-buying rules are switched off (in replays with realistic fills they did not earn their risk).",
+    "Each trend trade risks about 1.2% of the account at the middle size tier, and accounts from $250 to $2,500 can hold up to 8 positions at once (was 4).",
+    "The stop on a trend position is checked once an hour instead of every minute, so a brief price spike on a thin market doesn't sell it; a second, wider stop stays at the broker at all times.",
+    "Three stop-outs within 24 hours now pause new trades for a day instead of selling everything and locking the account. The drawdown and daily-loss locks are unchanged.",
+    "Growth and Aggressive now scale the trend strategy (more risk per trade, and for Aggressive more positions).",
   ],
 };
 

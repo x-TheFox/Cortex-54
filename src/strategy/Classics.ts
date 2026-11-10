@@ -1,7 +1,7 @@
 import type { Doctrine } from "../contracts/doctrine.ts";
 import { roundPrice } from "../lib/num.ts";
 import { completedBars, contractFrom, type RuleInput, type Signal } from "./BearAndBounce.ts";
-import { atr, ema, rsi, sma } from "./indicators.ts";
+import { atr, atrClose, ema, rsi, sma } from "./indicators.ts";
 
 /**
  * Strategies from docs/STRATEGY_RESEARCH.md, encoded as deterministic RULE contracts (ADR-045). They start in the LAB
@@ -78,6 +78,8 @@ export interface TrendCoreParams {
   max_new_per_run: number;
   prior_win_prob: number;
   conviction: number;
+  /** ADR-125: "close" sizes the stop from close-to-close moves only (robust to off-market highs/lows); default range */
+  atr_mode?: "range" | "close";
 }
 
 /** True when `closes` (completed daily closes) are above their `n`-day simple average. */
@@ -99,7 +101,7 @@ export function trendCoreSignal(
     };
   const done = completedBars(i.bars, i.now);
   const closes = done.map((b) => b.c);
-  const a = atr(done, p.atr_period);
+  const a = p.atr_mode === "close" ? atrClose(done, p.atr_period) : atr(done, p.atr_period);
   const m = sma(closes, p.sma_trend);
   const past = closes.at(-1 - p.momentum_days);
   const last = closes.at(-1);

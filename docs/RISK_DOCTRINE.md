@@ -48,7 +48,7 @@ paper ledgers apply the same fees + slippage_bps (default 5 bps equities, 10 bps
 |---|---|---|---|---|---|
 | R1 Ignition | $54–$100 | 12% | 2.5% | 35% | 3 |
 | R2 Proof | $100–$250 | 15% | 2.5% | 35% | 3 |
-| R3 Velocity | $250–$2,500 | 18% | 2.0% | 30% | 4 |
+| R3 Velocity | $250–$2,500 | 18% | 2.0% | 30% | 8 (ADR-125; was 4) |
 | R4 Scale | $2,500–$25,000 | 20% | 1.5% | 25% | 6 |
 | R5 Fund | $25,000+ | 20% | 1.0% | 20% | 10 |
 
@@ -62,7 +62,8 @@ beta bucket) share one slot's risk.
 | GREEN | DD < 3% | `M_breaker = 1.0` |
 | YELLOW | 3% ≤ DD < 6% | `M_breaker = 0.5`, Tier 3 (court) daily quota halved while any account is off GREEN (`Brain.courtCap`) |
 | ORANGE | 6% ≤ DD < 10% | `M_breaker = 0` → REDUCE_ONLY; existing stops tightened to breakeven where possible |
-| RED | DD ≥ 10% **or** daily loss ≥ 5% **or** 3 consecutive stop-outs in 24 h | flatten all, lock loop; unlock = operator postmortem modal |
+| RED | DD ≥ 10% **or** daily loss ≥ 5% | flatten all, lock loop; unlock = operator postmortem modal |
+| *(pause)* | 3 stop-outs in 24 h (`breakers.stopout_streak_action: pause`, ADR-125) | no new entries until the streak ages out of the 24 h window; open positions keep their stops and exits. `flatten` restores the old RED trip |
 
 Constitution caps: Red at no worse than 12% DD and 6% daily loss.
 
@@ -70,6 +71,17 @@ Constitution caps: Red at no worse than 12% DD and 6% daily loss.
 from equity at 00:00 UTC (its `DAY_ROLL`), trips RED at 5% and is the normal path. The sentinel's backstop uses
 Alpaca's own `last_equity` (the previous trading session's close, ET) and flattens LIVE at 6%. Near the UTC/ET
 boundaries the two can disagree by a few hours of P&L; either one tripping is enough, so the pair is conservative.
+
+### Stops on a thin venue (ADR-125)
+
+A strategy may set `exits.stop_check: hourly`: its working stop is then compared with the bid once per UTC hour (the
+first fresh quote of the hour) instead of on every pulse, and the broker-side stop rests `broker_stop_extra_atr` × ATR
+below the working stop as the disaster stop. A fall to the disaster stop sells at once on any pulse, and the broker
+order protects the position while the brain is down. Alpaca's own crypto book prints brief off-market lows (its daily
+ranges are two to four times Binance's for the same coin and day while the closes agree to 0.1%); a stop that reacts to
+every print sells good positions at bad prices there. The trend core uses this mode, and sizes its stop from
+close-to-close moves (`atr_mode: close`) for the same reason. Sizing and heat still use the working stop; the extra
+distance to the disaster stop is the loss if the brain is down while price falls through both.
 
 ## 5. Settlement (equities, cash account)
 
@@ -120,3 +132,5 @@ postmortem (ADR-025).
 - Refuses entries within 72 h of the symbol's earnings unless the strategy is an earnings strategy.
 - Refuses entries in the last 10 min of a session for equities (no overnight gap surprise by accident).
 - Logs every rejection with reason codes to D1 `rejections` (the shadow ledger grades them later).
+- Refuses a rule-based crypto entry on an account under the strategy's `min_equity_usd` ($250 for the trend core and
+  the breakout, ADR-112/125).

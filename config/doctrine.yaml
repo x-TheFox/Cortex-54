@@ -34,14 +34,13 @@ rungs:
       max_position_notional: 0.35,
       max_positions: 3,
     }
-  R3:
-    {
+  R3: {
       equity_min: 250,
       equity_max: 2500,
       total_heat: 0.18,
       per_trade_risk: 0.020,
       max_position_notional: 0.30,
-      max_positions: 4,
+      max_positions: 8, # ADR-125 (was 4): the trend core fills every slot; 8 × 1.2% = 9.6% heat, under the 18% cap
     }
   # ADR-115: 10 positions (was 6): held-out $10k 38.2%/DD 6.3% vs 33.9%/6.1%; 10 × 1.5% = 15% heat, under the 20% cap
   R4:
@@ -69,6 +68,9 @@ breakers:
   red_drawdown: 0.10
   red_daily_loss: 0.05
   red_consecutive_stopouts_24h: 3
+  # ADR-125: a streak of stop-outs pauses new entries until it ages out; it no longer flattens and locks. Every RED lock
+  # in the 2018–2022 replays came from this trip, and each lock reset the high-water mark (drawdown 19% behind a 10% line).
+  stopout_streak_action: pause
   paper_auto_unlock_hours: 24 # PAPER self-recovers after RED once flat (ADR-025); LIVE never does
   multipliers: { GREEN: 1.0, YELLOW: 0.5, ORANGE: 0.0, RED: 0.0 }
   recovery_margin: 0.005 # audit W3-01: recover only once 0.5% clear of the threshold …
@@ -264,11 +266,14 @@ lab:
     - CRYPTO_TURN_OF_MONTH_V1
     - CRYPTO_OVERSOLD_BOUNCE_V1 # ADR-046: demoted from PAPER by the backtest
     - EQUITY_INVERSE_BREAKOUT_V1 # ADR-046: demoted from PAPER by the backtest
+    - CRYPTO_BREAKOUT_BASELINE_V1 # ADR-125: demoted from PAPER by the honest-fill replays
 
 strategies:
   - id: CRYPTO_BREAKOUT_BASELINE_V1
     arena: CRYPTO
-    status: ACTIVE # Phase 1 plumbing strategy, deterministic, no LLM
+    # ADR-125: SHADOW (was ACTIVE). Alone it made 5.7%/yr with a 9.9% drop on 2018–22 (Calmar 0.57), next to the trend
+    # core it earned nothing and took its slots, and its 2023–25 profit vanished on Alpaca's own bars. LAB keeps it.
+    status: SHADOW
     universe: # ADR-037: every liquid pair the court can trade
       [
         BTC/USD,
@@ -396,7 +401,7 @@ strategies:
   # ADR-106 (audit round 2): trend core. SHADOW until the real-Brain replay confirms the lab (docs/LAB.md).
   - id: CRYPTO_TREND_CORE_V1
     arena: CRYPTO
-    status: SHADOW
+    status: ACTIVE # ADR-125: the default engine (real-Brain replays, honest fills)
     universe:
       [
         BTC/USD,
@@ -424,7 +429,19 @@ strategies:
       max_new_per_run: 2
       prior_win_prob: 0.75 # = sizing.edge_gate.p_full: trend edge comes from payoff asymmetry, not win rate
       conviction: 6 # → 1.2% risk at R3 (2.0% cap), 0.9% at R4; the sizer's caps still bind
-    exits: { breakeven_at_r: 50, trail_after_r: 0, trail_atr: { calm: 6.0, stressed: 6.0 } }
+      atr_mode: close # ADR-125: stop distance from close-to-close moves, so a thin venue's wicks don't set it
+    # ADR-125: the working stop is checked once an hour (a one-minute wick on Alpaca's thin crypto book no longer sells
+    # the position); the broker-side stop rests 6 ATR lower as the disaster stop and still fires at any time.
+    exits:
+      {
+        breakeven_at_r: 50,
+        trail_after_r: 0,
+        trail_atr: { calm: 6.0, stressed: 6.0 },
+        stop_check: hourly,
+        broker_stop_extra_atr: 6,
+      }
+    # ADR-112 applies here too: below $250 the $10 crypto minimum forces trades far above the risk size
+    min_equity_usd: 250
     accounts: [PAPER]
   - id: CRYPTO_TREND_V1
     arena: CRYPTO
@@ -460,7 +477,9 @@ strategies:
     accounts: [PAPER]
   - id: EQUITY_RSI2_PULLBACK_V1
     arena: EQUITIES
-    status: ACTIVE # ADR-046: backtest PASS (104 trades, 78% win, +0.27R, q≈0, holds in the latest third)
+    # ADR-125: SHADOW (was ACTIVE). With honest fills it lost money in 7 of 8 tuning replays (its stops cost $800+), and
+    # no stop width, exit or entry time gave it an edge on 2018–22 (profit factor 0.78–1.12). LAB keeps measuring it.
+    status: SHADOW
     # ADR-114 (SAV-ENG-010): the index ETFs alone barely broke even in the real-Brain replay (0.3%/yr 2018–22); large
     # single stocks, a 3-day exit and conviction 10 took it to 13.8%/yr (DD 5.3%) on tuning, 22–25% on held-out
     # (14.8–18.6% with a 2018-only list, the honest estimate). Earnings blackout applies to every name here.
@@ -650,24 +669,21 @@ entry_timing:
     max_hours: 48 # and never longer than half the contract's horizon
 
 # ADR-113: presets the user can pick in Settings → Trading → Risk profile. Each one is applied and checked against
-# the constitution at config:build, so none can loosen a hard limit. Numbers in the text are historical simulations.
+# the constitution at config:build, so none can loosen a hard limit. ADR-125: all three now scale the same strategy
+# (crypto trend-following); the profile decides how much each trade risks. The figures in the text are historical
+# simulations at $1,000 (ADR-125 tables); each warning quotes the worst window the profile was tested on.
 presets:
   growth:
     label: Growth
-    summary: "Bigger positions on crypto and stocks inside the same hard limits. In our replays about 25% a year in 2018–2022 and 45–50% in 2023–2025, with worst drops of about 10% and 6%."
-    warning: "Growth risks up to 2.5% of your account on each trade (Standard: 1.5–2%) and allows up to 35% of it in one position. In historical replays (2018–2025, crypto and stocks, $1,000 accounts, not real money) its largest drop from a peak was about 10% and its worst day about −4%. 2023–2025 was an unusually good time for large tech stocks, and the stock list is today's large companies, which flatters past results. Bigger positions mean bigger losses on bad days, and past results don't predict future results. Every hard limit still applies: a stop on every position, no margin, and the daily-loss and drawdown breakers."
+    summary: "The same trend-following trades as Standard at the full risk per trade the size tier allows (2% instead of about 1.2% for accounts from $250 to $2,500). In our replays it earned more than Standard in 2018–2022 and about the same in 2023–2025, with much larger drops."
+    warning: "Growth risks 2% of your account on each trade (Standard: about 1.2%) with up to 8 positions open, so a bad day in crypto hits about twice as hard. In historical replays ($1,000 account, not real money) its largest drop from a peak was about 12% in 2018–2022 and about 31% in 2023–2025 (Standard: about 7% and 13%), and its worst single day was about −7%. In 2023–2025 it earned no more than Standard for more than twice the drop: the drawdown breaker sold everything and restarted from a lower balance six times. Crypto trends come in bursts, and in 2018 and 2022 the same replays made nothing. Past results don't predict future results. Every hard limit still applies: a stop on every position, no margin, and the daily-loss and drawdown breakers."
     set:
-      rungs.R3.per_trade_risk: 0.025
-      rungs.R3.total_heat: 0.2
-      rungs.R3.max_position_notional: 0.35
-      rungs.R4.per_trade_risk: 0.025
-      rungs.R4.total_heat: 0.2
-      rungs.R4.max_position_notional: 0.35
-      s.CRYPTO_BREAKOUT_BASELINE_V1.conviction: 10
+      s.CRYPTO_TREND_CORE_V1.conviction: 10
+      rungs.R4.per_trade_risk: 0.02
   aggressive:
     label: Aggressive
-    summary: "Growth plus the full risk the hard limits allow on every crypto breakout. In our replays more return than Growth (about 40–65% a year), with drops of about 20% along the way."
-    warning: "Aggressive puts the full 2.5% risk on every crypto breakout and keeps several positions open at once. In historical replays (2018–2025, not real money) it returned about 40% a year in 2018–2022 and about 65% in 2023–2025 (crypto and stocks), but it fell about 20% from a peak in both periods, had single days as bad as −9.5% (crypto can gap past a stop overnight), and its safety breaker flattened everything and paused trading about three to five times a year (Standard and Growth: about three). A $1,000 account could be worth $800 at its worst point before recovering, or not recover. In the same replays Growth earned most of this return with about a third of the drop. Only use money you can afford to lose. Past results don't predict future results."
+    summary: "Trend-following at the most the hard limits allow: 2.5% risk on every trade and up to 35% of the account in one position. The most return in a strong crypto year, the deepest drops in a choppy one."
+    warning: "Aggressive risks 2.5% of your account on each trade, the hard limit, with up to 8 positions open at once. In historical replays ($1,000 account, not real money) its largest drop from a peak was about 16% in 2018–2022 and about 35% in 2023–2025, its worst single day about −7%, and the safety breakers sold everything and paused trading about twice a year in 2018–2022 and about five times a year in 2023–2025. In 2023–2025 it earned about the same as Standard for nearly three times the drop. Crypto can fall faster than a stop can sell. A $1,000 account could be worth $650 at its worst point before recovering, or not recover. Only use money you can afford to lose. Past results don't predict future results."
     set:
       rungs.R3.per_trade_risk: 0.025
       rungs.R3.total_heat: 0.2
@@ -675,5 +691,4 @@ presets:
       rungs.R4.per_trade_risk: 0.025
       rungs.R4.total_heat: 0.2
       rungs.R4.max_position_notional: 0.35
-      s.CRYPTO_BREAKOUT_BASELINE_V1.conviction: 10
-      s.CRYPTO_BREAKOUT_BASELINE_V1.prior_win_prob: 0.75 # removes the edge-gate haircut on breakout trades
+      s.CRYPTO_TREND_CORE_V1.conviction: 10

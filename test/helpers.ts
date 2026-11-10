@@ -18,6 +18,17 @@ export const shippedDoctrine: Doctrine = DoctrineSchema.parse(
 export const doctrine: Doctrine = (() => {
   const d = structuredClone(shippedDoctrine);
   for (const s of d.strategies) delete s.min_equity_usd;
+  // ADR-125: the shipped default trades the trend core only. The simulated pulses were written against the two
+  // plumbing strategies (crypto breakout, stock RSI(2)), 4 slots at $250–$2,500 and the RED stop-out streak, and they
+  // test the machinery (orders, stops, exits, breakers, journal), not the strategy choice, so those stay on here. The
+  // shipped choices are tested against `shippedDoctrine` (test/brain.test.ts "ADR-125", test/config.test.ts).
+  for (const s of d.strategies) {
+    if (s.id === "CRYPTO_BREAKOUT_BASELINE_V1" || s.id === "EQUITY_RSI2_PULLBACK_V1") s.status = "ACTIVE";
+    if (s.id === "CRYPTO_TREND_CORE_V1") s.status = "SHADOW";
+  }
+  d.lab.strategies = d.lab.strategies.filter((x) => x !== "CRYPTO_BREAKOUT_BASELINE_V1");
+  d.breakers.stopout_streak_action = "flatten";
+  d.rungs.R3.max_positions = 4;
   return d;
 })();
 

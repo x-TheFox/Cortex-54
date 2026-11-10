@@ -16,6 +16,8 @@ export interface BreakerState {
   drawdown: number;
   dailyLoss: number;
   reasons: string[];
+  /** ADR-125: a stop-out streak with `stopout_streak_action: pause` holds new entries without changing the band */
+  paused: boolean;
 }
 
 /** Pure drawdown state machine (docs/RISK_DOCTRINE.md §4). */
@@ -31,7 +33,11 @@ export function evaluateBreaker(i: BreakerInput, d: Doctrine): BreakerState {
   if (i.locked) reasons.push("locked after RED; operator postmortem required");
   if (drawdown >= b.red_drawdown) reasons.push(`drawdown ${(drawdown * 100).toFixed(2)}% ≥ red`);
   if (dailyLoss >= b.red_daily_loss) reasons.push(`daily loss ${(dailyLoss * 100).toFixed(2)}% ≥ red`);
-  if (i.stopouts24h >= b.red_consecutive_stopouts_24h) reasons.push(`${i.stopouts24h} stop-outs in 24h`);
+  const streak = i.stopouts24h >= b.red_consecutive_stopouts_24h;
+  // ADR-125: a streak of stop-outs says the entries are wrong for this tape, not that the open positions are; "pause"
+  // holds new entries (checked by the brain's entry guards) and leaves the band, the stops and the exits alone.
+  const paused = streak && b.stopout_streak_action === "pause";
+  if (streak && !paused) reasons.push(`${i.stopouts24h} stop-outs in 24h`);
 
   // Fail closed (U6): a non-positive high-water mark or equity is corrupt data, not a 0% drawdown. ORANGE blocks
   // entries without the flatten-and-lock of RED (audit 2026-10-24: this used to read as GREEN).
@@ -43,7 +49,7 @@ export function evaluateBreaker(i: BreakerInput, d: Doctrine): BreakerState {
   else if (drawdown >= b.yellow_drawdown) band = "YELLOW";
   else band = "GREEN";
 
-  return { band, multiplier: b.multipliers[band], drawdown, dailyLoss, reasons };
+  return { band, multiplier: b.multipliers[band], drawdown, dailyLoss, reasons, paused };
 }
 
 const ORDER: Record<Band, number> = { GREEN: 0, YELLOW: 1, ORANGE: 2, RED: 3 };

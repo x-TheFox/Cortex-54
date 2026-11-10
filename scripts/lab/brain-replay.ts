@@ -151,11 +151,12 @@ const sma = (xs: number[], n: number) =>
   xs.length >= n ? xs.slice(-n).reduce((a, b) => a + b, 0) / n : null;
 
 // doctrine per variant: only the strategies under test trade; --preset applies a shipped preset first (ADR-113)
+// ADR-125: `shipped` is the doctrine exactly as it stands (it used to force the trend core off); `t4` is the trend
+// core alone; `combo` adds the trend core to whatever else is active.
 const d = applyPreset(loadDoctrine(), arg("preset", "standard"));
 for (const s of d.strategies) {
   if (variant === "t4")
     s.status = s.id === "CRYPTO_TREND_CORE_V1" ? "ACTIVE" : s.status === "ACTIVE" ? "SHADOW" : s.status;
-  if (variant === "shipped" && s.id === "CRYPTO_TREND_CORE_V1") s.status = "SHADOW";
   if (s.id.includes("CATALYST_COURT")) s.status = "SHADOW"; // no models in this replay
   if (variant === "combo" && s.id === "CRYPTO_TREND_CORE_V1") s.status = "ACTIVE"; // shipped + trend core
   // stocks only: crypto rule strategies off (BTC bars stay loaded for the crypto gate the BITI hedge reads)
@@ -198,9 +199,16 @@ for (const [path, raw] of sets) {
       st.universe = String(v).split("+"); // e.g. s.EQUITY_RSI2_PULLBACK_V1.universe=SPY+QQQ+AAPL
       continue;
     }
-    st.params = st.params ?? {};
-    o = st.params as Record<string, unknown>;
-    parts.splice(0, 2);
+    if (parts[2] === "exits") {
+      // ADR-125: s.<id>.exits.<key> addresses the strategy's own exit settings (e.g. stop_check=hourly)
+      st.exits = st.exits ?? {};
+      o = st.exits as Record<string, unknown>;
+      parts.splice(0, 3);
+    } else {
+      st.params = st.params ?? {};
+      o = st.params as Record<string, unknown>;
+      parts.splice(0, 2);
+    }
   } else o = d as unknown as Record<string, unknown>;
   for (const k of parts.slice(0, -1)) o = o[k] as Record<string, unknown>;
   o[parts.at(-1) as string] = v;
@@ -514,7 +522,7 @@ const diag = {
   },
 };
 const exits = sql.exec<{ reason: string; pnl_cents: number | null }>("SELECT reason, pnl_cents FROM exits");
-// engine research (ADR-124): P&L per strategy and per exit reason, and why each RED lock fired
+// engine research (ADR-125): P&L per strategy and per exit reason, and why each RED lock fired
 const perStrategy: Record<
   string,
   { n: number; wins: number; pnl: number; byReason: Record<string, number> }

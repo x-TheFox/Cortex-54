@@ -142,8 +142,16 @@ describe("Brain pulse (simulated Alpaca)", () => {
     expect(r.nextPulseSeconds).toBe(doctrine.cadence.pulse_seconds_flat);
   });
 
-  it("ADR-112: the shipped crypto breakout waits until the account has $250; above it, it trades", async () => {
-    const small = setup({ d: shippedDoctrine, adoptAccountSize: true });
+  it("ADR-112: a crypto rule strategy waits until the account has $250; above it, it trades", async () => {
+    // the shipped minimums, with the breakout (the plumbing strategy these pulses drive) switched on
+    const withMinimums = structuredClone(shippedDoctrine);
+    for (const s of withMinimums.strategies) if (s.id === "CRYPTO_BREAKOUT_BASELINE_V1") s.status = "ACTIVE";
+    withMinimums.lab.strategies = withMinimums.lab.strategies.filter(
+      (x) => x !== "CRYPTO_BREAKOUT_BASELINE_V1",
+    );
+    withMinimums.rungs.R3.max_positions = 4;
+    expect(shippedDoctrine.strategies.find((s) => s.id === "CRYPTO_TREND_CORE_V1")?.min_equity_usd).toBe(250);
+    const small = setup({ d: withMinimums, adoptAccountSize: true });
     breakout(small);
     const r = await small.brain.pulse();
     expect(r.entries).toBe(0);
@@ -154,12 +162,61 @@ describe("Brain pulse (simulated Alpaca)", () => {
       .all() as { reason_codes: string }[];
     expect(why.some((x) => x.reason_codes.includes("below the $250 minimum"))).toBe(true);
     expect(
-      small.notifier.sent.some((m) => JSON.stringify(m.msg).includes("crypto breakout trades start at $250")),
+      small.notifier.sent.some((m) => JSON.stringify(m.msg).includes("crypto trades start at $250")),
     ).toBe(true);
-    const big = setup({ d: shippedDoctrine, adoptAccountSize: true, equity: 300 });
+    const big = setup({ d: withMinimums, adoptAccountSize: true, equity: 300 });
     breakout(big);
     const r2 = await big.brain.pulse();
     expect(r2.entries).toBe(1);
+  });
+
+  it("ADR-125: a stop-out streak pauses new entries without selling anything; the flatten action still goes RED", async () => {
+    const streak = (x: ReturnType<typeof setup>) => {
+      for (let i = 0; i < 3; i++)
+        x.sql.exec(
+          "INSERT INTO exits (account, symbol, contract_id, reason, pnl_cents, at) VALUES ('PAPER', ?, ?, 'STOP_BROKER', -50, ?)",
+          `X${i}/USD`,
+          `c-${i}`,
+          x.now() - (i + 1) * HOUR,
+        );
+    };
+    const pause = setup({
+      d: doctrineWith((d) => {
+        d.breakers.stopout_streak_action = "pause";
+      }),
+    });
+    streak(pause);
+    breakout(pause);
+    const r = await pause.brain.pulse();
+    expect(r.contracts).toBe(1);
+    expect(r.entries).toBe(0);
+    expect(pause.paper.orders.size).toBe(0);
+    const a = pause.brain.status().accounts.find((x) => x.account === "PAPER");
+    expect(a?.breaker).toBe("GREEN");
+    expect(a?.locked).toBe(false);
+    await pause.brain.flushJournal();
+    const why = pause.d1.db
+      .prepare("SELECT reason_codes FROM rejections WHERE stage = 'VALIDATOR'")
+      .all() as { reason_codes: string }[];
+    expect(why.some((x) => x.reason_codes.includes("stop-outs in 24 h: new entries paused"))).toBe(true);
+    expect(pause.notifier.sent.some((m) => JSON.stringify(m.msg).includes("hit their stops"))).toBe(true);
+    // the streak ages out → the next breakout trades
+    pause.advance(25 * HOUR);
+    breakout(pause);
+    const r2 = await pause.brain.pulse();
+    expect(r2.entries).toBe(1);
+
+    const flatten = setup({
+      d: doctrineWith((d) => {
+        d.breakers.stopout_streak_action = "flatten";
+      }),
+    });
+    streak(flatten);
+    breakout(flatten);
+    await flatten.brain.pulse();
+    const b = flatten.brain.status().accounts.find((x) => x.account === "PAPER");
+    expect(b?.breaker).toBe("RED");
+    expect(b?.locked).toBe(true);
   });
 
   it("breakout → RULE contract → sized passive entry → fill → broker stop", async () => {
@@ -211,6 +268,68 @@ describe("Brain pulse (simulated Alpaca)", () => {
     expect(exit?.reason).toBe("STOP_BROKER");
     expect(exit?.pnl_cents).toBeLessThan(0);
     expect(Math.abs(exit?.pnl_cents ?? 0)).toBeLessThanOrEqual(135); // ≤ $1.35 per-trade risk
+  });
+
+  it("ADR-125: an hourly-checked stop ignores a wick inside the hour, sells at the next hour's check, and keeps a disaster stop at the broker", async () => {
+    const hourly = setup({
+      d: doctrineWith((d) => {
+        const b = d.strategies.find((x) => x.id === "CRYPTO_BREAKOUT_BASELINE_V1");
+        if (!b) throw new Error("baseline missing");
+        b.exits = { ...b.exits, stop_check: "hourly", broker_stop_extra_atr: 1 };
+      }),
+    });
+    const reasons = () =>
+      hourly.sql.exec<{ reason: string }>("SELECT reason FROM exits").map((x) => x.reason);
+    breakout(hourly);
+    await hourly.brain.pulse();
+    hourly.advance(60_000);
+    hourly.market.set("SOL/USD", 101.99, 102);
+    hourly.paper.tick();
+    await hourly.brain.pulse(); // filled; this hour's stop check is used up (bid well above the stop at 98)
+    const resting = [...hourly.paper.orders.values()].find((o) => o.type === "stop_limit");
+    expect(Number(resting?.stop_price)).toBeLessThan(97); // working stop 98, ATR ≈ 2 → disaster stop ≈ 96
+    expect(Number(resting?.stop_price)).toBeGreaterThan(95);
+    // a wick under the working stop, inside the same hour: neither the broker stop nor the hourly check sells
+    hourly.advance(60_000);
+    hourly.market.set("SOL/USD", 97.5, 97.55);
+    hourly.paper.tick();
+    const wick = await hourly.brain.pulse();
+    expect(wick.accounts.PAPER?.positions).toBe(1);
+    // still under the stop at the first pulse of the next hour → sold
+    hourly.advance(HOUR);
+    hourly.market.set("SOL/USD", 97.5, 97.55);
+    hourly.paper.tick();
+    await hourly.brain.pulse();
+    hourly.advance(60_000);
+    hourly.paper.tick();
+    const r = await hourly.brain.pulse();
+    expect(r.accounts.PAPER?.positions).toBe(0);
+    expect(reasons()).toEqual(["STOP_SYNTHETIC"]);
+
+    // the disaster stop: a fall to it sells at once, in the same hour as a passed check
+    const crash = setup({
+      d: doctrineWith((d) => {
+        const b = d.strategies.find((x) => x.id === "CRYPTO_BREAKOUT_BASELINE_V1");
+        if (!b) throw new Error("baseline missing");
+        b.exits = { ...b.exits, stop_check: "hourly", broker_stop_extra_atr: 1 };
+      }),
+    });
+    breakout(crash);
+    await crash.brain.pulse();
+    crash.advance(60_000);
+    crash.market.set("SOL/USD", 101.99, 102);
+    crash.paper.tick();
+    await crash.brain.pulse();
+    crash.advance(60_000);
+    crash.market.set("SOL/USD", 95.6, 95.65);
+    crash.paper.tick();
+    await crash.brain.pulse();
+    crash.advance(60_000);
+    crash.paper.tick();
+    const c = await crash.brain.pulse();
+    expect(c.accounts.PAPER?.positions).toBe(0);
+    const why = crash.sql.exec<{ reason: string }>("SELECT reason FROM exits")[0]?.reason;
+    expect(["STOP_BROKER", "STOP_SYNTHETIC"]).toContain(why);
   });
 
   it("target hit → cancels the broker stop, exits with an IOC limit inside the collar", async () => {

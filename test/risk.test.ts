@@ -167,8 +167,38 @@ describe("breakers", () => {
   });
   it("trips RED on daily loss, stop-out streaks, and stays RED while locked", () => {
     expect(at(9_900, { hwmCents: 9_900, dayStartEquityCents: 10_500 }).band).toBe("RED");
-    expect(at(10_000, { stopouts24h: 3 }).band).toBe("RED");
+    const flatten = doctrineWith((x) => {
+      x.breakers.stopout_streak_action = "flatten";
+    });
+    const streak = {
+      equityCents: 10_000,
+      hwmCents: 10_000,
+      dayStartEquityCents: 10_000,
+      stopouts24h: 3,
+      locked: false,
+    };
+    expect(evaluateBreaker(streak, flatten).band).toBe("RED");
+    expect(evaluateBreaker(streak, flatten).paused).toBe(false);
     expect(at(10_000, { locked: true }).band).toBe("RED");
+  });
+  it("ADR-125: with stopout_streak_action: pause, a stop-out streak pauses entries and leaves the band alone", () => {
+    const pause = doctrineWith((x) => {
+      x.breakers.stopout_streak_action = "pause";
+    });
+    const streak = {
+      equityCents: 10_000,
+      hwmCents: 10_000,
+      dayStartEquityCents: 10_000,
+      stopouts24h: 3,
+      locked: false,
+    };
+    const st = evaluateBreaker(streak, pause);
+    expect(st.band).toBe("GREEN");
+    expect(st.paused).toBe(true);
+    expect(st.multiplier).toBe(1);
+    expect(evaluateBreaker({ ...streak, stopouts24h: 2 }, pause).paused).toBe(false);
+    // the drawdown and daily-loss trips are untouched
+    expect(evaluateBreaker({ ...streak, equityCents: 8_900 }, pause).band).toBe("RED");
   });
 });
 

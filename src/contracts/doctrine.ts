@@ -35,6 +35,12 @@ export const DoctrineSchema = z.object({
     red_drawdown: Fraction,
     red_daily_loss: Fraction,
     red_consecutive_stopouts_24h: z.number().int().positive(),
+    /**
+     * ADR-125: what a streak of `red_consecutive_stopouts_24h` stop-outs does. "flatten" = the original RED trip (sell
+     * everything, lock). "pause" = no new entries while the trailing 24 h count stays at or above the threshold; open
+     * positions keep their stops, targets and time limits. The drawdown and daily-loss RED trips are unchanged.
+     */
+    stopout_streak_action: z.enum(["flatten", "pause"]).default("flatten"),
     paper_auto_unlock_hours: z.number().positive(),
     multipliers: z.object({ GREEN: Fraction, YELLOW: Fraction, ORANGE: Fraction, RED: z.literal(0) }),
     /** Audit W3-01: recovery to a better band needs the drawdown this far under its threshold … */
@@ -247,6 +253,14 @@ export const DoctrineSchema = z.object({
           breakeven_at_r: z.number().positive().optional(),
           trail_after_r: z.number().min(0).optional(),
           trail_atr: z.object({ calm: z.number().positive(), stressed: z.number().positive() }).optional(),
+          /**
+           * ADR-125: when the working stop is checked. "pulse" (default) = every pulse, with the broker stop resting at
+           * the same price. "hourly" = once per UTC hour, on the first fresh quote of the hour, so a one-minute wick on
+           * a thin venue does not sell the position; the broker stop then rests `broker_stop_extra_atr` × ATR lower as
+           * the disaster stop (it also triggers at once on any pulse that sees the bid there).
+           */
+          stop_check: z.enum(["pulse", "hourly"]).optional(),
+          broker_stop_extra_atr: z.number().min(0).optional(),
         })
         .optional(),
     }),

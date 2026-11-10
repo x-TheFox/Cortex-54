@@ -1980,7 +1980,7 @@ export class Brain {
         }
       }
       if (!reason && fresh) {
-        if (q.bid <= Number(pos.stop_price)) reason = "STOP_SYNTHETIC";
+        if (this.stopHit(account, pos, q.bid, now)) reason = "STOP_SYNTHETIC";
         else if (q.bid >= Number(pos.target_price) && !(w?.trailing === 1)) {
           // ADR-059 hold-or-harvest: momentum intact → the target becomes a trailing stop instead of a sale
           const h = w
@@ -2121,7 +2121,8 @@ export class Brain {
       // sell while the old one is still cancelling. Small steps move only the synthetic stop (checked every pulse);
       // the broker stop follows in steps of ≥ 0.25 ATR, at breakeven, and when a review tightens.
       const atrNow = this.contract(pos.contract_id)?.atr ?? 0;
-      const brokerStop = Number(live?.stop_price ?? 0);
+      // ADR-125: with a disaster stop the broker order rests `extra` under the working stop; compare like with like
+      const brokerStop = Number(live?.stop_price ?? 0) + this.stopPolicy(pos.contract_id).extra;
       const bigStep = !live || rounded - brokerStop >= 0.25 * atrNow || why !== "TRAIL";
       if (!bigStep) {
         this.journal.append(
@@ -2595,7 +2596,7 @@ export class Brain {
       // is watched by the synthetic stop outside them (shown as SYNTHETIC in the cockpit).
       const wholeShares = !crypto && Number.isInteger(Number(pos.qty)) && Number(pos.qty) >= 1;
       if (!crypto && !wholeShares && !(await broker.clock()).is_open) continue;
-      const stop = Number(pos.stop_price);
+      const stop = this.brokerStopPrice(pos);
       const tick = defaultTick(stop, pos.arena);
       const attempt =
         1 +
@@ -2694,19 +2695,42 @@ export class Brain {
 
   // ------------------------------------------------------------------ breakers
 
+  /** Stop-outs (broker or synthetic) closed in the last 24 h on this account. */
+  private stopouts24h(account: AccountId, now: number): number {
+    return (
+      one<{ n: number }>(
+        this.sql,
+        "SELECT COUNT(*) AS n FROM exits WHERE account = ? AND at > ? AND reason IN ('STOP_BROKER','STOP_SYNTHETIC')",
+        account,
+        now - 86_400_000,
+      )?.n ?? 0
+    );
+  }
+
+  /**
+   * ADR-125: with `breakers.stopout_streak_action: pause`, a streak of stop-outs holds new entries while the trailing
+   * 24 h count stays at or above the threshold. Open positions keep their stops, targets and time limits; nothing is
+   * sold. Returns the reason that refuses an entry, or null.
+   */
+  private stopoutPause(account: AccountId, now: number): string | null {
+    const b = this.d.breakers;
+    if (b.stopout_streak_action !== "pause") return null;
+    const n = this.stopouts24h(account, now);
+    if (n < b.red_consecutive_stopouts_24h) return null;
+    void this.alertOnce(
+      `stopout-pause:${account}:${utcDay(now)}`,
+      `⏸️ ${account}: ${n} positions hit their stops in the last 24 hours, so new trades wait until the streak ages out. Open positions keep their stops and exits.`,
+    );
+    return `${n} stop-outs in 24 h: new entries paused until the streak ages out (open positions keep their stops)`;
+  }
+
   private async applyBreaker(account: AccountId, broker: BrokerApi): Promise<void> {
     const now = this.deps.now();
     const row = this.account(account);
     if (!row) return;
     const eq = this.effectiveEquityCents(row);
     if (eq === null || row.hwm_cents === null) return;
-    const stopouts =
-      one<{ n: number }>(
-        this.sql,
-        "SELECT COUNT(*) AS n FROM exits WHERE account = ? AND at > ? AND reason IN ('STOP_BROKER','STOP_SYNTHETIC')",
-        account,
-        now - 86_400_000,
-      )?.n ?? 0;
+    const stopouts = this.stopouts24h(account, now);
     const raw = evaluateBreaker(
       {
         equityCents: eq,
@@ -3453,6 +3477,39 @@ ${postmortem}`,
     }
   }
 
+  /**
+   * ADR-125: how a position's stop is watched. Default: every pulse, broker stop at the same price. A strategy with
+   * `exits.stop_check: hourly` checks its working stop once per UTC hour (first fresh quote of the hour) and rests the
+   * broker stop `broker_stop_extra_atr` × ATR lower, as the disaster stop.
+   */
+  private stopPolicy(contractId: string): { hourly: boolean; extra: number } {
+    const sid = this.strategyIdOf(contractId);
+    const o = sid ? this.d.strategies.find((s) => s.id === sid)?.exits : undefined;
+    if (o?.stop_check !== "hourly") return { hourly: false, extra: 0 };
+    const atr = this.contract(contractId)?.atr ?? 0;
+    return { hourly: true, extra: Math.max(0, (o.broker_stop_extra_atr ?? 0) * atr) };
+  }
+
+  /** The price the broker-side stop rests at: the working stop, or the disaster stop below it (ADR-125). */
+  private brokerStopPrice(pos: PositionRow): number {
+    const stop = Number(pos.stop_price);
+    const { extra } = this.stopPolicy(pos.contract_id);
+    return extra > 0 ? Math.max(stop - extra, stop * 0.5) : stop;
+  }
+
+  /** Whether the synthetic stop fires on this quote (ADR-125: hourly positions are checked once per UTC hour). */
+  private stopHit(account: AccountId, pos: PositionRow, bid: number, now: number): boolean {
+    const stop = Number(pos.stop_price);
+    const policy = this.stopPolicy(pos.contract_id);
+    if (!policy.hourly) return bid <= stop;
+    if (bid <= this.brokerStopPrice(pos)) return true; // at the disaster stop: out at once
+    const key = `stop_hour:${account}:${pos.symbol}`;
+    const hour = String(Math.floor(now / 3_600_000));
+    if (getKV(this.sql, key) === hour) return false;
+    setKV(this.sql, key, hour, now);
+    return bid <= stop;
+  }
+
   /** ADR-106: doctrine exits with the position's strategy override merged on top. */
   private exitCfgFor(contractId: string): Doctrine["exits"] {
     const sid = this.strategyIdOf(contractId);
@@ -3873,6 +3930,8 @@ ${postmortem}`,
     contract: DecisionContract,
     now: number,
   ): Promise<string | null> {
+    const paused = this.stopoutPause(account, now);
+    if (paused) return paused;
     if (contract.arena === "EQUITIES") {
       const asOf = Number(getKV(this.sql, "earnings_as_of") ?? 0);
       if (now - asOf > EARNINGS_CALENDAR_MAX_AGE_MS) return "earnings calendar stale (fail closed)";
@@ -6378,7 +6437,7 @@ ${postmortem}`,
       );
       void this.alertOnce(
         `strategy-min:${contract.strategy_id}:${account}:${utcDay(now)}`,
-        `ℹ️ ${account}: crypto breakout trades start at $${min}. With $${(eq / 100).toFixed(2)}, the broker's $10 crypto minimum would risk more than your per-trade cap, so the robot waits; stock strategies keep trading.`,
+        `ℹ️ ${account}: rule-based crypto trades start at $${min}. With $${(eq / 100).toFixed(2)}, the broker's $10 crypto minimum would risk more than your per-trade cap, so the robot waits; stock trades are not affected.`,
       );
       return false;
     }

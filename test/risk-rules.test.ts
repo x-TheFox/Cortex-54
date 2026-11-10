@@ -14,6 +14,7 @@ import { doctrineWith, shippedDoctrine } from "./helpers.ts";
  */
 const PIN: Record<number, string> = {
   2: "95f07bd8b1223371a70ff5b8c6feab1cccfe78bba2e4f15b1a66c4b751090fcc",
+  3: "8ddd1379df32b4768dd9156e484db9b76dde66c49d946a990fe8c7eab0d0c01b", // ADR-125
 };
 
 describe("ADR-117 risk rules version", () => {
@@ -36,6 +37,7 @@ describe("ADR-117 risk rules version", () => {
     expect(ratifiedRulesVersion(null)).toBeNull();
     expect(ratifiedRulesVersion(JSON.stringify({ stop: 3 }))).toBe(1);
     expect(ratifiedRulesVersion(JSON.stringify({ stop: 3, rules: 2 }))).toBe(2);
+    expect(ratifiedRulesVersion(JSON.stringify({ stop: 3, rules: 3 }))).toBe(3);
     expect(ratifiedRulesVersion("not json")).toBe(1);
   });
 });
