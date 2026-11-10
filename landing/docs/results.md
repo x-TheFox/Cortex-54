@@ -13,8 +13,10 @@ behind it, so you can judge it yourself.
   2025: about 35% a year).
 - **Prices:** hourly crypto prices and daily US stock prices (adjusted for splits and dividends), replayed hour by hour.
   For stocks, each trading day is replayed as open → low or high → close, so stop orders trigger on the day's real range.
-- **Costs:** trading fees, the bid/ask spread and slippage are charged on every fill. Limit orders fill only at their
-  limit price.
+- **Costs:** charged on every fill. Crypto pays Alpaca's fee (%%FEE_CRYPTO_MAKER%% for a resting order, %%FEE_CRYPTO_TAKER%%
+  when it takes the price) plus %%SLIP_CRYPTO_BPS%% basis points of slippage; stocks pay no commission, the regulatory
+  sell fee and %%SLIP_EQUITY_BPS%% basis points of slippage. Every trade also crosses the bid/ask spread. Limit orders fill
+  only at their limit price.
 - **Earnings:** stocks are not bought in the 72 hours before an earnings report, and are sold before one. In the replay,
   earnings days were estimated from each stock's largest overnight gap in a quarter beyond the whole market's move that
   day (so a market-wide crash day is never mistaken for an earnings day).

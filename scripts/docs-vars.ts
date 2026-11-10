@@ -47,5 +47,10 @@ export function docsVars(d = DOCTRINE): Record<string, string> {
     B_RED: pct(b.red_drawdown),
     B_RED_DAILY: pct(b.red_daily_loss),
     B_YELLOW_SIZE: pct(b.multipliers.YELLOW),
+    // JP-P4.4: the costs every replayed fill pays, from the same fee model the app uses
+    FEE_CRYPTO_MAKER: `${(d.fees.crypto_maker * 100).toFixed(2)}%`,
+    FEE_CRYPTO_TAKER: `${(d.fees.crypto_taker * 100).toFixed(2)}%`,
+    SLIP_CRYPTO_BPS: String(d.fees.paper_slippage_bps.CRYPTO),
+    SLIP_EQUITY_BPS: String(d.fees.paper_slippage_bps.EQUITIES),
   };
 }
