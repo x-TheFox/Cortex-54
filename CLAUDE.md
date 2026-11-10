@@ -149,9 +149,14 @@ Moved to `docs/VERIFIED_FACTS.md` (checked 2026-10-22). Re-verify anything older
 - Breakers (drawdown from high-water mark): Green <3% (×1.0), Yellow 3–6% (×0.5), Orange 6–10% (reduce-only),
   Red ≥10% or daily loss ≥5% (flatten + lock, operator postmortem to unlock).
 - **No human approves trades, on either account (ADR-024).** PAPER is fully autonomous from day one (Stop 2).
-  LIVE is **dormant (Stop 0)** until: all roadmap phases (0–6) are built, the fully autonomous PAPER account has run
-  ≥30 days and passed the graduation gate *with modeled fees*, a live kill drill passes, and the operator ratifies
-  `LIVE Stop 0 → 3`. Then LIVE runs autonomously. Valid dial stops: PAPER {0, 2, 4}; LIVE {0, 3, 4}.
+  LIVE is **dormant (Stop 0)** until its owner ratifies it (`RATIFY` on a fresh sign-in, confirmed again 10 min–24 h
+  later). The graduation gate (≥30 days of autonomous PAPER passing the gate *with modeled fees*, a live kill drill) is
+  shown before ratifying as **advice, not a block** (ADR-083); on the publisher's own deployment the operator still
+  follows it. A risk-changing update holds LIVE entries until the owner ratifies the new rules (ADR-117). Then LIVE
+  runs autonomously. Valid dial stops: PAPER {0, 2, 4}; LIVE {0, 3, 4}.
+- **Account size (ADR-107/112/119).** $54 is the worked example, not a limit: an adopted account starts on the rung for
+  its size and moves up only when the owner approves a passed gate. Crypto needs at least $250 (below that the broker's
+  $10 crypto minimum breaks the per-trade risk cap), so smaller accounts trade stocks only.
 - PAPER self-heals: auto-cleared entry blocks once a condition resolves; RED auto-unlocks after 24 h once flat
   (ADR-025). LIVE never self-unlocks from RED.
 - Paper and live run the **same contract**; divergence (slippage, fills, fees) is a first-class metric.
@@ -208,7 +213,7 @@ local/                    cortexd local mode + `cortex` CLI (ADR-064/065): runti
                           deploy, runner, memory packs, settings backend + live reload (settings.ts), agent-prompt.ts,
                           keychain, encrypted backups, licences (keychain.ts, backup.ts, license.ts — ADR-076/077)
 landing/                  the product's landing page (ADR-084/090): static vanilla TS + GSAP/Lenis, numbers printed from config/
-                          at build time, demo cockpit at /demo/; getsavant.pro on Vercel (`pnpm deploy:landing`). Notes: landing/CLAUDE.md
+                          at build time, demo cockpit at /demo/; getsavant.pro on Cloudflare (workers/site, `pnpm deploy:site`, ADR-121). Notes: landing/CLAUDE.md
 workers/license/          Whop licence-key server (ADR-086): machine-bound Ed25519 tokens (`pnpm deploy:license`)
 workers/downloads/        permanent download links to the newest installers (ADR-094, `pnpm deploy:downloads`)
 desktop/                  Tauri v2 app (ADR-066): src-tauri/ shell; bundles dist/cortexd + an official Node runtime
