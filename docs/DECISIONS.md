@@ -1700,3 +1700,49 @@ exactly as they are; nothing is deleted. Customers' apps run research locally (A
 release workflow keep running on push/dispatch.
 **Rollback.** Restore the `schedule:` blocks and remove `BATCH_DISPATCH` from `wrangler.jsonc`.
 
+
+## ADR-125 — Engine round: honest fills, Growth-as-Standard tested, the trend core becomes the default (2026-11-10)
+*Operator brief "improve the trading engine" (release/engine). Everything below is a historical simulation at $1,000,
+fees and slippage net, measured with the fill model as it stands (SAV-ENG-002 in effect). Tuning window 2018-01-01 →
+2022-12-31; held-out 2023-01-31 → 2025-06-30; post-cutoff 2026-07-01 → 2026-11-02. Crypto bars are Binance's unless a
+row says Alpaca (W5-D-001: only Alpaca rows may be published). DSR = deflated Sharpe at the variant count of the day.*
+
+### Phase 1 — is Growth the better Standard? No.
+**Question.** Promote the shipped Growth preset to the default profile if it is the better engine.
+**Measured** (shipped doctrine at dd07a54, real-Brain replay, `.lab/runs/brain-p1*`):
+
+| Tuning 2018–22 | CAGR | Max DD | Calmar | Sharpe | DSR | Worst day | CVaR95 | RED locks |
+|---|---|---|---|---|---|---|---|---|
+| Standard | +0.99% | 18.93% | 0.05 | 0.16 | 0.02 | −2.89% | −1.15% | 16 |
+| Growth | +5.62% | 20.82% | 0.27 | 0.54 | 0.10 | −4.28% | −1.45% | 13 |
+| Aggressive | +6.46% | 41.25% | 0.16 | 0.41 | 0.06 | −10.11% | −2.54% | 23 |
+| Standard, `--fills strictA` | −0.82% | 20.43% | −0.04 | −0.06 | 0.01 | −2.95% | −1.19% | 16 |
+| Growth, `--fills strictA` | +1.51% | 27.49% | 0.05 | 0.19 | 0.02 | −4.32% | −1.49% | 14 |
+| Standard, `--stocklist 2018` | +0.65% | 15.71% | 0.04 | 0.12 | 0.01 | −3.19% | −1.10% | 15 |
+| Growth, `--stocklist 2018` | +2.76% | 19.43% | 0.14 | 0.32 | 0.04 | −4.23% | −1.38% | 13 |
+| Standard, `--bars raw` | +1.28% | 19.46% | 0.07 | 0.20 | 0.02 | −2.85% | −1.12% | 16 |
+| Growth, `--bars raw` | +4.12% | 26.23% | 0.16 | 0.42 | 0.06 | −4.27% | −1.43% | 12 |
+
+| Held-out and post-cutoff (first of two looks) | CAGR | Max DD | Calmar | Sharpe | DSR |
+|---|---|---|---|---|---|
+| Standard, held-out | +11.54% | 8.22% | 1.40 | 1.22 | 0.57 |
+| Growth, held-out | +13.87% | 11.54% | 1.20 | 1.13 | 0.52 |
+| Aggressive, held-out | +21.71% | 16.88% | 1.29 | 1.03 | 0.46 |
+| Standard, held-out, Alpaca crypto bars | +3.94% | 9.35% | 0.42 | 0.51 | 0.18 |
+| Growth, held-out, Alpaca crypto bars | +5.75% | 9.71% | 0.59 | 0.59 | 0.21 |
+| Aggressive, held-out, Alpaca crypto bars | −2.31% | 20.80% | −0.11 | −0.03 | 0.04 |
+| Standard / Growth / Aggressive, post-cutoff (annualised) | +6.81% / +12.74% / −4.85% | 4.30% / 4.55% / 10.86% | 1.58 / 2.80 / −0.45 | | |
+| Same, Alpaca crypto bars | −2.42% / −3.32% / −5.62% | 4.29% / 5.20% / 6.51% | negative | | |
+
+**Floor** (`floor.py`, Growth against shipped Standard; the limits are Standard's and Growth's alike, 12% / −6% /
+−2.5%): tuning FAIL for both (drawdown 20.8% and 18.9% over the 12% limit, Calmar 0.3 and 0.1 under 1.0); held-out
+Growth PASS on Binance bars, FAIL on Alpaca bars (Calmar 0.6, DSR 0.21). No limit was changed.
+**Verdict.** Growth is not promoted. It earns more than Standard on the tuning years (+5.6% against +1.0%) but with a
+bigger drop, its Calmar is 0.27, and under strict fills it falls to +1.5% with a 27.5% drop. On the held-out years
+Standard has the better Calmar (1.40 against 1.20). Raising risk scaled return and drawdown together, as expected; the
+shipped strategies do not have enough edge under honest fills for any sizing to pass the floor. Three things to carry
+into Phase 2: (1) every RED lock in every run is the "3 stop-outs in 24 h" trip, and each lock re-baselines the
+high-water mark, which is how an engine with a 10% RED line shows a 19–41% drop; (2) the stock pullback loses money in
+seven of the eight Standard/Growth tuning runs (its broker stops alone cost $800–$920 in the two plain runs); (3) the crypto breakout's profit on the
+held-out years disappears on Alpaca's own bars (+$164 → +$2 for Standard), so the published numbers were resting on
+the Binance series.
