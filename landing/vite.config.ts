@@ -253,6 +253,22 @@ function fromConfig(): Plugin {
 }
 
 /** Strict CSP as a meta tag in the built page only (the dev server injects inline HMR code). */
+/** JP-P6: preload the headline font (Newsreader, latin) so the hero headline doesn't wait on slow networks. */
+function preloadHeadlineFont(): Plugin {
+  return {
+    name: "preload-headline-font",
+    apply: "build",
+    transformIndexHtml(html, ctx) {
+      const file = Object.keys(ctx.bundle ?? {}).find((f) => /newsreader-latin-wght-normal.*\.woff2$/.test(f));
+      if (!file) return html;
+      return html.replace(
+        "</head>",
+        `    <link rel="preload" as="font" type="font/woff2" href="/${file}" crossorigin>\n  </head>`,
+      );
+    },
+  };
+}
+
 function csp(): Plugin {
   const policy = [
     "default-src 'none'",
@@ -287,7 +303,7 @@ const HUB_PROXY = {
 export default defineConfig({
   root,
   base: "./",
-  plugins: [fromConfig(), csp()],
+  plugins: [fromConfig(), csp(), preloadHeadlineFont()],
   // /hub mirrors the vercel.json rewrite to the community hub (ADR-095), so the community pages work locally too
   server: { port: 5175, strictPort: true, proxy: { "/hub": HUB_PROXY } },
   // AUDIT FX-03: SAVANT_API_PROXY=http://127.0.0.1:8791 sends /api to a local licence server (production: vercel.json)

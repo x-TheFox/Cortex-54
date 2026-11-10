@@ -37,6 +37,15 @@ open stock positions keep their stops at the broker; nothing new opens.
 **Falling markets.** Savant can't sell short. When markets fall it mostly waits in cash, and open trades keep their
 stops.
 
+## Where it works
+
+Savant trades through **Alpaca**. Alpaca decides who can open an account and which assets each country, or each US
+state, may trade (crypto isn't available everywhere). Check on alpaca.markets that you can open the account you want
+before you buy. A free Alpaca **paper** account (pretend money, real prices) works for practice, and the demo needs no
+account at all. US stock hours are New York time, so in Europe they fall in the afternoon and evening, and in India
+in the evening and night; Savant handles the times for you. Check that automated trading is legal and suitable for you
+where you live.
+
 ## How big each trade is
 
 Trade size comes from plain code, never from an AI model. It depends on the account's size tier: as the account grows,
