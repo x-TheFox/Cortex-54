@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { shouldAutoKeychain } from "../local/keychain.ts";
 import { install, plan, uninstall } from "../local/service.ts";
+import { doctrineViolations } from "../src/contracts/doctrine.ts";
 import { Brain } from "../src/cortex/Brain.ts";
 import { HOT_SCHEMA } from "../src/cortex/hot-schema.ts";
 import { readiness } from "../src/cortex/readiness.ts";
@@ -147,4 +148,52 @@ describe("F-130 the LIVE gate is advice, not a block (ADR-083)", () => {
     now += 11 * 60_000;
     expect(brain.setDial("LIVE", 3, "owner", true)).toMatch(/Stop 3/);
   });
+});
+
+describe("F-002 doctrine can only tighten the constitution", () => {
+  const loosen: [string, (d: typeof doctrine, h: typeof constitution.hard_limits) => void][] = [
+    [
+      "max_positions",
+      (d, h) => {
+        if (d.rungs.R1) d.rungs.R1.max_positions = h.max_concurrent_positions + 1;
+      },
+    ],
+    [
+      "red_daily_loss",
+      (d, h) => {
+        d.breakers.red_daily_loss = h.max_daily_loss_pct + 0.01;
+      },
+    ],
+    [
+      "red_drawdown",
+      (d, h) => {
+        d.breakers.red_drawdown = h.red_breaker_max_drawdown_pct + 0.01;
+      },
+    ],
+    [
+      "unlock hours",
+      (d, h) => {
+        d.breakers.paper_auto_unlock_hours = h.paper_red_auto_unlock_min_hours - 1;
+      },
+    ],
+    [
+      "ATR multiple",
+      (d, h) => {
+        d.sizing.min_stop_atr_multiple = h.min_stop_atr_multiple - 0.1;
+      },
+    ],
+    [
+      "hard-stop fraction",
+      (d, h) => {
+        d.budgets.hard_stop_fraction = h.free_tier_hard_stop_fraction + 0.01;
+      },
+    ],
+  ];
+  for (const [name, f] of loosen)
+    it(`loosening ${name} fails the build gate`, () => {
+      const d = structuredClone(doctrine);
+      f(d, constitution.hard_limits);
+      expect(doctrineViolations(d, constitution).length).toBeGreaterThan(0);
+    });
+  it("the shipped doctrine passes", () => expect(doctrineViolations(doctrine, constitution)).toEqual([]));
 });

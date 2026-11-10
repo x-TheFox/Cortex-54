@@ -746,7 +746,10 @@ describe("autonomy policy (ADR-024/025)", () => {
     expect(locked("PAPER")).toBe(true);
     expect(locked("LIVE")).toBe(true);
 
-    t.advance(doctrine.breakers.paper_auto_unlock_hours * HOUR);
+    t.advance(doctrine.breakers.paper_auto_unlock_hours * HOUR - 10 * 60_000);
+    await t.brain.pulse();
+    expect(locked("PAPER")).toBe(true); // F-012: not before the cooldown
+    t.advance(10 * 60_000);
     await t.brain.pulse();
     expect(locked("PAPER")).toBe(false);
     expect(t.brain.status().accounts.find((x) => x.account === "PAPER")?.mode).toBe("NORMAL");
@@ -2966,6 +2969,33 @@ describe("exit-path liveness (audit BL-4, F-A1-01…04)", () => {
     );
     await t.brain.pulse();
     expect(t.paper.calls).toContain(`cancel:${o.id}`);
+  });
+
+  it("RULE-256: a resting entry is cancelled after N unfilled pulses and is not re-pegged", async () => {
+    const t = setup();
+    t.market.set("NVDA", 100, 100.05);
+    const o = await t.paper.submitOrder({
+      symbol: "NVDA",
+      side: "buy",
+      type: "limit",
+      time_in_force: "day",
+      qty: "0.1",
+      limit_price: "90",
+      client_order_id: "c54-P-centry01-E-1",
+    });
+    t.sql.exec(
+      `INSERT INTO orders (client_order_id, account, contract_id, role, attempt, broker_order_id, state, side, symbol,
+         arena, order_type, tif, qty, limit_price, pulses_unfilled, created_at, updated_at)
+         VALUES ('c54-P-centry01-E-1','PAPER','c-entry1','ENTRY',1,?,'new','buy','NVDA','EQUITIES','limit','day','0.1',
+         '90', ?, ?, ?)`,
+      o.id,
+      doctrine.execution.max_unfilled_pulses - 1,
+      T0,
+      T0,
+    );
+    await t.brain.pulse();
+    expect(t.paper.calls).toContain(`cancel:${o.id}`);
+    expect(t.paper.calls.some((c) => c.includes("c54-P-centry01-E-2"))).toBe(false);
   });
 });
 

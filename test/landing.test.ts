@@ -99,3 +99,53 @@ describe("simulated results on the site (SAV-MKT-002)", () => {
     expect(hero).not.toMatch(/\d+(\.\d+)?\s?%\s*(a year|\/yr|annual|CAGR|returns?)/i);
   });
 });
+
+describe("finish pass: site details the audit found untested", () => {
+  const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+
+  it("F-065: monthly $35, yearly $299, a 7-day trial, each with its own checkout link", async () => {
+    const { PLANS, TRIAL_DAYS } = await import("../landing/checkout.ts");
+    expect([PLANS.monthly.price, PLANS.yearly.price, TRIAL_DAYS]).toEqual(["$35", "$299", 7]);
+    expect(new Set([PLANS.monthly.url, PLANS.yearly.url, PLANS.demo.url]).size).toBe(3);
+    for (const p of [PLANS.monthly, PLANS.yearly])
+      expect(p.url).toMatch(/^https:\/\/whop\.com\/checkout\/plan_/);
+    expect(html).toContain("%%PRICE_YEARLY%%");
+  });
+
+  it("F-121: JSON-LD parses, names EdenCORP as the company and carries both prices; robots and sitemap agree", async () => {
+    const { jsonLd } = await import("../landing/seo.ts");
+    const ld = JSON.parse(jsonLd().replace(/^<script[^>]*>|<\/script>$/g, "")) as {
+      "@graph": { "@type": string; name: string; offers?: { price: string }[] }[];
+    };
+    const g = ld["@graph"];
+    expect(g.find((x) => x["@type"] === "Organization")?.name).toBe("EdenCORP");
+    expect(g.find((x) => x["@type"] === "SoftwareApplication")?.name).toBe("Savant");
+    expect(g.find((x) => x["@type"] === "Product")?.offers?.map((o) => o.price)).toEqual(["35", "299", "0"]);
+    for (const tag of ["og:title", "og:description", "og:image", "og:url"]) expect(html).toContain(tag);
+    const robots = read("landing/public/robots.txt");
+    expect(robots).toContain("Sitemap: https://getsavant.pro/sitemap.xml");
+    for (const p of ["/welcome/", "/account/", "/activate/"]) expect(robots).toContain(`Disallow: ${p}`);
+    const locs = [...read("landing/public/sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      (m) => m[1] ?? "",
+    );
+    expect(locs.length).toBeGreaterThan(5);
+    expect(locs.every((l) => l.startsWith("https://getsavant.pro/"))).toBe(true);
+    expect(locs.some((l) => /^https:\/\/getsavant\.pro\/(welcome|account|activate)\//.test(l))).toBe(false);
+  });
+
+  it("F-066: the welcome page gives the three steps and starts in the keyless demo", () => {
+    const w = read("landing/welcome/index.html")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ");
+    expect(w).toContain("Three steps and it's running.");
+    expect(w).toMatch(/keyless demo/);
+    expect(read("landing/welcome/index.html")).toContain('name="robots" content="noindex');
+  });
+
+  it("F-068: the refund policy says one trial per customer, 14 days from any charge, and how a pending charge settles", () => {
+    const r = read("docs/legal/refunds.md");
+    expect(r).toContain("one trial per customer");
+    expect(r).toMatch(/within \*\*14 days of any charge\*\*/);
+    expect(r).toMatch(/refund follows when it settles/);
+  });
+});

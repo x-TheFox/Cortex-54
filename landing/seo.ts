@@ -49,12 +49,12 @@ const amount = (p: string) => p.replace(/[^0-9.]/g, "");
 
 /** JSON-LD for the home page: Organization, WebSite, SoftwareApplication, Product with offers, and FAQPage. */
 export function jsonLd(): string {
+  // Savant is a product; the company behind it is EdenCORP (ADR-120).
   const org = {
     "@type": "Organization",
     "@id": `${SITE}/#org`,
-    name: "Savant",
-    url: `${SITE}/`,
-    logo: `${SITE}/favicon.svg`,
+    name: "EdenCORP",
+    url: "https://edencorp.org/",
   };
   const offers = [
     {
@@ -117,7 +117,8 @@ export function jsonLd(): string {
       "@id": `${SITE}/#product`,
       name: "Savant",
       description,
-      brand: { "@id": `${SITE}/#org` },
+      brand: { "@type": "Brand", name: "Savant", logo: `${SITE}/favicon.svg` },
+      manufacturer: { "@id": `${SITE}/#org` },
       image: `${SITE}/og.png`,
       offers,
     },
