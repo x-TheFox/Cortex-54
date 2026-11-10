@@ -41,4 +41,18 @@ describe("model drift canary (ADR-070)", () => {
     expect(by("nim").every((x) => !x.ok)).toBe(true);
     expect(by("openrouter")).toEqual([]);
   });
+
+  it("F-081: records each call's latency from the clock it is given", async () => {
+    let t = 1_000;
+    const slow: LlmProvider = {
+      complete: async () => {
+        t += 2_500;
+        return { text: "{}", model: "m", provider: "gemini" } as never;
+      },
+    };
+    const hops = hopsOf(doctrine).filter((h) => h.provider === "gemini");
+    const r = await runCanary({ gemini: slow }, hops, Date.now(), () => t);
+    expect(r.results.length).toBeGreaterThan(0);
+    for (const x of r.results) expect(x.ms).toBe(2_500);
+  });
 });

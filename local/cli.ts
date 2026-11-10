@@ -284,6 +284,9 @@ async function start(home: string, first: LocalConfig, minutes?: number): Promis
       await c.stop().catch(() => undefined);
       wipeHome(home);
       console.log("[reset] Savant was reset on this computer.");
+      // RULE-408: the background service goes too. Its unit file first: if this process is that service,
+      // stopping it ends us, and nothing may be left behind to start it again.
+      removeService(home, true);
       process.exit(0);
     },
     // ADR-071: apply saved settings in-process (same port, same login session secret)
@@ -831,15 +834,7 @@ async function main(): Promise<void> {
         throw new Error("this deletes every setting, key and journal in the Savant home: add --yes");
       if (await running(home))
         throw new Error("Savant is running: quit the app first (or use Settings → Reset)");
-      const self = process.argv[1] ?? "";
-      const argv = self.endsWith(".mjs")
-        ? [process.execPath, self, "start"]
-        : [process.execPath, "--import", "tsx", join(ROOT, "local", "cli.ts"), "start"];
-      try {
-        uninstall(plan(process.platform, argv, { CORTEX_HOME: home }));
-      } catch {
-        /* no service installed */
-      }
+      removeService(home);
       wipeHome(home);
       return out(`Reset: ${home} deleted.`, { ok: true });
     }
@@ -851,6 +846,21 @@ async function main(): Promise<void> {
       console.log(
         "savant setup | doctor | start | demo | link | report [--metadata-only] [--note …] [--email …] [--yes] | support | llm list|add|remove|models|prefs | backup | restore | keychain | license install | reset | service install|uninstall|print | kill | rearm | keys | hub | memory | deploy | runner   (--json for machine output)",
       );
+  }
+}
+
+/** Remove the background service for this home, if one is installed (reset). */
+function removeService(home: string, fileFirst = false): void {
+  const self = process.argv[1] ?? "";
+  const argv = self.endsWith(".mjs")
+    ? [process.execPath, self, "start"]
+    : [process.execPath, "--import", "tsx", join(ROOT, "local", "cli.ts"), "start"];
+  try {
+    const p = plan(process.platform, argv, { CORTEX_HOME: home });
+    if (fileFirst && p.file) rmSync(p.file, { force: true });
+    if (!p.file || existsSync(p.file) || fileFirst) uninstall(p);
+  } catch {
+    /* no service installed */
   }
 }
 
