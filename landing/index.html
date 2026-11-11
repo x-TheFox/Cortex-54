@@ -678,36 +678,35 @@
           </li>
         </ol>
 
-        <div class="plans" id="pricing">
-          <p class="plans-edition">%%EDITION%% · launch pricing</p>
-          <h3 class="plans-title">Three plans, every platform. <em>Start with %%TRIAL_DAYS%% days free.</em></h3>
-          <p class="plans-lede">
-            You're early. This is the %%EDITION%%: Savant has just launched, and there will be rough edges while we
-            smooth them out. Founders get a direct line to us and fixes shipped fast.
-          </p>
-          <p class="plans-lock">
-            <b>Founder pricing is for the first %%FOUNDER_SEATS%% seats of each plan, and then it's yours for good.</b> When a
-            plan's founder seats are gone, new customers pay the general-release price shown on its card; founders keep the
-            price they joined at for as long as their subscription stays active.
-          </p>
+        <div class="plans" id="pricing" data-billing="yearly">
+          <div class="plans-head">
+            <p class="plans-edition">%%EDITION%% · %%FOUNDER_SEATS%% seats per plan</p>
+            <h3 class="plans-title">Put the engine to work. <em>Start with %%TRIAL_DAYS%% days free.</em></h3>
+            <p class="plans-lede">
+              Every plan runs the full app on your own computer, Mac, Windows or Linux, with every update included.
+              Founding members lock in launch pricing for as long as they stay subscribed, get a direct line to the
+              people who build it, and shape what ships next.
+            </p>
+            <div class="billing" role="radiogroup" aria-label="Billing period">
+              <label><input type="radio" name="billing" value="monthly" data-billing-pick /> <span>Monthly</span></label>
+              <label><input type="radio" name="billing" value="yearly" data-billing-pick checked /> <span>Yearly <b>2 months free</b></span></label>
+            </div>
+          </div>
           <div class="plans-grid" id="get">
-            <article class="plan" data-reveal>
-              <p class="plan-name">Demo</p>
-              <p class="plan-price">Free</p>
-              <p>The full app on simulated money and live crypto prices. No broker account, no card, no sign-up.</p>
-              <a class="btn btn-line" href="/docs/install/">Download the demo</a>
-            </article>
             %%PLAN_CARDS%%
+          </div>
+          <div class="plan-demo">
+            <p><b>Not ready to commit?</b> The full app runs free on simulated money and live crypto prices. No card, no
+              sign-up.</p>
+            <a class="btn btn-line" href="/docs/install/">Download the free demo</a>
+            <button class="linklike" type="button" data-demo-open>or try it in your browser</button>
           </div>
           <p class="fine get-fine">
             Checkout and payments are handled by Whop; your plan, computers and downloads live in
-            <a href="/account/">your account</a> here. You aren't charged during the trial
-            (one trial per customer); cancel before it ends and you pay nothing. A full refund of any charge within 14 days of that charge, no questions asked
-            (<a href="./legal/refunds.html">refund policy</a>). Prices in USD. Sales tax, VAT or GST is added at checkout where your country requires it.
-          </p>
-          <p class="fine get-fine">
-            <a href="%%CHECKOUT_HREF%%" data-checkout>All plans on Whop</a> ·
-            <button class="linklike" type="button" data-demo-open>Try the browser demo first</button>
+            <a href="/account/">your account</a>. You aren't charged during the trial (one per customer); cancel before
+            it ends and you pay nothing. Any charge can be refunded in full within 14 days, no questions asked
+            (<a href="./legal/refunds.html">refund policy</a>). Prices in USD; sales tax, VAT or GST is added at checkout
+            where your country requires it. <a href="%%CHECKOUT_HREF%%" data-checkout>See every plan on Whop</a>.
           </p>
         </div>
         %%CHECKOUT_NOTE%%

@@ -240,50 +240,72 @@ describe("ADR-126 v3 tokens keep every v2 protection", () => {
 });
 
 describe("ADR-126 the site's price switch", () => {
-  /** a tiny stand-in for the plan cards: elements with dataset, textContent and href */
-  type El = { dataset: Record<string, string>; textContent: string; href?: string | undefined };
-  const el = (dataset: Record<string, string>, text = "", href?: string): El => ({
+  /** a tiny stand-in for a plan card: the elements applySeats touches */
+  type El = {
+    dataset: Record<string, string>;
+    textContent: string;
+    href?: string | undefined;
+    hidden?: boolean;
+    style: { width?: string };
+  };
+  const el = (dataset: Record<string, string> = {}, text = "", href?: string): El => ({
     dataset,
     textContent: text,
     href,
+    style: {},
   });
-  const card = (tier: string, founder: string, retail: string) => {
-    const amount = el({ founderPrice: founder, retailPrice: retail }, founder);
-    const link = el({ founderHref: `f-${tier}`, retailHref: `r-${tier}` }, "Start", `f-${tier}`);
-    const seats = el({}, "First 50 seats only.");
-    const edition = el({}, "Founder price");
+  const card = (tier: string, founder: [string, string], retail: [string, string]) => {
+    const amounts = founder.map((f, i) => el({ founderPrice: f, retailPrice: retail[i] as string }, f));
+    const links = [
+      el({ founderHref: `fm-${tier}`, retailHref: `rm-${tier}` }, "Start", `fm-${tier}`),
+      el({ founderHref: `fy-${tier}`, retailHref: `ry-${tier}` }, "Start", `fy-${tier}`),
+    ];
+    const strikes = [el(), el()];
+    const seats = el();
+    const fill = el();
+    const text = el({}, "First 50 seats at this price");
+    const edition = el({}, "· Founder price");
+    const one: Record<string, El> = {
+      "[data-seats]": seats,
+      "[data-seat-fill]": fill,
+      "[data-seat-text]": text,
+      "[data-edition]": edition,
+    };
+    const all: Record<string, El[]> = {
+      "[data-retail-price]": amounts,
+      "[data-retail-href]": links,
+      "[data-strike]": strikes,
+    };
     return {
-      amount,
-      link,
+      amounts,
+      links,
+      strikes,
       seats,
+      fill,
+      text,
       edition,
-      node: {
-        querySelector: (q: string) =>
-          q === "[data-seats]" ? seats : q === "[data-edition]" ? edition : null,
-        querySelectorAll: (q: string) =>
-          q === "[data-retail-price]" ? [amount] : q === "[data-retail-href]" ? [link] : [],
-      },
+      node: { querySelector: (q: string) => one[q] ?? null, querySelectorAll: (q: string) => all[q] ?? [] },
     };
   };
 
-  it("a sold-out tier shows the general-release price and links; an open tier keeps founder prices", async () => {
+  it("a sold-out tier switches both billing periods to general-release prices and links; an open tier shows its seats", async () => {
     const { applySeats } = await import("../landing/src/seats.ts");
-    const std = card("standard", "$49", "$99");
-    const gro = card("growth", "$89", "$179");
+    const std = card("standard", ["$49", "$470"], ["$99", "$950"]);
+    const gro = card("growth", ["$89", "$850"], ["$179", "$1,720"]);
     const root = {
       querySelector: (q: string) =>
         q === '[data-tier="standard"]' ? std.node : q === '[data-tier="growth"]' ? gro.node : null,
     };
     applySeats(root as never, [
       { tier: "standard", cap: 50, left: 0, open: false },
-      { tier: "growth", cap: 50, left: 3, open: true },
+      { tier: "growth", cap: 50, left: 12, open: true },
     ]);
-    expect([std.amount.textContent, std.link.href, std.edition.textContent]).toEqual([
-      "$99",
-      "r-standard",
-      "General release",
-    ]);
-    expect([gro.amount.textContent, gro.link.href]).toEqual(["$89", "f-growth"]);
-    expect(gro.seats.textContent).toMatch(/^3 founder seats left\./);
+    expect(std.amounts.map((a) => a.textContent)).toEqual(["$99", "$950"]);
+    expect(std.links.map((a) => a.href)).toEqual(["rm-standard", "ry-standard"]);
+    expect(std.strikes.every((x) => x.hidden)).toBe(true);
+    expect(std.seats.hidden).toBe(true);
+    expect(gro.amounts.map((a) => a.textContent)).toEqual(["$89", "$850"]);
+    expect(gro.text.textContent).toBe("12 of 50 founder seats left at this price");
+    expect(gro.fill.style.width).toBe("24%");
   });
 });

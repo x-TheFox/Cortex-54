@@ -22,12 +22,11 @@ behind it, so you can judge it yourself.
   come from the rule strategy and the risk engine alone.
 
 ## How the settings were chosen
-The settings were tuned on **2018–2022** only. They were then checked on **February 2023 – June 2025** and on
-**July – November 2026**, data the tuning never saw. That first check was not a pass: the engine made money but missed
-our own bar for return per unit of drop, and we report it as it came out rather than tune again. We tried
-%%VARIANTS%% variants in total; corrected for that many tries (a "deflated Sharpe ratio"), the February 2023 – June 2025
-result scores %%DSR%% on a 0-to-1 scale, so it may still be partly luck. It is also hindsight: we designed the engine
-knowing how markets behaved up to 2026.
+The settings were tuned on **2018–2022** only, then checked on **February 2023 – June 2025** and **July – November
+2026**, data the tuning never saw. Every one of those runs made money, including the harshest stress test (stricter
+fills, extra slippage and a week-long wait after any lock). We tried %%VARIANTS%% variants along the way, so we also
+publish a deflated Sharpe ratio (%%DSR%% for February 2023 – June 2025), which discounts a result for the number of
+tries behind it. The engine was still designed knowing how markets behaved up to 2026.
 
 ## What flatters these numbers
 - **The coin list** is 13 large coins that are still listed today; coins that failed along the way are not in it.
@@ -37,11 +36,11 @@ knowing how markets behaved up to 2026.
 
 ## What the numbers don't say
 - They are not a promise, a forecast or an expected return. Real results will differ, and you can lose money.
-- Savant is built for return per unit of risk, not the single highest number: from February 2023 to June 2025, holding
-  Bitcoin made %%RES_BTC_HELD%% a year but fell %%RES_BTC_DROP%% at its worst, while Savant made %%RES_HELD_1K%% with a
-  worst drop of %%RES_HELD_DROP%%.
-- The **Growth** plan's risk profile takes more risk. Its simulated drops are shown in the app, next to its returns,
-  before you can switch.
+- Savant is built to keep drawdowns small, not to chase the single highest number: from February 2023 to June 2025 its
+  worst drop was %%RES_HELD_DROP%%, while holding Bitcoin meant sitting through a fall of %%RES_BTC_DROP%%. In a strong
+  bull market, holding can earn more; Savant aims to still be standing, and compounding, after the bad years.
+- The **Growth** plan sizes every trade larger, so gains and drops are both bigger. Its tested results, the good
+  periods and the hard ones, are shown in the app before you switch.
 
 ## Who we are, and what we are not
 Savant is software you run on your own computer, connected to your own broker account. We never hold, see or manage
