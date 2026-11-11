@@ -71,6 +71,20 @@ describe("support contact (ADR-122)", () => {
     expect(String(row.ip)).not.toContain("203.0.113.7"); // a salted hash, never the address
   });
 
+  it("never stores a credential pasted into a message; the email address and amounts people write stay", async () => {
+    const db = hubDb();
+    const msg =
+      "[SMOKE-TEST] my refund of $49 for me@example.com; key sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKE00 and ghp_FAKEFAKEFAKEFAKEFAKEFAKE00 and KEY1-2345-ABCD-6789";
+    const r = await post(db, "/v1/support/contact", contact({ message: msg }));
+    expect(r.status).toBe(200);
+    const row = (await db.first("SELECT message FROM support_contacts ORDER BY created_at DESC LIMIT 1")) as {
+      message: string;
+    };
+    expect(row.message).not.toMatch(/sk-ant-|ghp_|KEY1-2345/);
+    expect(row.message).toContain("$49");
+    expect(row.message).toContain("me@example.com");
+  });
+
   it("knows the six topics (ADR-126 adds enterprise), and refuses a bad topic, email or message", async () => {
     expect([...TOPICS]).toEqual(["bug", "billing", "withdrawal", "security", "enterprise", "general"]);
     const db = hubDb();

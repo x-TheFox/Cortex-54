@@ -79,6 +79,19 @@ export function scrubText(text: string, ctx: ScrubContext = {}): string {
   return s;
 }
 
+/**
+ * Credentials only (keys, tokens, webhooks, private keys, secret URL parameters, long random strings), for text a
+ * person writes to us: unlike scrubText it keeps email addresses, amounts and paths, which a support message needs.
+ * Pure, no Node APIs, so the hub Worker uses it on contact messages before storing them (ADR-122, launch smoke test).
+ */
+export function scrubSecrets(text: string): string {
+  let s = text;
+  for (const [what, re] of PATTERNS)
+    if (what !== "email" && what !== "account") s = s.replace(re, `[redacted ${what}]`);
+  s = s.replace(SECRET_PARAM, `$1${R}`);
+  return s.replace(RANDOMISH, (m) => (looksRandom(m) ? "[redacted key]" : m));
+}
+
 /** Field names whose value is never sent, whatever it looks like. */
 const SECRET_FIELD =
   /(key|secret|token|password|passphrase|webhook|cookie|session|authorization|licen[cs]e_?(?:key|token)?$|signature|pubkey|private)/i;
