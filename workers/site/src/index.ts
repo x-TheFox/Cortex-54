@@ -87,7 +87,8 @@ export async function handle(req: Request, env: Env, f: Fetch = (r) => fetch(r))
   count(env, req, path);
 
   if (path.startsWith("/download/")) return Response.redirect(`${DL}${path}${url.search}`, 302);
-  if (path === "/buy" || path === "/buy/") return Response.redirect("https://whop.com/savant-agent/", 302);
+  // the plans first, then checkout from the plan a person picks
+  if (path === "/buy" || path === "/buy/") return Response.redirect(`${APEX}/#pricing`, 302);
   if (path === "/updates/latest.json")
     return call(env.DOWNLOADS, f, new Request(`${DL}/updates/latest.json`, req));
   if (path === "/downloads.json") return call(env.DOWNLOADS, f, new Request(`${DL}/info`, req));

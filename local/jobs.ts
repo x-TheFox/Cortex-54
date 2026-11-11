@@ -59,6 +59,8 @@ export function jobFor(
     RUN_URL: "",
     // the Python env lives in the Savant home, never inside the (read-only, signed) app bundle
     UV_PROJECT_ENVIRONMENT: join(ctx.home, "venv"),
+    // uv's own Python lives in the Savant home too, so Settings → Reset removes everything research installed
+    UV_PYTHON_INSTALL_DIR: join(ctx.home, "python"),
   };
   const uv = (extra: string[], groups: string[] = []) => [
     "run",
@@ -71,7 +73,7 @@ export function jobFor(
   ];
   if (workflow === "governor.yml")
     return {
-      cmd: "uv",
+      cmd: uvCommand(),
       args: uv(["cortex_research.governor.run", ...(inputs.weekly === "true" ? ["--weekly"] : [])]),
       // ADR-091: proposals land in the Savant home for approval in the app (there is no repository to open a PR on)
       env: { ...env, GOVERNOR_STATE_DIR: ctx.home },
@@ -84,7 +86,7 @@ export function jobFor(
   const vendorDir = join(ctx.home, "vendor");
   if (job === "dossier")
     return {
-      cmd: "uv",
+      cmd: uvCommand(),
       args: uv(["cortex_research.run", "dossier"]),
       env: {
         ...env,
@@ -103,16 +105,17 @@ export function jobFor(
   if (job === "kronos" && ctx.cfg.mode === "demo") return null;
   if (job === "kronos")
     return {
-      cmd: "uv",
+      cmd: uvCommand(),
       args: uv(["cortex_research.run", "kronos"], ["kronos", "chronos"]),
       env: { ...env, KRONOS_DIR: join(vendorDir, "kronos"), KRONOS_SHA: KRONOS.sha },
       vendor: "kronos",
       key: "kronos",
     };
-  if (job === "options") return { cmd: "uv", args: uv(["cortex_research.options.lab"]), env, key: "options" };
+  if (job === "options")
+    return { cmd: uvCommand(), args: uv(["cortex_research.options.lab"]), env, key: "options" };
   const needsUpstream = job === "crypto" || job === "equity" || job === "screeners";
   return {
-    cmd: "uv",
+    cmd: uvCommand(),
     args: uv(["cortex_research.run", job]),
     env: {
       ...env,
@@ -219,4 +222,13 @@ export class LocalJobs implements WorkflowDispatcher {
     if (untar.status !== 0) throw new Error(`could not unpack ${v.repo}`);
     writeFileSync(stamp, `${v.sha}\n`);
   }
+}
+
+/**
+ * The uv to run: the copy bundled with the desktop app (the shell passes SAVANT_UV, scripts/fetch-uv.ts), else one on
+ * PATH (source checkouts, the headless image).
+ */
+export function uvCommand(env: NodeJS.ProcessEnv = process.env): string {
+  const b = env.SAVANT_UV;
+  return b && existsSync(b) ? b : "uv";
 }

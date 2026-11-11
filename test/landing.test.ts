@@ -29,12 +29,13 @@ describe("landing page claims (ADR-084)", () => {
     expect(html.slice(0, html.indexOf('id="process"'))).toMatch(/href="#risk"/);
   });
 
-  it("is a closed-source product: no source or release links, buying goes to checkout", () => {
+  it("is a closed-source product: no source or release links, buying goes through the plans to checkout", () => {
     const llms = readFileSync(new URL("../landing/public/llms.txt", import.meta.url), "utf8");
     expect(html).not.toMatch(/github/i);
     expect(llms).not.toMatch(/github/i);
     expect(html).not.toMatch(/download the latest release/i);
-    expect(html.match(/href="%%CHECKOUT_HREF%%"/g)?.length ?? 0).toBeGreaterThanOrEqual(3);
+    expect(html.match(/href="#pricing"/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
+    expect(html.match(/href="%%CHECKOUT_HREF%%"/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
   });
 
   it("sells through Whop: plan buttons, the trial, the refund policy and the legal pages", () => {

@@ -18,6 +18,7 @@ on:
       - "migrations/**"
       - "scripts/build-cortexd.ts"
       - "scripts/fetch-node-runtime.ts"
+      - "scripts/fetch-uv.ts"
       - "package.json"
       - "pnpm-lock.yaml"
   workflow_dispatch:
@@ -152,6 +153,8 @@ jobs:
       - run: pnpm cortexd:build
       - name: Bundled Node runtime
         run: pnpm exec tsx scripts/fetch-node-runtime.ts ${{ matrix.target }}
+      - name: Bundle uv (research runs without installing Python tooling)
+        run: pnpm exec tsx scripts/fetch-uv.ts ${{ matrix.target }}
       - name: Desktop shell tests (bundle tamper check, outside links, updater rules)
         working-directory: desktop/src-tauri
         run: cargo test --lib --target ${{ matrix.target }}
