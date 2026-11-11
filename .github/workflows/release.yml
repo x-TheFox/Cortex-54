@@ -223,8 +223,9 @@ jobs:
           $setup = Get-ChildItem inst -Filter *-setup.exe | Select-Object -First 1
           Write-Host "installer: $($setup.Name)"
           Start-Process $setup.FullName -ArgumentList "/S" -Wait
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" -Recurse -Filter "Savant.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $exe) { throw "Savant.exe not found after a silent install" }
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" -Recurse -Filter "savant-desktop.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          # the installed binary keeps the Cargo package name (savant-desktop.exe); the shortcut and window say Savant
+          if (-not $exe) { throw "savant-desktop.exe not found after a silent install" }
           Write-Host "installed: $($exe.FullName)"
           $app = Start-Process $exe.FullName -PassThru
           $ok = $false
