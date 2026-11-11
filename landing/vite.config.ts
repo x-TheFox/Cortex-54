@@ -129,17 +129,24 @@ function resultRows(): string {
     })
     .join("\n");
 }
-/** Return per unit of worst drop, the comparison that matters for money you can't afford to lose (from results.json),
- * and a plain statement of whether holding the market earned more. Every number is generated. */
+/** The plain reading of the table, every number from results.json: how deep the engine fell against holding the
+ * market, and how the most recent period went. */
 function resultEdge(): string {
-  const p = RESULTS.periods.find((x) => !x.short) ?? RESULTS.periods[0];
-  if (!p) return "";
-  const x = (r: Res) => (r.annual / r.max_drop).toFixed(1);
-  const [btc, spy] = p.benchmarks;
-  const beat = p.benchmarks
-    .filter((b) => b.annual > p.savant_1k.annual)
-    .map((b) => (b === btc ? "Bitcoin" : "the S&amp;P 500"));
-  return `For each 1% of its worst drop, Savant earned ${x(p.savant_1k)}% a year in ${esc(p.label)}${btc ? `; holding Bitcoin, ${x(btc)}%` : ""}${spy ? `; the S&amp;P 500, ${x(spy)}%` : ""}.${beat.length ? ` Holding ${beat.join(" or ")} earned more in those years, with a deeper fall on the way.` : ""}`;
+  const pc = (x: number) => `${(x * 100).toFixed(1)}%`;
+  const long = RESULTS.periods.find((x) => !x.short) ?? RESULTS.periods[0];
+  const recent = RESULTS.periods.find((x) => x.short);
+  if (!long) return "";
+  const [btc, spy] = long.benchmarks;
+  const parts = [
+    `In ${esc(long.label)}, its worst drop was ${pc(long.savant_1k.max_drop)}${btc ? `, against ${pc(btc.max_drop)} for Bitcoin` : ""}${spy ? ` and ${pc(spy.max_drop)} for the S&amp;P 500` : ""}.`,
+  ];
+  if (recent) {
+    const rs = recent.benchmarks[1];
+    parts.push(
+      `In ${esc(recent.label)}, it gained ${pc(recent.savant_1k.total)}${rs ? ` while the S&amp;P 500 gained ${pc(rs.total)}` : ""}, with a worst drop of ${pc(recent.savant_1k.max_drop)}.`,
+    );
+  }
+  return parts.join(" ");
 }
 /** ADR-112: the smallest account the crypto breakout trades (doctrine), shown wherever the site talks account size. */
 function cryptoMin(): string {
@@ -177,40 +184,83 @@ function yearlySaving(): string {
  */
 function planCards(): string {
   const n = (x: string) => Number(x.replace(/[^0-9.]/g, ""));
-  const saving = (m: string, y: string) => Math.round((1 - n(y) / (12 * n(m))) * 100);
-  const blurb = {
-    standard:
-      "The full app: paper and live trading on the Standard risk profile (about 1.2% of the account risked a trade), every update, every platform.",
-    growth:
-      "Everything in Standard plus the Growth risk profile: about 2% risked a trade and bigger drops, with a drawdown memory that halves new trades 10% under the account's peak. More risk, not a better engine. Priority support.",
+  const money = (x: number) => `$${x.toLocaleString("en-US", { maximumFractionDigits: x < 100 ? 2 : 0 })}`;
+  const off = (now: string, was: string) => Math.round((1 - n(now) / n(was)) * 100);
+  const tick = (items: readonly string[]) =>
+    `<ul class="plan-list">${items.map((i) => `<li>${i}</li>`).join("")}</ul>`;
+  const copy = {
+    standard: {
+      tag: "Capital preservation for all-weather compounders.",
+      body: "The core engine on its steadiest setting. About 1.2% of the account at risk on any trade, a hard stop on every position, and breakers that shrink size as a drawdown grows, so your capital keeps working without you watching a screen.",
+      list: [
+        "Autonomous paper and live trading through your own Alpaca account",
+        "The AI court: every idea argued bull against bear before a dollar moves",
+        "Eight constitutional rules no model, setting or update can loosen",
+        "Kill switch, drawdown breakers and a stop on every position",
+        "Mac, Windows and Linux, with every update included",
+        "Community hub, shared memory packs and email support",
+      ],
+    },
+    growth: {
+      tag: "Accelerated compounding for high-conviction traders.",
+      body: "Everything in Standard, unlocked to the full 2% risk per trade across up to eight positions, so a winning trend is allowed to compound. A drawdown memory halves new positions once the account is 10% below its peak, so the engine protects what it has already built.",
+      list: [
+        "Everything in Standard",
+        "The Growth risk profile: full 2% risk per trade, up to 8 positions",
+        "Drawdown memory that de-risks automatically and resets at new highs",
+        "Switch between Growth and Standard whenever you like",
+        "Priority support with a direct line to the team",
+      ],
+    },
   } as const;
   const card = (t: (typeof TIERS)[keyof typeof TIERS], main: boolean) => {
+    const c = copy[t.id];
     const f = t.founder;
     const r = t.retail;
-    const data = (k: "monthly" | "yearly") =>
-      `data-founder-price="${esc(f[k].price)}" data-retail-price="${esc(r[k].price)}"`;
-    const href = (k: "monthly" | "yearly") =>
-      `data-founder-href="${esc(f[k].url)}" data-retail-href="${esc(r[k].url)}" href="${esc(f[k].url)}"`;
+    const amount = (k: "monthly" | "yearly") => {
+      const per = k === "monthly" ? "/mo" : "/yr";
+      const eff =
+        k === "yearly"
+          ? `<span class="plan-eff">${money(n(f.yearly.price) / 12)} a month, billed yearly</span>`
+          : `<span class="plan-eff">Billed monthly, cancel any time</span>`;
+      return `<div class="plan-price-block" data-period="${k}">
+                <p class="plan-price"><span class="plan-amount" data-founder-price="${esc(f[k].price)}" data-retail-price="${esc(r[k].price)}">${f[k].price}</span><span class="plan-per">${per}</span></p>
+                <p class="plan-was" data-strike><s>${r[k].price}${per}</s> <span class="plan-save">Founder price · save ${off(f[k].price, r[k].price)}%</span></p>
+                ${eff}
+              </div>`;
+    };
+    const buy = (k: "monthly" | "yearly") =>
+      `<a class="btn ${main ? "btn-ink" : "btn-line"} plan-buy" data-period="${k}" data-founder-href="${esc(f[k].url)}" data-retail-href="${esc(r[k].url)}" href="${esc(f[k].url)}" data-checkout-plan rel="noopener">Start ${TRIAL_DAYS} days free <span aria-hidden="true">→</span></a>`;
     return `<article class="plan${main ? " plan-main" : ""}" data-reveal data-tier="${t.id}">
-              <p class="plan-name">${t.name} · <span data-edition>Founder price</span></p>
-              <p class="plan-price"><span class="plan-amount" ${data("monthly")}>${f.monthly.price}</span><span> a month</span></p>
-              <p class="plan-alt">or <b ${data("yearly")}>${f.yearly.price}</b> a year, ${saving(f.monthly.price, f.yearly.price)}% less (two months free)</p>
-              <p class="plan-seats" data-seats>First ${FOUNDER_SEATS} seats only. Then ${r.monthly.price} a month or ${r.yearly.price} a year for new customers; founders keep their price while they stay subscribed.</p>
-              <p class="plan-tax">Plus local tax where it applies, shown at checkout before you pay.</p>
-              <p>${blurb[t.id]}</p>
-              <a class="btn ${main ? "btn-ink" : "btn-line"}" ${href("monthly")} data-checkout-plan rel="noopener">Start ${TRIAL_DAYS} days free, monthly</a>
-              <a class="plan-yearly" ${href("yearly")} data-checkout-plan rel="noopener">Or start yearly →</a>
+              ${main ? '<p class="plan-flag">Most popular</p>' : ""}
+              <p class="plan-name">Savant ${t.name} <span data-edition>· Founder price</span></p>
+              <p class="plan-tag">${c.tag}</p>
+              ${amount("monthly")}
+              ${amount("yearly")}
+              <div class="plan-seats" data-seats><span class="plan-meter" aria-hidden="true"><span data-seat-fill></span></span><span data-seat-text>First ${FOUNDER_SEATS} seats at this price</span></div>
+              ${buy("monthly")}
+              ${buy("yearly")}
+              <p class="plan-body">${c.body}</p>
+              ${tick(c.list)}
             </article>`;
   };
   return [
     card(TIERS.standard, true),
     card(TIERS.growth, false),
-    `<article class="plan" data-reveal data-tier="enterprise">
-              <p class="plan-name">${ENTERPRISE.name} · prop desks and teams</p>
-              <p class="plan-price">Custom</p>
-              <p class="plan-alt">${esc(ENTERPRISE.guide)}.</p>
-              <p>Several accounts and computers, your own risk limits inside the constitution, onboarding and a direct line. Tell us what you run and we'll send a quote.</p>
-              <a class="btn btn-line" href="${esc(ENTERPRISE.contact)}">Contact us</a>
+    `<article class="plan plan-ent" data-reveal data-tier="enterprise">
+              <p class="plan-name">Savant ${ENTERPRISE.name}</p>
+              <p class="plan-tag">For funds, family offices and quantitative desks.</p>
+              <div class="plan-price-block"><p class="plan-price"><span class="plan-amount">Custom</span></p><span class="plan-eff">${esc(ENTERPRISE.guide)}</span></div>
+              <a class="btn btn-line plan-buy" href="${esc(ENTERPRISE.contact)}">Talk to us <span aria-hidden="true">→</span></a>
+              <p class="plan-body">Multi-seat deployments, custom risk sizing and air-gapped bare-metal installs, scoped to how your desk works.</p>
+              ${tick([
+                "Headless daemon for Linux and macOS servers, no desktop required",
+                "More slots and risk envelopes set to your mandate, inside the constitution",
+                "Private institutional endpoints (FIX, custom WebSockets), built to order",
+                "Direct architecture support and a dedicated engineering channel",
+                "Custom compliance, hardware security module (HSM) integration and an SLA",
+              ])}
+              <p class="plan-fine">Institutional connectivity, HSM and SLA work is scoped and quoted per contract.</p>
             </article>`,
   ].join("\n            ");
 }

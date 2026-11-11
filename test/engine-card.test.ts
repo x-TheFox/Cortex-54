@@ -24,7 +24,8 @@ describe("engine card (ADR-123, ADR-125)", () => {
   it("the Growth card carries Growth's own warning and runs", () => {
     const c = engineCard(DOCTRINE, "growth", 1000, ENGINE_SUMMARY);
     expect(c.profile.name).toBe("growth");
-    expect(c.profile.warning).toMatch(/more risk did not buy more return/);
+    expect(c.profile.warning).toMatch(/July to November 2026/);
+    expect(c.profile.warning).toMatch(/February 2023 to June 2025/);
     expect(c.history?.periods[0]?.cagr).toBe(ENGINE_SUMMARY.profiles.growth?.["2023-2025"]?.cagr);
   });
 
