@@ -571,7 +571,11 @@ h3 {
   color: var(--muted);
 }
 .funnel.is-pinned .tier {
-  opacity: 0.5;
+  /* dimmed, but still 4.5:1 on paper (WCAG AA): 0.75 is the floor for body text here */
+  opacity: 0.75;
+}
+.funnel.is-pinned .tier:not(.is-on) .tier-name small {
+  color: var(--ink-2);
 }
 .funnel.is-pinned .tier.is-on {
   opacity: 1;

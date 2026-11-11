@@ -238,3 +238,52 @@ describe("ADR-126 v3 tokens keep every v2 protection", () => {
     expect(late.required && !late.ok && late.reason).toMatch(/14 days/);
   });
 });
+
+describe("ADR-126 the site's price switch", () => {
+  /** a tiny stand-in for the plan cards: elements with dataset, textContent and href */
+  type El = { dataset: Record<string, string>; textContent: string; href?: string };
+  const el = (dataset: Record<string, string>, text = "", href?: string): El => ({
+    dataset,
+    textContent: text,
+    href,
+  });
+  const card = (tier: string, founder: string, retail: string) => {
+    const amount = el({ founderPrice: founder, retailPrice: retail }, founder);
+    const link = el({ founderHref: `f-${tier}`, retailHref: `r-${tier}` }, "Start", `f-${tier}`);
+    const seats = el({}, "First 50 seats only.");
+    const edition = el({}, "Founder price");
+    return {
+      amount,
+      link,
+      seats,
+      edition,
+      node: {
+        querySelector: (q: string) =>
+          q === "[data-seats]" ? seats : q === "[data-edition]" ? edition : null,
+        querySelectorAll: (q: string) =>
+          q === "[data-retail-price]" ? [amount] : q === "[data-retail-href]" ? [link] : [],
+      },
+    };
+  };
+
+  it("a sold-out tier shows the general-release price and links; an open tier keeps founder prices", async () => {
+    const { applySeats } = await import("../landing/src/seats.ts");
+    const std = card("standard", "$49", "$99");
+    const gro = card("growth", "$89", "$179");
+    const root = {
+      querySelector: (q: string) =>
+        q === '[data-tier="standard"]' ? std.node : q === '[data-tier="growth"]' ? gro.node : null,
+    };
+    applySeats(root as never, [
+      { tier: "standard", cap: 50, left: 0, open: false },
+      { tier: "growth", cap: 50, left: 3, open: true },
+    ]);
+    expect([std.amount.textContent, std.link.href, std.edition.textContent]).toEqual([
+      "$99",
+      "r-standard",
+      "General release",
+    ]);
+    expect([gro.amount.textContent, gro.link.href]).toEqual(["$89", "f-growth"]);
+    expect(gro.seats.textContent).toMatch(/^3 founder seats left\./);
+  });
+});
