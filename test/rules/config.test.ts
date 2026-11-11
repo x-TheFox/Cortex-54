@@ -209,14 +209,14 @@ describe("free-tier platform (RULE-160 / 164 / 168 / 099 / 121 / 180)", () => {
 describe("schedules (RULE-087 / 208 / 209 / 224)", () => {
   const sentinel = stripJsonc(read("workers/sentinel/wrangler.jsonc"));
 
-  it("RULE-087: the sentinel is its own deploy on a per-minute cron (the GitHub backup tick is manual since ADR-124)", () => {
+  it("RULE-087 (ADR-127): the sentinel is its own deploy; its schedule is off with the retired operator deployment", () => {
     expect(sentinel).toMatch(/"name"\s*:\s*"[^"]*sentinel[^"]*"/);
-    expect(sentinel).toMatch(/"crons"\s*:\s*\[\s*"\* \* \* \* \*"\s*\]/);
+    expect(sentinel).toMatch(/"crons"\s*:\s*\[\s*\]/);
     expect(read(".github/workflows/watchdog.yml")).toMatch(/workflow_dispatch:/);
   });
 
-  it("RULE-208: cortex runs */5 (alarm self-heal) and the sentinel alerts after 8 stale minutes", () => {
-    expect(stripJsonc(read("wrangler.jsonc"))).toMatch(/"crons"\s*:\s*\[\s*"\*\/5 \* \* \* \*"\s*\]/);
+  it("RULE-208 (ADR-127): the retired cloud brain has no schedule; the sentinel would alert after 8 stale minutes", () => {
+    expect(stripJsonc(read("wrangler.jsonc"))).toMatch(/"crons"\s*:\s*\[\s*\]/);
     expect(sentinel).toMatch(/"STALE_ALERT_MINUTES"\s*:\s*"8"/);
   });
 
