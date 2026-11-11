@@ -179,10 +179,10 @@ describe("finish pass: site details the audit found untested", () => {
 describe("finish pass: reviewer re-sample (R1:LEG-01, R1:STALE-04)", () => {
   const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
   it("the simulated demo is never called a live demo, anywhere on the site", () => {
-    for (const f of ["landing/index.html", "landing/public/llms.txt"]) expect(read(f)).not.toMatch(/live demo/i);
+    for (const f of ["landing/index.html", "landing/public/llms.txt"])
+      expect(read(f)).not.toMatch(/live demo/i);
   });
   it("customers are not told the rules change by the operator's git commits", () => {
     expect(read("landing/index.html")).not.toMatch(/git commit from the operator/i);
   });
 });
-
