@@ -1,3 +1,4 @@
+import { scrubSecrets } from "../../local/scrub.ts";
 import { sha256Hex } from "../../src/lib/sha256.ts";
 import type { HubDb } from "./handler.ts";
 
@@ -156,7 +157,8 @@ export async function handleSupport(
     const email = clean(body.email, SUPPORT_LIMITS.maxEmail + 1);
     if (!validEmail(email))
       return json({ error: "bad_email", message: "Give an email address we can reply to." }, 400);
-    const message = clean(body.message, SUPPORT_LIMITS.maxMessage + 1);
+    // people paste keys into support messages; never store one (the email and amounts they wrote stay)
+    const message = scrubSecrets(clean(body.message, SUPPORT_LIMITS.maxMessage + 1));
     if (message.length > SUPPORT_LIMITS.maxMessage)
       return json(
         { error: "too_long", message: `Keep it under ${SUPPORT_LIMITS.maxMessage} characters.` },
