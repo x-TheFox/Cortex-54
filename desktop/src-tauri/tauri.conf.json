@@ -28,7 +28,7 @@
     "targets": "all",
     "category": "Finance",
     "publisher": "Savant",
-    "copyright": "© 2026 Savant. All rights reserved.",
+    "copyright": "© 2026 EdenCORP. All rights reserved.",
     "homepage": "https://getsavant.pro",
     "shortDescription": "Autonomous trading agent with a constitutional risk engine",
     "icon": [
@@ -53,6 +53,9 @@
         "appPosition": { "x": 170, "y": 170 },
         "applicationFolderPosition": { "x": 490, "y": 170 }
       }
+    },
+    "windows": {
+      "nsis": { "installerHooks": "windows/hooks.nsh" }
     }
   },
   "plugins": {

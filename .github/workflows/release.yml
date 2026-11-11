@@ -250,7 +250,12 @@ jobs:
           }
           $task = schtasks /Query /TN Savant 2>$null
           if ($LASTEXITCODE -eq 0) { Write-Host "left: scheduled task Savant" }
+          # the uninstaller's hook stops the daemon (desktop/src-tauri/windows/hooks.nsh); the window was force-killed above
+          $daemon = Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "*\Savant\*" }
+          if ($daemon) { Write-Host "::warning::the daemon (node.exe) was still running after uninstall" } else { Write-Host "daemon stopped by the uninstaller" }
           if (-not $ok) { throw "the app never answered /health on 127.0.0.1:8754" }
+          # schtasks exits 1 when no task exists (the good outcome); don't let that fail the step
+          exit 0
 
   demo:
     # ADR-077: the public demo cockpit (the real panel on synthetic data) as a static zip on every release
