@@ -2389,6 +2389,7 @@ a.onb-btn {
 }
 
 /* ADR-120: hallmark badges (a proper name over a plain subline) */
+/* ADR-120/123: hallmark badges and the KEEL engine card */
 .hallmark-head {
   margin: 0 0 14px;
 }
@@ -2528,4 +2529,95 @@ a.onb-btn {
   .ecp .note {
     display: none;
   }
+}
+.hallmark-head.small {
+  margin: 4px 0 6px;
+}
+.hallmark-head.small .hallmark {
+  font-size: 11px;
+}
+.hallmark-head.small .hallmark-sub {
+  font-size: 12.5px;
+}
+.engine-card h3 {
+  font: 700 12px / 1 var(--ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--engrave);
+  margin: 22px 0 8px;
+}
+.engine-card p,
+.engine-card li {
+  font: 400 15px / 1.6 var(--ui);
+  color: #c9d1d6;
+  max-width: 72ch;
+}
+.engine-card ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.engine-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.engine-limits div {
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 10px 12px;
+  background: var(--glass-2);
+}
+.engine-limits dt {
+  font: 400 12px / 1.3 var(--ui);
+  color: var(--engrave);
+}
+.engine-limits dd {
+  margin: 4px 0 0;
+  font: 700 16px / 1.3 var(--num);
+  color: var(--white);
+}
+.engine-table {
+  overflow-x: auto;
+  margin: 0 0 10px;
+}
+.engine-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font: 400 14px / 1.4 var(--num);
+  color: #c9d1d6;
+}
+.engine-table th,
+.engine-table td {
+  text-align: right;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--rule);
+  white-space: nowrap;
+}
+.engine-table th[scope="row"],
+.engine-table thead th:first-child {
+  text-align: left;
+}
+.engine-table thead th {
+  font: 400 12px / 1.3 var(--ui);
+  color: var(--engrave);
+}
+.engine-stress li {
+  font-size: 14px;
+}
+.engine-card details summary {
+  cursor: pointer;
+  color: var(--cyan);
+  font: 400 14px / 1.6 var(--ui);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+.engine-foot {
+  font-size: 13px !important;
+  color: var(--engrave) !important;
+  margin-top: 18px;
+}
+.feed-item > .chip {
+  margin-top: 8px;
 }

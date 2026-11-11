@@ -14,7 +14,9 @@ import { doctrineWith, shippedDoctrine } from "./helpers.ts";
  */
 const PIN: Record<number, string> = {
   2: "95f07bd8b1223371a70ff5b8c6feab1cccfe78bba2e4f15b1a66c4b751090fcc",
-  3: "e254192b11a484bc3a8cb9d3f2f8b5074334b195f40a44fc8c845bd1e5b4df95", // ADR-125
+  // ADR-125; re-pinned by ADR-126 for the Growth profile's texts only (numbers now filled from the runs; no limit,
+  // size or setting changed, so LIVE owners are not asked again)
+  3: "b907e21872215873a58af7d5e7342e8eb0cf2ae6bc5ae29c6985e5cce2c00eba",
 };
 
 describe("ADR-117 risk rules version", () => {

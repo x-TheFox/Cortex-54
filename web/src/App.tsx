@@ -10,6 +10,7 @@ import {
 } from "./api.ts";
 import { AskPage } from "./ask.tsx";
 import { drawdown, ecam, rungPlain } from "./ecam.ts";
+import { EngineCardDialog } from "./engine.tsx";
 import { FeedPage } from "./feed.tsx";
 import { FcstPage } from "./forecast.tsx";
 import { GUIDE_SEEN_KEY, Guide } from "./guide.tsx";
@@ -166,6 +167,7 @@ export function App() {
     !!settings.data.terms &&
     !settings.data.terms.accepted &&
     settings.data.terms.acceptedAt === null;
+  const [engineOpen, setEngineOpen] = useState(false);
   const [page, setPageState] = useState<PageId>(readPage);
   const [ackCaut, setAckCaut] = useState<string>("");
   const [ackWarn, setAckWarn] = useState<string>("");
@@ -440,7 +442,7 @@ export function App() {
           ) : page === "FCST" ? (
             <FcstPage now={now} />
           ) : page === "FEED" ? (
-            <FeedPage now={now} />
+            <FeedPage now={now} openEngine={() => setEngineOpen(true)} />
           ) : page === "ASK" ? (
             <AskPage goFeed={() => setPage("FEED")} />
           ) : page === "SET" ? (
@@ -528,6 +530,9 @@ export function App() {
       />
 
       {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {engineOpen && settings.data?.engineCard && (
+        <EngineCardDialog c={settings.data.engineCard} onClose={() => setEngineOpen(false)} />
+      )}
 
       {toast && (
         <div className={`toast ${toast.err ? "err" : ""}`} role="status">

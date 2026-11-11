@@ -313,7 +313,12 @@ export interface FeedItem {
   id: number;
   ts: number;
   channel: string;
-  msg: { content?: string; embeds?: Embed[] };
+  msg: {
+    content?: string;
+    embeds?: Embed[];
+    /** ADR-123: a hallmark badge, a plain subline and an action, set by the brain for the cockpit only */
+    app?: { kind: string; hallmark?: string; subline?: string; open?: "engine-card"; openLabel?: string };
+  };
 }
 
 // ------------------------------------------------------------------ settings (ADR-071/072/073)
@@ -366,8 +371,46 @@ export interface PoolReport {
   notes: { level: "ok" | "warn" | "block"; text: string }[];
 }
 
+/** ADR-123: the KEEL engine card (mirrors src/cortex/engine-card.ts). */
+export interface EngineCardView {
+  hallmark: "KEEL";
+  subline: string;
+  profile: { name: string; label: string; warning: string | null };
+  trades: { crypto: string[]; stocks: string[]; cryptoMinUsd: number | null };
+  decides: string[];
+  account: {
+    equityUsd: number | null;
+    tier: number;
+    tiers: number;
+    riskPerTradePct: number;
+    riskPerTradeUsd: number | null;
+    maxPositionPct: number;
+    maxPositions: number;
+    totalRiskPct: number;
+    cryptoAllowed: boolean;
+  };
+  breakers: { halfAt: number; stopAt: number; lockAt: number; lockDaily: number; yellowSize: number };
+  history: {
+    commit: string;
+    periods: {
+      label: string;
+      cagr: number;
+      maxDrop: number;
+      worstDay: number;
+      underwater: string;
+      trades: number;
+    }[];
+    stress: { label: string; maxDrop: number; worstDay: number; underwater: string; cagr: number }[];
+    worstDrop: number;
+    longestUnderwater: string;
+  } | null;
+  firstLoss: string;
+  footnote: string;
+}
+
 export interface SettingsView {
   managed: "local" | "cloud";
+  engineCard?: EngineCardView;
   message?: string;
   mode?: "demo" | "paper";
   onboarded?: boolean;

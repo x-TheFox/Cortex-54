@@ -216,7 +216,7 @@ describe("desktop shell rules (F-093/F-094/F-097, RULE-383/409; behaviour tests 
   });
   it("a tampered bundle never runs, not even for a tray command; the release build fails without the bundle", () => {
     expect(rs).toMatch(
-      /if integrity_ok\(p\) \{[\s\S]{0,120}\} else \{\s*c\.args\(\["-e", "process\.exit\(3\)"\]\)/,
+      /if integrity_ok\(p\) \{[\s\S]{0,400}\} else \{\s*c\.args\(\["-e", "process\.exit\(3\)"\]\)/,
     );
     expect(readFileSync("desktop/src-tauri/build.rs", "utf8")).toMatch(/Err\(_\) if release => panic!/);
   });

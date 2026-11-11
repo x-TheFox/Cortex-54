@@ -2,7 +2,39 @@
  * Numbers and lists the buyer docs print (`%%TOKEN%%` in landing/docs/*.md), computed from the shipped config so the
  * docs can never disagree with the engine. Unknown tokens fail the docs build (scripts/build-docs.ts).
  */
-import { DOCTRINE } from "../src/generated/config.ts";
+import { readFileSync } from "node:fs";
+import { DOCTRINE, ENGINE_SUMMARY } from "../src/generated/config.ts";
+
+/** ADR-126: the results page's figures, from the same results.json the home page prints (never typed). */
+type R = { annual: number; total: number; max_drop: number };
+type P = {
+  id: string;
+  label: string;
+  savant_1k: R;
+  savant_10k: R | null;
+  benchmarks: (R & { label: string })[];
+};
+function resultVars(): Record<string, string> {
+  const res = JSON.parse(readFileSync(new URL("../landing/results.json", import.meta.url), "utf8")) as {
+    periods: P[];
+  };
+  const held = res.periods.find((x) => x.id === "2023-2025");
+  const post = res.periods.find((x) => x.id === "2026");
+  if (!held || !post) throw new Error("docs: results.json lacks the 2023-2025 or 2026 period");
+  const a = (x: number) => `${x < 0 ? "−" : ""}${Math.round(Math.abs(x) * 1000) / 10}%`;
+  const btc = held.benchmarks.find((b) => /bitcoin/i.test(b.label));
+  return {
+    RES_HELD_1K: a(held.savant_1k.annual),
+    RES_HELD_10K: held.savant_10k ? a(held.savant_10k.annual) : "n/a",
+    RES_HELD_DROP: a(held.savant_1k.max_drop),
+    RES_POST_10K_TOTAL: post.savant_10k ? a(post.savant_10k.total) : "n/a",
+    RES_POST_1K_TOTAL: a(post.savant_1k.total),
+    RES_BTC_HELD: btc ? a(btc.annual) : "n/a",
+    RES_BTC_DROP: btc ? a(btc.max_drop) : "n/a",
+    VARIANTS: ENGINE_SUMMARY.variants.count.toLocaleString("en-US"),
+    DSR: ENGINE_SUMMARY.dsr.value.toFixed(2),
+  };
+}
 
 const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
 const money = (x: number) => `$${x.toLocaleString("en-US")}`;
@@ -52,5 +84,6 @@ export function docsVars(d = DOCTRINE): Record<string, string> {
     FEE_CRYPTO_TAKER: `${(d.fees.crypto_taker * 100).toFixed(2)}%`,
     SLIP_CRYPTO_BPS: String(d.fees.paper_slippage_bps.CRYPTO),
     SLIP_EQUITY_BPS: String(d.fees.paper_slippage_bps.EQUITIES),
+    ...resultVars(),
   };
 }

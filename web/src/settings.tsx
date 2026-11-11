@@ -13,6 +13,7 @@ import {
   useResource,
   waitForBrain,
 } from "./api.ts";
+import { EngineCardDialog } from "./engine.tsx";
 import { Qr } from "./qr.tsx";
 import { SupportButtons } from "./support.tsx";
 
@@ -1403,6 +1404,26 @@ export function SecSection({ s, save, saving }: { s: SettingsView; save: Save; s
 
 // ------------------------------------------------------------------ keep awake + plain-English replays (ADR-096/098)
 
+/** ADR-123: the KEEL engine card for this account, any time. */
+function EngineSection({ s }: { s: SettingsView }) {
+  const [open, setOpen] = useState(false);
+  if (!s.engineCard) return null;
+  return (
+    <section className="set-sec">
+      <h4>How the engine behaves</h4>
+      <p className="cost">
+        What it trades, the limits on this account, and how it did in replays, including the bad stretches.
+      </p>
+      <div className="set-actions">
+        <button type="button" className="chip" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          OPEN THE ENGINE CARD
+        </button>
+      </div>
+      {open && <EngineCardDialog c={s.engineCard} onClose={() => setOpen(false)} />}
+    </section>
+  );
+}
+
 /** ADR-113: Standard or a preset (Growth); every preset stays inside the constitution, and needs its warning confirmed. */
 export function RiskProfileSection({ s, save, saving }: { s: SettingsView; save: Save; saving: boolean }) {
   const [r, setR] = useState<Result | null>(null);
@@ -2708,6 +2729,7 @@ export function SettingsPage({
           <>
             <TradingSection {...props} />
             <RiskProfileSection {...props} />
+            <EngineSection s={s} />
             {s.mode === "paper" && <SecSection {...props} />}
           </>
         )}

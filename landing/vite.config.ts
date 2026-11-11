@@ -84,7 +84,16 @@ function rungRows(): string {
  * scripts/build-results.py builds from committed replay records (each with its file hash), never typed by hand. Every
  * period shows the drop next to the return and buy-and-hold beside both, under a hypothetical-performance disclosure.
  */
-type Res = { annual: number; total: number; max_drop: number; worst_day?: number; trades?: number };
+type Res = {
+  annual: number;
+  total: number;
+  max_drop: number;
+  worst_day?: number;
+  trades?: number;
+  win_rate?: number | null;
+  profit_factor?: number | null;
+  sharpe?: number | null;
+};
 type Period = {
   id: string;
   label: string;
@@ -94,7 +103,6 @@ type Period = {
 };
 const RESULTS = JSON.parse(readFileSync(new URL("./results.json", import.meta.url), "utf8")) as {
   periods: Period[];
-  hindsight: { stocks_today_list_annual: number; stocks_2018_list_annual: number };
 };
 const sp = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}%`;
 const drop = (x: number) => `−${(x * 100).toFixed(1)}%`;
@@ -107,19 +115,31 @@ function resultRows(): string {
       const bench = p.benchmarks
         .map((b) => `<td>${ret(b)}<br><small>worst drop ${drop(b.max_drop)}</small></td>`)
         .join("");
+      // JP-P4.2: win rate, profit factor and Sharpe beside the return, from the same run record
+      const stats = [
+        s.win_rate != null ? `${Math.round(s.win_rate * 100)}% of trades won` : null,
+        s.profit_factor != null ? `profit factor ${s.profit_factor.toFixed(2)}` : null,
+        s.sharpe != null ? `Sharpe ${s.sharpe.toFixed(2)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
       return `<tr><th scope="row">${esc(p.label)}</th><td><b>${ret(s)}</b><br><small>worst drop ${drop(
         s.max_drop,
-      )} · worst day ${sp(s.worst_day ?? 0)} · ${s.trades ?? 0} trades</small></td>${bench}</tr>`;
+      )} · worst day ${sp(s.worst_day ?? 0)} · ${s.trades ?? 0} trades${stats ? `<br>${stats}` : ""}</small></td>${bench}</tr>`;
     })
     .join("\n");
 }
-/** Return per unit of worst drop, the comparison that matters for money you can't afford to lose (from results.json). */
+/** Return per unit of worst drop, the comparison that matters for money you can't afford to lose (from results.json),
+ * and a plain statement of whether holding the market earned more. Every number is generated. */
 function resultEdge(): string {
-  const p = RESULTS.periods.find((x) => x.id === "2023-2025") ?? RESULTS.periods[0];
+  const p = RESULTS.periods.find((x) => !x.short) ?? RESULTS.periods[0];
   if (!p) return "";
   const x = (r: Res) => (r.annual / r.max_drop).toFixed(1);
   const [btc, spy] = p.benchmarks;
-  return `For each 1% of its worst drop, Savant earned ${x(p.savant_1k)}% a year in ${esc(p.label)}${btc ? `; holding Bitcoin, ${x(btc)}%` : ""}${spy ? `; the S&amp;P 500, ${x(spy)}%` : ""}. In the 2018–2022 bear years Bitcoin fell ${drop(RESULTS.periods[0]?.benchmarks[0]?.max_drop ?? 0)} at its worst; Savant ${drop(RESULTS.periods[0]?.savant_1k.max_drop ?? 0)}.`;
+  const beat = p.benchmarks
+    .filter((b) => b.annual > p.savant_1k.annual)
+    .map((b) => (b === btc ? "Bitcoin" : "the S&amp;P 500"));
+  return `For each 1% of its worst drop, Savant earned ${x(p.savant_1k)}% a year in ${esc(p.label)}${btc ? `; holding Bitcoin, ${x(btc)}%` : ""}${spy ? `; the S&amp;P 500, ${x(spy)}%` : ""}.${beat.length ? ` Holding ${beat.join(" or ")} earned more in those years, with a deeper fall on the way.` : ""}`;
 }
 /** ADR-112: the smallest account the crypto breakout trades (doctrine), shown wherever the site talks account size. */
 function cryptoMin(): string {
@@ -197,7 +217,8 @@ function planCards(): string {
 function strategyCounts(): { active: number; lab: number } {
   const ss = DOCTRINE.strategies.filter((x) => x.arena !== "OPTIONS");
   return {
-    active: ss.filter((x) => x.status === "ACTIVE").length,
+    // rule-based only: the court's strategies trade when it makes a case, and the replays leave them out
+    active: ss.filter((x) => x.status === "ACTIVE" && !/_COURT_/.test(x.id)).length,
     lab: ss.filter((x) => x.status === "SHADOW").length,
   };
 }
@@ -275,8 +296,6 @@ function tokens(): Record<string, string> {
     MIN_STOP_ATR: `${DOCTRINE.sizing.min_stop_atr_multiple}`,
     HURDLE: `${DOCTRINE.fees.hurdle_multiple}`,
     RESULT_ROWS: resultRows(),
-    RESULT_HINDSIGHT_TODAY: sp(RESULTS.hindsight.stocks_today_list_annual),
-    RESULT_HINDSIGHT_2018: sp(RESULTS.hindsight.stocks_2018_list_annual),
     RESULT_EDGE: resultEdge(),
     STRATS_ACTIVE: String(strategyCounts().active),
     STRATS_LAB: String(strategyCounts().lab),

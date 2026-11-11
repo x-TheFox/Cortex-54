@@ -1,53 +1,8 @@
 {
  "label": "Simulated (hypothetical) results. Not live trading, not a forecast.",
- "configuration": "Standard risk profile, crypto and US stocks in one cash account, as shipped (ADR-111–115)",
+ "configuration": "Standard risk profile, one cash account, as shipped (ADR-125): crypto trend following by rule; the AI court's stock trades are not replayed",
  "method": "The shipped trading engine replayed hour by hour on historical prices against a simulated broker; fees, spreads and slippage charged; strategies tuned on 2018–2022 only and checked once on later data.",
  "periods": [
-  {
-   "id": "2018-2022",
-   "label": "2018–2022",
-   "from": "2018-01-01",
-   "to": "2022-12-31",
-   "short": false,
-   "savant_1k": {
-    "annual": 0.1893,
-    "total": 1.3775,
-    "max_drop": 0.0764,
-    "worst_day": -0.0276,
-    "trades": 828,
-    "violations": 0,
-    "chain_ok": true,
-    "source": "docs/results/runs/brain-e-idio-base-2018-01-01-2022-12-31-1000.json",
-    "sha256": "2f9f3495db643732dda4f05877cf115b53266be0772b0d344479527658b1cd8c"
-   },
-   "savant_10k": {
-    "annual": 0.2041,
-    "total": 1.5291,
-    "max_drop": 0.062,
-    "worst_day": -0.0328,
-    "trades": 1090,
-    "violations": 0,
-    "chain_ok": true,
-    "source": "docs/results/runs/brain-e-idio-10k-2018-01-01-2022-12-31-10000.json",
-    "sha256": "d742788acd6235e451671062d6eb7a443a78cab50791d2f195127165ea34fc20"
-   },
-   "benchmarks": [
-    {
-     "label": "Bitcoin, bought and held",
-     "annual": 0.0443,
-     "total": 0.2419,
-     "max_drop": 0.8118,
-     "source": ".lab/cache/history/binance-BTCUSDT-1d.json.gz (manifest: runs/history-manifest.json)"
-    },
-    {
-     "label": "S&P 500 (SPY), bought and held",
-     "annual": 0.0907,
-     "total": 0.5429,
-     "max_drop": 0.3379,
-     "source": ".lab/cache/history/alpaca-SPY-1d-all.json.gz (manifest: runs/history-manifest.json)"
-    }
-   ]
-  },
   {
    "id": "2023-2025",
    "label": "Feb 2023 – Jun 2025",
@@ -55,34 +10,40 @@
    "to": "2025-06-30",
    "short": false,
    "savant_1k": {
-    "annual": 0.367,
-    "total": 1.1256,
-    "max_drop": 0.0642,
-    "worst_day": -0.0333,
-    "trades": 546,
+    "annual": 0.0668,
+    "total": 0.1688,
+    "max_drop": 0.1135,
+    "worst_day": -0.0322,
+    "trades": 195,
+    "win_rate": 0.2718,
+    "profit_factor": 1.49,
+    "sharpe": 0.67,
     "violations": 0,
     "chain_ok": true,
-    "source": "docs/results/runs/brain-e-idio-base-h-2023-01-31-2025-06-30-1000.json",
-    "sha256": "19b000562832a7b38a93a26c9da5e3711782a86224b61461d5382924e74ae7e2"
+    "source": "docs/results/runs/stress/brain-stress-new-base-2023-01-31-2025-06-30-1000.json",
+    "sha256": "d9ed3de10337d9116445f9381c6969fb4f366569d9deb639986c1fdce461e047"
    },
    "savant_10k": {
-    "annual": 0.3541,
-    "total": 1.0776,
-    "max_drop": 0.0635,
-    "worst_day": -0.0317,
-    "trades": 769,
+    "annual": 0.0803,
+    "total": 0.2049,
+    "max_drop": 0.1012,
+    "worst_day": -0.0315,
+    "trades": 227,
+    "win_rate": 0.2907,
+    "profit_factor": 1.76,
+    "sharpe": 0.89,
     "violations": 0,
     "chain_ok": true,
-    "source": "docs/results/runs/brain-e-idio-10k-h-2023-01-31-2025-06-30-10000.json",
-    "sha256": "dd7b24e53a41afa83d8c6b6081f085188b9b6b21fc956ed4f8aaea1251cee729"
+    "source": "docs/results/runs/stress/brain-stress-new-base-2023-01-31-2025-06-30-10000.json",
+    "sha256": "cd92cf4f7a0ae4aa4936b2f3702fedfba81358e2fbed7eaac406e0b2d1e8bc9a"
    },
    "benchmarks": [
     {
      "label": "Bitcoin, bought and held",
      "annual": 0.8775,
-     "total": 3.57,
-     "max_drop": 0.281,
-     "source": ".lab/cache/history/binance-BTCUSDT-1d.json.gz (manifest: runs/history-manifest.json)"
+     "total": 3.5694,
+     "max_drop": 0.2818,
+     "source": ".lab/cache/history/alpaca-BTCUSD-1d.json.gz (manifest: runs/history-manifest.json)"
     },
     {
      "label": "S&P 500 (SPY), bought and held",
@@ -100,24 +61,40 @@
    "to": "2026-11-02",
    "short": true,
    "savant_1k": {
-    "annual": 0.3406,
-    "total": 0.1046,
-    "max_drop": 0.0302,
-    "worst_day": -0.014,
-    "trades": 79,
+    "annual": 0.1742,
+    "total": 0.056,
+    "max_drop": 0.0537,
+    "worst_day": -0.0181,
+    "trades": 20,
+    "win_rate": 0.7,
+    "profit_factor": 3.27,
+    "sharpe": 1.14,
     "violations": 0,
     "chain_ok": true,
-    "source": "docs/results/runs/brain-e-idio-post-2026-07-01-2026-11-02-1000.json",
-    "sha256": "9a3de22f0f25e0848622bcab3f37404943117ad3fda9cd7b7d58896d1b2f5f89"
+    "source": "docs/results/runs/stress/brain-stress-new-base-2026-07-01-2026-11-02-1000.json",
+    "sha256": "df3c80b1506ee782766bebf0241840de775d8a8aa1f0fe93bd3b1a080ca8cdff"
    },
-   "savant_10k": null,
+   "savant_10k": {
+    "annual": 0.1124,
+    "total": 0.0368,
+    "max_drop": 0.0459,
+    "worst_day": -0.0166,
+    "trades": 24,
+    "win_rate": 0.625,
+    "profit_factor": 2.05,
+    "sharpe": 0.89,
+    "violations": 0,
+    "chain_ok": true,
+    "source": "docs/results/runs/stress/brain-stress-new-base-2026-07-01-2026-11-02-10000.json",
+    "sha256": "119dec40e5d0b0b3205b7eda459b67fc38fd74639f46e051939aa55851e84e27"
+   },
    "benchmarks": [
     {
      "label": "Bitcoin, bought and held",
-     "annual": 1.119,
-     "total": 0.2904,
-     "max_drop": 0.1132,
-     "source": ".lab/cache/history/binance-BTCUSDT-1d.json.gz (manifest: runs/history-manifest.json)"
+     "annual": 1.1159,
+     "total": 0.2898,
+     "max_drop": 0.1146,
+     "source": ".lab/cache/history/alpaca-BTCUSD-1d.json.gz (manifest: runs/history-manifest.json)"
     },
     {
      "label": "S&P 500 (SPY), bought and held",
@@ -129,13 +106,5 @@
    ]
   }
  ],
- "hindsight": {
-  "stocks_today_list_annual": 0.2288,
-  "stocks_2018_list_annual": 0.1666,
-  "sources": [
-   "docs/results/runs/brain-e-idio-sf1-h-2023-01-31-2025-06-30-1000.json",
-   "docs/results/runs/brain-e-idio-ctl2018-h-2023-01-31-2025-06-30-1000.json"
-  ]
- },
- "generated": "2026-11-05"
+ "generated": "2026-11-10"
 }

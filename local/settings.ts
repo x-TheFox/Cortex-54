@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { AlpacaClient } from "../src/broker/AlpacaClient.ts";
 import { CloudflareRestAi } from "../src/clef/portable.ts";
 import { presetAllowed, STANDARD } from "../src/contracts/presets.ts";
+import { engineCard } from "../src/cortex/engine-card.ts";
 import type { SqlLike } from "../src/cortex/store.ts";
 import { type ApiFormat, listModels, normalizeUrl, PRESETS, presetForKey } from "../src/court/models.ts";
 import {
@@ -14,7 +15,7 @@ import {
   type PoolReport,
 } from "../src/court/pool.ts";
 import { discordSetup } from "../src/discord/setup.ts";
-import { DOCTRINE, SCAR_TISSUE } from "../src/generated/config.ts";
+import { DOCTRINE, ENGINE_SUMMARY, SCAR_TISSUE } from "../src/generated/config.ts";
 import { DEFAULT_HUB_URL } from "../src/hub/client.ts";
 import { agentIdOf, canonical, generateAgentKey, publicKeyOf, signPayload } from "../src/hub/protocol.ts";
 import { TERMS_VERSION } from "../src/legal/version.ts";
@@ -198,6 +199,14 @@ export class LocalSettings implements WebSettings {
       mode: c.mode,
       onboarded: c.onboarded,
       preset: c.preset,
+      // ADR-123: the KEEL engine card for this account's size and profile (shown at the end of setup, from the first
+      // losing trade, and in Settings → Trading)
+      engineCard: engineCard(
+        DOCTRINE,
+        c.preset?.accepted_at ? (c.preset.name ?? STANDARD) : STANDARD,
+        this.d.account?.()?.equityUsd ?? null,
+        ENGINE_SUMMARY,
+      ),
       doctrinePresets: Object.entries(DOCTRINE.presets ?? {}).map(([name, p]) => ({
         name,
         label: p.label,

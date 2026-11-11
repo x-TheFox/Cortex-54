@@ -22,21 +22,18 @@ HIST = ROOT / ".lab/cache/history"
 OUT = ROOT / "landing/results.json"
 
 # period id → (label, from, to, run file at $1,000, run file at $10,000 or None)
+# ADR-125/126: the rule engine trades crypto only, and Alpaca's crypto history starts in 2021 (W5-D-001), so the
+# published periods are the two that came after tuning: held-out and post-cutoff, replayed on Alpaca's bars by
+# scripts/lab/stress.sh ("as shipped" rows) on the shipped engine.
 PERIODS = [
-    ("2018-2022", "2018–2022", "2018-01-01", "2022-12-31",
-     "brain-e-idio-base-2018-01-01-2022-12-31-1000.json", "brain-e-idio-10k-2018-01-01-2022-12-31-10000.json"),
     ("2023-2025", "Feb 2023 – Jun 2025", "2023-01-31", "2025-06-30",
-     "brain-e-idio-base-h-2023-01-31-2025-06-30-1000.json", "brain-e-idio-10k-h-2023-01-31-2025-06-30-10000.json"),
+     "stress/brain-stress-new-base-2023-01-31-2025-06-30-1000.json",
+     "stress/brain-stress-new-base-2023-01-31-2025-06-30-10000.json"),
     ("2026", "Jul – Nov 2026", "2026-07-01", "2026-11-02",
-     "brain-e-idio-post-2026-07-01-2026-11-02-1000.json", None),
+     "stress/brain-stress-new-base-2026-07-01-2026-11-02-1000.json",
+     "stress/brain-stress-new-base-2026-07-01-2026-11-02-10000.json"),
 ]
 BENCH = [("Bitcoin, bought and held", "alpaca-BTCUSD-1d"), ("S&P 500 (SPY), bought and held", "alpaca-SPY-1d-all")]
-# runs use the SPY-relative earnings stand-in (SAV-ENG-014), the closest model of the blackout the app enforces
-# hindsight control (EXPERIMENTS.md §7): stocks alone with a list fixed in 2018 vs today's list, Feb 2023 – Jun 2025
-HINDSIGHT = ("brain-e-idio-ctl2018-h-2023-01-31-2025-06-30-1000.json",
-             "brain-e-idio-sf1-h-2023-01-31-2025-06-30-1000.json")
-
-
 def ms(d: str) -> float:
     return dt.datetime.fromisoformat(d).replace(tzinfo=dt.timezone.utc).timestamp() * 1000
 
@@ -93,15 +90,12 @@ def main() -> None:
                 p["benchmarks"] = prev["benchmarks"] if prev else []
                 break
         periods.append(p)
-    ctl, chosen = (run(x) for x in HINDSIGHT)
     out = {
         "label": "Simulated (hypothetical) results. Not live trading, not a forecast.",
-        "configuration": "Standard risk profile, crypto and US stocks in one cash account, as shipped (ADR-111–115)",
+        "configuration": "Standard risk profile, one cash account, as shipped (ADR-125): crypto trend following by rule; the AI court's stock trades are not replayed",
         "method": "The shipped trading engine replayed hour by hour on historical prices against a simulated broker; "
                   "fees, spreads and slippage charged; strategies tuned on 2018–2022 only and checked once on later data.",
         "periods": periods,
-        "hindsight": {"stocks_today_list_annual": chosen["annual"], "stocks_2018_list_annual": ctl["annual"],
-                      "sources": [chosen["source"], ctl["source"]]},
         "generated": dt.date.today().isoformat(),
     }
     OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")

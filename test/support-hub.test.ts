@@ -71,8 +71,8 @@ describe("support contact (ADR-122)", () => {
     expect(String(row.ip)).not.toContain("203.0.113.7"); // a salted hash, never the address
   });
 
-  it("knows the five topics, and refuses a bad topic, email or message", async () => {
-    expect([...TOPICS]).toEqual(["bug", "billing", "withdrawal", "security", "general"]);
+  it("knows the six topics (ADR-126 adds enterprise), and refuses a bad topic, email or message", async () => {
+    expect([...TOPICS]).toEqual(["bug", "billing", "withdrawal", "security", "enterprise", "general"]);
     const db = hubDb();
     expect((await post(db, "/v1/support/contact", contact({ topic: "spam" }))).status).toBe(400);
     expect((await post(db, "/v1/support/contact", contact({ email: "not-an-email" }))).status).toBe(400);

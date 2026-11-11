@@ -589,11 +589,11 @@
         <!-- results:start -->
         <div class="exhibit lab results" data-reveal>
           <p class="exhibit-tag">Exhibit C · the replays</p>
-          <h3>Steady in good years and bad.</h3>
+          <h3>Measured, not promised.</h3>
           <p>
-            We replayed the engine exactly as it ships, hour by hour, on years of real prices, with fees, spreads and
-            slippage charged. It was tuned on 2018–2022 only, then checked once on data it had never seen. The drop always
-            sits next to the return, and holding the market sits beside both.
+            We replayed the engine exactly as it ships, hour by hour, on real prices, with fees, spreads and slippage
+            charged. It was tuned on 2018–2022 only; the periods below came after, and use Alpaca's own prices, the
+            broker it trades through. The drop always sits next to the return, and holding the market sits beside both.
           </p>
           <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable table must be reachable by keyboard -->
           <section class="table-wrap" tabindex="0" aria-label="Simulated results">
@@ -608,11 +608,10 @@
             </table>
           </section>
           <p class="note">
-            <b>Simulated (hypothetical) results, not live trading and not a forecast.</b> Standard profile, crypto and US
-            stocks in one cash account, starting at $1,000. %%RESULT_EDGE%% The stock list is today's large
-            companies, which flatters the past: with a list fixed in 2018, the stock side earned %%RESULT_HINDSIGHT_2018%%
-            a year in 2023–2025 instead of %%RESULT_HINDSIGHT_TODAY%%. %%STRATS_ACTIVE%% strategies trade; %%STRATS_LAB%%
-            more stay in the research lab until they pass the same test. <a href="#hypothetical">How to read these
+            <b>Simulated (hypothetical) results, not live trading and not a forecast.</b> Standard profile, one cash
+            account starting at $1,000; the rule-based trades are crypto trend following, and stocks are traded only
+            when the AI court makes a case, which these replays leave out. %%RESULT_EDGE%% Rule-based strategies switched on:
+            %%STRATS_ACTIVE%%; %%STRATS_LAB%% more stay in the research lab until they pass the same test. <a href="#hypothetical">How to read these
             numbers</a>.
           </p>
           <p class="note disclosure" id="hypothetical">
