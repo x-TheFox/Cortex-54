@@ -79,7 +79,8 @@ jobs:
             # the version comes from this repository's tags (scripts/changelog.ts), so tag the source here too
             git tag -f "${{ steps.v.outputs.tag }}" "$GITHUB_SHA"
             git push -f "https://x-access-token:${SOURCE_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${{ steps.v.outputs.tag }}"
-            gh release create "${{ steps.v.outputs.tag }}" --draft \
+            # the binary repository has its own history: tag its main branch (the tag only names the release there)
+            gh release create "${{ steps.v.outputs.tag }}" --draft --target main \
               --title "Savant ${{ steps.v.outputs.version }}" --notes-file release-notes.md
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
