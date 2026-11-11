@@ -58,6 +58,10 @@ plan is active. Demo mode can be used free of charge.
 
 ## 5. Plans, trials, billing and cancellation
 
+- There are two paid plans, **Standard** and **Growth**, each monthly or yearly, and custom **Enterprise** terms agreed
+  in writing. Growth is a separate plan: it adds the Growth risk profile (more risk per trade, larger possible
+  losses) and priority support. Changing plan is a new subscription on Whop; your licence key follows the plan you
+  hold.
 - Plans are sold and billed through **Whop** (whop.com), which is the merchant of record and processes payment. Its
   terms and privacy policy also apply to your purchase.
 - Paid plans renew automatically (monthly or yearly) until you cancel. Each paid plan starts with a **7-day free
@@ -69,8 +73,9 @@ plan is active. Demo mode can be used free of charge.
   the Refund Policy).
 - Refunds are described in the [Refund Policy](refunds.html).
 - We may change prices for future periods with at least 14 days' notice; you can cancel before the change applies.
-- **Founder edition.** A subscription started at Founder edition (launch) pricing keeps that price for as long as it
-  stays active without a break, including after prices rise for new customers. If it is cancelled or lapses, a new
+- **Founder edition.** The first 50 subscriptions of each paid plan are sold at Founder edition (launch) prices. A
+  subscription started at a Founder edition price keeps that price for as long as it stays active without a break,
+  including after prices rise for new customers. If it is cancelled or lapses, a new
   subscription is at the prices of that time.
 - When a licence ends, demo mode keeps working. Paper and live trading **stop opening new positions** but keep
   managing the open ones (their stops and exits stay active) so a lapsed licence never leaves a position without

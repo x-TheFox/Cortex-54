@@ -374,6 +374,8 @@ export interface SettingsView {
   /** ADR-113: the chosen doctrine preset and the ones on offer */
   preset?: { name: string; accepted_at: number | null };
   doctrinePresets?: { name: string; label: string; summary: string; warning: string }[];
+  /** ADR-126: the plan this install's licence unlocks (Growth's profile needs the Growth plan outside demo mode) */
+  planTier?: "standard" | "growth" | "enterprise";
   clefMode?: "auto" | "cloudflare" | "llm" | "off";
   keys?: Record<string, { set: boolean; hint: string }>;
   llm?: { prefs: PoolPrefs; endpoints: EndpointView[] };

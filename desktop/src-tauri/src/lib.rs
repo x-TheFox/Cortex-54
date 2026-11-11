@@ -8,6 +8,7 @@
 //! - shows the brain's one-line health problem in the tray (ADR-076).
 //! The shell holds no keys and makes no trading decisions: everything goes through the brain's own CLI and API.
 
+mod licence;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
@@ -82,6 +83,8 @@ fn paths(app: &tauri::AppHandle) -> Paths {
 /// Protection (ADR-089): the brain bundle must be byte-for-byte the one this shell was built with. A patched copy
 /// (licence check removed, limits loosened) is refused. Empty hash = a dev build without the bundle.
 const CORTEXD_SHA256: &str = env!("CORTEXD_SHA256");
+/// ADR-126: the publisher key compiled into the shell (empty in dev builds).
+const NATIVE_PUBKEY: &str = env!("SAVANT_NATIVE_PUBKEY");
 
 fn integrity_ok(p: &Paths) -> bool {
     bundle_matches(std::fs::read(&p.cortexd).ok().as_deref(), CORTEXD_SHA256)
@@ -105,6 +108,9 @@ fn cortex_cmd(p: &Paths, args: &[&str]) -> Command {
     let mut c = Command::new(&p.node);
     if integrity_ok(p) {
         c.arg(&p.cortexd).args(args).env("CORTEX_ROOT", &p.root);
+        // ADR-126: the shell's own verdict on license.json, for the brain to compare with its check
+        let lic = std::fs::read(cortex_home().join("license.json")).ok();
+        c.env("SAVANT_NATIVE_LICENSE", licence::verdict(lic.as_deref(), NATIVE_PUBKEY));
     } else {
         c.args(["-e", "process.exit(3)"]); // never run a modified brain, not even for a tray command
     }

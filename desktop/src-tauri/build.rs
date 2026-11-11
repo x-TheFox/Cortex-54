@@ -22,5 +22,9 @@ fn main() {
         }
     };
     println!("cargo:rustc-env=CORTEXD_SHA256={hash}");
+    // ADR-126: the publisher's public key (base64 SPKI), the same one the release build gives the brain; empty in dev
+    println!("cargo:rerun-if-env-changed=CORTEX_LICENSE_PUBKEY");
+    let pubkey = std::env::var("CORTEX_LICENSE_PUBKEY").unwrap_or_default();
+    println!("cargo:rustc-env=SAVANT_NATIVE_PUBKEY={}", pubkey.trim());
     tauri_build::build()
 }

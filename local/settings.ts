@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { AlpacaClient } from "../src/broker/AlpacaClient.ts";
 import { CloudflareRestAi } from "../src/clef/portable.ts";
-import { STANDARD } from "../src/contracts/presets.ts";
+import { presetAllowed, STANDARD } from "../src/contracts/presets.ts";
 import type { SqlLike } from "../src/cortex/store.ts";
 import { type ApiFormat, listModels, normalizeUrl, PRESETS, presetForKey } from "../src/court/models.ts";
 import {
@@ -32,12 +32,13 @@ import {
 import { catalogPage, loadBench, loadCatalog } from "./catalog.ts";
 import { KEY_NAMES, type KeyName, type LocalConfig, LocalConfigSchema, saveConfig } from "./config.ts";
 import { configChecks, runtimeChecks } from "./health.ts";
+import { readEffectiveLicense } from "./integrity.ts";
 import { secretBackend } from "./keychain.ts";
 import {
   activateKey,
   installLicense,
+  licensedTier,
   pollDeviceSignIn,
-  readLicense,
   releaseKey,
   STORE_URL,
   startDeviceSignIn,
@@ -237,7 +238,8 @@ export class LocalSettings implements WebSettings {
         accepted: c.terms?.version === TERMS_VERSION,
         acceptedAt: c.terms?.accepted_at ?? null,
       },
-      license: readLicense(this.d.home),
+      license: readEffectiveLicense(this.d.home),
+      planTier: licensedTier(readEffectiveLicense(this.d.home)),
       licenseKey: { set: Boolean(c.keys.SAVANT_LICENSE_KEY), hint: hint(c.keys.SAVANT_LICENSE_KEY) },
       storeUrl: STORE_URL,
       account: this.d.account?.() ?? null,
@@ -427,6 +429,12 @@ export class LocalSettings implements WebSettings {
         else {
           const p = DOCTRINE.presets?.[name];
           if (!p) return { ok: false, message: `There's no "${name}" preset.` };
+          // ADR-126: Growth is its own plan (demo mode can try it on simulated money)
+          if (c.mode !== "demo" && !presetAllowed(name, licensedTier(readEffectiveLicense(this.d.home))))
+            return {
+              ok: false,
+              message: `${p.label} is a separate plan. Switch to Savant ${p.label} at getsavant.pro/#pricing, then sign in again from Settings → Licence.`,
+            };
           if (
             String(want.confirm ?? "")
               .trim()

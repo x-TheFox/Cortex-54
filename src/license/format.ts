@@ -7,6 +7,8 @@ import { z } from "zod";
  *   v1 — a publisher-issued file (scripts/license.ts): no machine, may be perpetual.
  *   v2 — issued by the licence server for a Whop licence key: bound to one machine, short-lived (it is refreshed
  *        while the purchase is active), and carries the Whop membership it came from.
+ *   v3 — v2 plus the plan tier the purchase unlocks (ADR-126: Standard, Growth, Enterprise), inside the signature.
+ *        The server sends v3 only to apps that say they read it (`accept`), so older apps keep getting v2.
  *
  * The kind string predates the rebrand and stays, so existing licence files keep verifying (docs/BRAND.md).
  */
@@ -32,14 +34,25 @@ export const LicenseV2Schema = Base.extend({
   source: z.string().min(1).max(20),
   refresh_after: z.string(),
 });
-export const LicenseSchema = z.discriminatedUnion("v", [LicenseV1Schema, LicenseV2Schema]);
+/** ADR-126: what a purchase unlocks. Standard is the default for v1/v2 tokens and for anything unrecognised. */
+export const TIERS = ["standard", "growth", "enterprise"] as const;
+export type Tier = (typeof TIERS)[number];
+export const LicenseV3Schema = LicenseV2Schema.extend({ v: z.literal(3), tier: z.enum(TIERS) });
+export const LicenseSchema = z.discriminatedUnion("v", [LicenseV1Schema, LicenseV2Schema, LicenseV3Schema]);
 export type License = z.infer<typeof LicenseSchema>;
 export type LicenseBody = License extends infer L ? (L extends License ? Omit<L, "sig"> : never) : never;
 
 /** The signed bytes: every field except `sig`, in a fixed order per version. */
 export function licenseBody(l: LicenseBody): string {
   const head = [l.kind, l.v, l.id, l.licensee, l.plan, l.issued_at, l.expires_at];
-  return JSON.stringify(l.v === 2 ? [...head, l.machine, l.source, l.refresh_after] : head);
+  if (l.v === 1) return JSON.stringify(head);
+  const bound = [...head, l.machine, l.source, l.refresh_after];
+  return JSON.stringify(l.v === 3 ? [...bound, l.tier] : bound);
+}
+
+/** The tier a verified licence unlocks (v1/v2 predate tiers: Standard). */
+export function tierOf(l: LicenseBody | null | undefined): Tier {
+  return l?.v === 3 ? l.tier : "standard";
 }
 
 /** What the activation endpoint accepts and returns. */
@@ -49,6 +62,8 @@ export const ActivateRequestSchema = z.object({
   app: z.string().max(40).optional(),
   /** ADR-093: a readable name for this computer, shown on the account page ("MacBook Pro") */
   name: z.string().trim().max(60).optional(),
+  /** ADR-126: token versions this app can read; v3 is sent only when listed */
+  accept: z.array(z.number().int().min(1).max(9)).max(5).optional(),
 });
 export type ActivateResponse =
   | { ok: true; license: License; message: string }

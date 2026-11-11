@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS support_contacts (
   ref TEXT PRIMARY KEY,
   created_at INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
-  topic TEXT NOT NULL CHECK (topic IN ('bug', 'billing', 'withdrawal', 'security', 'general')),
+  topic TEXT NOT NULL CHECK (topic IN ('bug', 'billing', 'withdrawal', 'security', 'enterprise', 'general')),
   priority INTEGER NOT NULL DEFAULT 0,
   email TEXT NOT NULL,
   message TEXT NOT NULL,

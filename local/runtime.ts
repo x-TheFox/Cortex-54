@@ -8,7 +8,7 @@ import { type ClefApi, WorkersAiClef } from "../src/clef/ClefClient.ts";
 import { type ClairicApi, WorkersAiClairic } from "../src/clef/clairic.ts";
 import { CloudflareRestAi, ModelChain, ShimClairic, ShimClef } from "../src/clef/portable.ts";
 import type { Doctrine } from "../src/contracts/doctrine.ts";
-import { applyPreset, STANDARD } from "../src/contracts/presets.ts";
+import { applyPreset, presetAllowed, STANDARD } from "../src/contracts/presets.ts";
 import { Brain, type PulseReport } from "../src/cortex/Brain.ts";
 import { HOT_SCHEMA, HOT_SCHEMA_VERSION } from "../src/cortex/hot-schema.ts";
 import { type Readiness, readiness } from "../src/cortex/readiness.ts";
@@ -37,6 +37,7 @@ import { DEFAULT_HUB_URL, hubFromEnv } from "../src/hub/client.ts";
 import { TERMS_VERSION } from "../src/legal/version.ts";
 import { verifyRoute } from "../src/lib/hmac.ts";
 import type { AccountId } from "../src/lib/ids.ts";
+import type { Tier } from "../src/license/format.ts";
 import { InboxNotifier, readFeed } from "../src/notify/inbox.ts";
 import { ntfyUrl, PushNotifier } from "../src/notify/push.ts";
 import { handleWeb, loginLink, type WebBrain, type WebSettings } from "../src/web/api.ts";
@@ -46,8 +47,9 @@ import { healed, loadBench, loadCatalog, refreshCatalog } from "./catalog.ts";
 import { type LocalConfig, loadConfig } from "./config.ts";
 import { diskState, freeBytes } from "./disk.ts";
 import { runtimeChecks } from "./health.ts";
+import { readEffectiveLicense } from "./integrity.ts";
 import { LocalJobs } from "./jobs.ts";
-import { entriesBlocked, readLicense } from "./license.ts";
+import { entriesBlocked, licensedTier } from "./license.ts";
 import { loadLocalScar, mergeScar } from "./memory.ts";
 import { PowerGuard } from "./power.ts";
 import { loadLocalCalibration } from "./proposals.ts";
@@ -236,7 +238,12 @@ export class LocalCortex {
     // ADR-072: built-in free providers + the user's endpoints, as one pool in round robin
     // ADR-099: the chains healed from this install's model catalog and benchmark, plus the models the user allowed
     // ADR-113: the user's preset (Standard unless they chose and confirmed another); never past the constitution
-    const chosen = safePreset(DOCTRINE, cfg.preset);
+    // ADR-126: Growth is its own plan; a paper or live account without it trades Standard (demo can try any profile)
+    const chosen = safePreset(
+      DOCTRINE,
+      cfg.preset,
+      cfg.mode === "demo" ? "enterprise" : licensedTier(readEffectiveLicense(home)),
+    );
     const base = healed(home, {
       ...chosen,
       universe: { ...chosen.universe, enabled: chosen.universe.enabled && Boolean(alpacaKey) },
@@ -294,7 +301,8 @@ export class LocalCortex {
         if (existsSync(join(home, "KILLED"))) return { accounts: ["ALL"], reason: "kill switch" };
         if (diskState(freeBytes(home)) === "hold") return { accounts: ["ALL"], reason: "disk nearly full" };
         if (cfg.mode !== "paper" && !liveKey) return false;
-        if (entriesBlocked(readLicense(home))) return { accounts: ["ALL"], reason: "no valid licence" };
+        if (entriesBlocked(readEffectiveLicense(home)))
+          return { accounts: ["ALL"], reason: "no valid licence" };
         if (loadConfig(home)?.terms?.version !== TERMS_VERSION)
           return { accounts: ["ALL"], reason: "terms not accepted" };
         return false;
@@ -406,7 +414,7 @@ export class LocalCortex {
 
   /** Audit UX-03/05/10: every entry gate in one answer; the wizard, cockpit banner, FEED and tray all use it. */
   readiness(): Readiness {
-    const lic = readLicense(this.o.home);
+    const lic = readEffectiveLicense(this.o.home);
     const st = this.brain.status();
     const paper = st.accounts.find((a) => a.account === "PAPER") ?? null;
     return readiness({
@@ -624,7 +632,7 @@ export class LocalCortex {
       policy_violations: this.brain.policyViolations(),
       slo: this.brain.slo(),
       jobs: { running: this.jobs.active(), recent: this.jobs.log.slice(-10) },
-      license: readLicense(this.o.home),
+      license: readEffectiveLicense(this.o.home),
     };
   }
 
@@ -930,8 +938,10 @@ export function clefNotice(label: string): { ok: boolean; level: "ok" | "degrade
 export function safePreset(
   d: Doctrine,
   p: { name: string; accepted_at: number | null } | undefined,
+  tier: Tier = "enterprise",
 ): Doctrine {
   if (!p || p.name === STANDARD || p.accepted_at === null) return d;
+  if (!presetAllowed(p.name, tier)) return d;
   try {
     return applyPreset(d, p.name);
   } catch {

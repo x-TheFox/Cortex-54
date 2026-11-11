@@ -9,6 +9,8 @@ import {
   type LicenseBody,
   LicenseSchema,
   licenseBody,
+  type Tier,
+  tierOf,
 } from "../src/license/format.ts";
 import { machineId } from "./machine.ts";
 
@@ -64,7 +66,7 @@ export function checkLicense(
     good = false;
   }
   if (!good) return { required: true, ok: false, reason: "The licence signature doesn't match this app." };
-  if (body.v === 2 && machine !== undefined && body.machine !== machine)
+  if (body.v !== 1 && machine !== undefined && body.machine !== machine)
     return {
       required: true,
       ok: false,
@@ -76,7 +78,7 @@ export function checkLicense(
       required: true,
       ok: false,
       reason:
-        body.v === 2
+        body.v !== 1
           ? "The licence couldn't be renewed for 14 days (offline, or the subscription ended). Connect to the internet, or check your Whop subscription."
           : `The licence expired on ${body.expires_at?.slice(0, 10)}.`,
     };
@@ -119,7 +121,10 @@ export function readLicense(home: string, pubkey = BUILT_IN_PUBKEY, now = Date.n
     const raw = JSON.parse(readFileSync(p, "utf8")) as { issued_at?: string; v?: number };
     // audit LIC-02: a clock set back before the licence was issued (or before an earlier check) would keep a refunded
     // licence alive forever; treat it as invalid until the clock is right again
-    const hw = Math.max(clockHighWater(home), raw.v === 2 ? Date.parse(raw.issued_at ?? "") || 0 : 0);
+    const hw = Math.max(
+      clockHighWater(home),
+      raw.v !== undefined && raw.v !== 1 ? Date.parse(raw.issued_at ?? "") || 0 : 0,
+    );
     if (hw - now > CLOCK_SLACK_MS)
       return {
         required: true,
@@ -143,6 +148,16 @@ export function installLicense(home: string, text: string, pubkey = BUILT_IN_PUB
 
 /** True when trading must be held to exits only (paper/live without a valid licence on a licensed build). */
 export const entriesBlocked = (st: LicenseState) => st.required && !st.ok;
+
+/**
+ * ADR-126: the plan tier this install may use. A build without licences (source checkouts, tests) unlocks every tier;
+ * a licensed build without a valid licence is Standard (it can't open trades anyway).
+ */
+export function licensedTier(st: LicenseState): Tier {
+  if (!st.required) return "enterprise";
+  return st.ok ? tierOf(st.license) : "standard";
+}
+export { type Tier, tierOf };
 
 // ------------------------------------------------------------------ Whop licence keys (ADR-086)
 
@@ -237,7 +252,7 @@ export async function activateKey(
     const res = await f(`${(o.server ?? LICENSE_SERVER).replace(/\/$/, "")}/v1/activate`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ key: key.trim(), machine, app: o.app, name: deviceName() }),
+      body: JSON.stringify({ key: key.trim(), machine, app: o.app, name: deviceName(), accept: [2, 3] }),
       signal: AbortSignal.timeout(20_000),
     });
     r = (await res.json()) as ActivateResponse;
@@ -300,14 +315,14 @@ export async function refreshLicense(
   const now = o.now ?? Date.now();
   if (cur?.v === 1) return "fresh"; // publisher-issued files don't refresh
   const last = lastCheck(home);
-  if (cur?.v === 2 && last !== null && now - last >= 0 && now - last < CHECK_EVERY_MS) return "fresh";
+  if (cur && last !== null && now - last >= 0 && now - last < CHECK_EVERY_MS) return "fresh";
   const f = o.fetcher ?? ((u, i) => fetch(u, i));
   let r: ActivateResponse;
   try {
     const res = await f(`${(o.server ?? LICENSE_SERVER).replace(/\/$/, "")}/v1/activate`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ key: key.trim(), machine: machineId(home) }),
+      body: JSON.stringify({ key: key.trim(), machine: machineId(home), accept: [2, 3] }),
       signal: AbortSignal.timeout(20_000),
     });
     if (res.status >= 500) return "offline";

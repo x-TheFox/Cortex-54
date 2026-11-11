@@ -19,9 +19,11 @@ import {
   refusal,
   revokedOf,
   TOKEN_DAYS,
+  tierFor,
   VALID,
   whop,
 } from "./common.ts";
+import { seatsRoute, syncFounderStock } from "./seats.ts";
 
 /**
  * Savant licence server (ADR-086). The one place a Whop API key lives: the desktop app never holds it.
@@ -30,6 +32,7 @@ import {
  *                                             returns a v2 licence token signed with the publisher key
  *   POST /v1/release  {key, machine}        → frees the binding (moving to a new computer), only from the bound machine
  *   GET  /v1/health                         → {ok}
+ *   GET  /v1/seats                          → founder seats left per tier (ADR-126; the site's price switch)
  *
  * Tokens last 14 days and the app refreshes them daily, so a refund or cancellation reaches the app within a day while
  * it is online, and a customer can work offline for up to two weeks. Binding follows Whop's documented pattern
@@ -102,6 +105,7 @@ async function route(request: Request, env: Env, f: Fetch): Promise<Response> {
       },
     });
   if (url.pathname === "/v1/health") return json({ ok: true, name: "Savant licence server" });
+  if (url.pathname === "/v1/seats" && request.method === "GET") return seatsRoute(env, f);
   // ADR-093: the account (Sign in with Whop) and device sign-in endpoints
   if (
     url.pathname.startsWith("/v1/account") ||
@@ -123,7 +127,7 @@ async function route(request: Request, env: Env, f: Fetch): Promise<Response> {
     })(),
   );
   if (!parsed.success) return fail("bad_request", "Send a licence key and a machine id.");
-  const { key, machine, name } = parsed.data;
+  const { key, machine, name, accept } = parsed.data;
   // rate limits: per key (guessing keys is pointless anyway) and per client address
   const ip = request.headers.get("cf-connecting-ip") ?? "?";
   if (env.RL) {
@@ -209,9 +213,9 @@ async function route(request: Request, env: Env, f: Fetch): Promise<Response> {
   const periodEnd = Date.parse(m.expires_at ?? m.current_period_end ?? "");
   const cap = Number.isFinite(periodEnd) ? periodEnd + 86_400_000 : Number.POSITIVE_INFINITY;
   const expires = Math.min(now + TOKEN_DAYS * 86_400_000, cap);
-  const body: LicenseBody = {
-    kind: LICENSE_KIND,
-    v: 2,
+  const v2 = {
+    kind: LICENSE_KIND as typeof LICENSE_KIND,
+    v: 2 as const,
     id: m.id,
     licensee: m.user_id ?? "Whop customer",
     plan: (m.status === "trialing" ? "trial" : (m.product?.title ?? "Savant")).slice(0, 40),
@@ -221,6 +225,8 @@ async function route(request: Request, env: Env, f: Fetch): Promise<Response> {
     source: "whop",
     refresh_after: new Date(now + REFRESH_HOURS * 3_600_000).toISOString(),
   };
+  // ADR-126: the tier rides inside the signature, for apps that read v3 (older apps keep getting v2 = Standard)
+  const body: LicenseBody = accept?.includes(3) ? { ...v2, v: 3, tier: tierFor(env, m) } : v2;
   const license = await signToken(body, env.LICENSE_SIGNING_KEY);
   return json({
     ok: true,
@@ -233,4 +239,11 @@ async function route(request: Request, env: Env, f: Fetch): Promise<Response> {
 export default {
   fetch: (request: Request, env: Env) =>
     handle(request, env).catch(() => fail("internal", "Something went wrong. Try again in a minute.", 500)),
+  // ADR-126: founder plans of one tier share one cap (every 10 minutes; Whop's stock is the hard limit in between)
+  scheduled: async (_e: unknown, env: Env) => {
+    const r = await syncFounderStock(env, (u, i) => fetch(u, i)).catch((e: unknown) => [
+      { tier: "all", left: -1, ok: false, error: String(e).slice(0, 80) },
+    ]);
+    console.log(JSON.stringify({ founder_stock: r }));
+  },
 };

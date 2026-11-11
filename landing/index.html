@@ -681,14 +681,15 @@
 
         <div class="plans" id="pricing">
           <p class="plans-edition">%%EDITION%% · launch pricing</p>
-          <h3 class="plans-title">One app, every platform. <em>Start with %%TRIAL_DAYS%% days free.</em></h3>
+          <h3 class="plans-title">Three plans, every platform. <em>Start with %%TRIAL_DAYS%% days free.</em></h3>
           <p class="plans-lede">
             You're early. This is the %%EDITION%%: Savant has just launched, and there will be rough edges while we
             smooth them out. Founders get a direct line to us and fixes shipped fast.
           </p>
           <p class="plans-lock">
-            <b>Founder pricing is yours for good.</b> There is no deadline. If prices for new customers change later,
-            founders keep the price they joined at for as long as their subscription stays active.
+            <b>Founder pricing is for the first %%FOUNDER_SEATS%% seats of each plan, and then it's yours for good.</b> When a
+            plan's founder seats are gone, new customers pay the general-release price shown on its card; founders keep the
+            price they joined at for as long as their subscription stays active.
           </p>
           <div class="plans-grid" id="get">
             <article class="plan" data-reveal>
@@ -697,20 +698,7 @@
               <p>The full app on simulated money and live crypto prices. No broker account, no card, no sign-up.</p>
               <a class="btn btn-line" href="/docs/install/">Download the demo</a>
             </article>
-            <article class="plan plan-main" data-reveal>
-              <p class="plan-name">Yearly · %%EDITION%%</p>
-              <p class="plan-price">%%PRICE_YEARLY%%<span> a year</span></p>
-              <p class="plan-tax">Plus local tax where it applies, shown at checkout before you pay.</p>
-              <p>Paper and live trading, every update, every platform. %%YEARLY_SAVING%% less than paying monthly for a year.</p>
-              <a class="btn btn-ink" href="%%CHECKOUT_YEARLY%%" data-checkout-plan rel="noopener">Start %%TRIAL_DAYS%% days free <span aria-hidden="true">→</span></a>
-            </article>
-            <article class="plan" data-reveal>
-              <p class="plan-name">Monthly · %%EDITION%%</p>
-              <p class="plan-price">%%PRICE_MONTHLY%%<span> a month</span></p>
-              <p class="plan-tax">Plus local tax where it applies, shown at checkout before you pay.</p>
-              <p>Everything in yearly, month to month. Cancel any time from your account page.</p>
-              <a class="btn btn-line" href="%%CHECKOUT_MONTHLY%%" data-checkout-plan rel="noopener">Start %%TRIAL_DAYS%% days free</a>
-            </article>
+            %%PLAN_CARDS%%
           </div>
           <p class="fine get-fine">
             Checkout and payments are handled by Whop; your plan, computers and downloads live in

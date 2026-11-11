@@ -1943,3 +1943,64 @@ the memory code present, `g-std`, matched `f-std` to the cent), and Growth with 
 Standard: floor PASS on tuning, strictA and post-cutoff; FAIL on the held-out window (Calmar and DSR; on Binance bars
 also drawdown 12.5% and CAGR below the old engine's). Growth: FAIL on worst day on tuning, FAIL on the held-out window.
 The profile ladder holds on the tuning years and not out of sample; Growth's text says so.
+
+## ADR-126 — Three plans (Standard, Growth, Enterprise), the founding cohort, and licence hardening (2026-11-10)
+*Operator brief "finalize and prepare for production launch", §4 and §5.*
+
+**Plans.** Growth is its own Whop product, not an add-on to Standard. Founder prices for the first 50 seats of each paid
+tier (monthly and yearly together): Standard $49 a month or $470 a year, Growth $89 or $850. General release after
+that: Standard $99 or $950, Growth $179 or $1,720. Yearly is about two months free (20% less) everywhere. Enterprise
+and prop desks get a "Contact us" card (guide: $1,500–$5,000 a month, annual contract) that opens the contact form on
+a new `enterprise` topic, never a checkout. Prices live once in `landing/checkout.ts`; the plan cards are printed from
+it at build time. The operator's figures were kept as given. Changes I made and why: (1) the old $35/$299 plans had no
+members, so they became the Standard founder plans (same plan ids, so existing links and the licence server keep
+working); (2) every price carries a 7-day trial, as before; (3) Growth's copy on the site, on Whop and in the terms
+says it is more risk, not a better engine, because ADR-125 measured it no better than Standard out of sample.
+
+**What a plan unlocks.** A Standard licence trades the Standard risk profile. Growth (and Enterprise) also unlock the
+Growth profile and priority support. Demo mode can try every profile on simulated money. The gate is in the brain
+(`safePreset`: an unentitled preset falls back to Standard) and in Settings (the switch is refused with a plain reason).
+
+**The 50-seat cap.** Two layers. Whop's stock on each founder plan is the hard limit at checkout (set to 50 on each).
+The licence Worker's cron (every 10 minutes) counts current members on a tier's two founder plans (trialing, active,
+past due, completed; a trial cancelled before paying frees its seat) and sets both plans' stock to the seats the tier
+has left, so monthly and yearly share one cap. `GET /v1/seats` (public, cached 2 minutes) tells the site; when a tier
+is sold out its card switches to the general-release price and plans (`landing/src/seats.ts`). If Whop or the Worker
+is unreachable the page keeps the founder prices it was built with, and Whop's stock still refuses an over-cap sale.
+Between two cron runs the cap can be passed by at most the sales made in those ten minutes on the plan that was not
+yet decremented.
+
+**Licence envelope.** Licences were already Ed25519-signed by the licence Worker (the private key exists only as a
+Worker secret) and verified offline in the app against the public key built into the release (ADR-077/086). New: a v3
+token carries the plan tier inside the signed bytes, so a tier can't be edited without breaking the signature. The
+server sends v3 only to apps that ask (`accept: [2, 3]`), so installed 0.1.9 apps keep receiving v2 (= Standard). v3
+keeps every v2 protection (machine binding, 14-day expiry, clock check); a test proves it.
+
+**Key derivation.** Server-side secrets are now separated by purpose with HKDF-SHA256 (salt and purpose label): the
+device-credential key is derived from the configured secret instead of using the signing key's bytes as an HMAC key.
+Credentials issued before this keep working until the app's next sign-in replaces them. On the customer's side the
+existing scrypt-based backup encryption (ADR-076) is unchanged.
+
+**Native check.** The Rust shell already refuses a brain bundle whose SHA-256 differs from the one compiled into it
+(ADR-089). It now also verifies `license.json` itself (ed25519-dalek, the publisher key embedded at build time from the
+same `CORTEX_LICENSE_PUBKEY`) and passes its verdict, tied to the file's hash, to the brain
+(`SAVANT_NATIVE_LICENSE`). The brain compares only while the file still has that hash, so an honest install never
+disagrees with itself (a licence activated or renewed after launch is checked at the next start).
+
+**Tamper response ("poison the state").** When the two verdicts disagree for the same bytes (a patched brain with its
+hash rewritten in the shell, or a swapped public key), the app does not crash or name the check. After a random delay
+of 6 to 48 hours it behaves exactly like an install with a lapsed licence: new entries held, Standard tier. Open
+positions keep their stops and exits (U4), so the hold is always safe. The delay survives restarts and clears itself
+when the verdicts agree again.
+
+**Limits, stated plainly.** This raises the cost of cracking; it does not make it impossible. Someone who patches both
+the brain bundle and the shell binary, or who runs the headless image (no shell, so no native opinion) with a patched
+bundle, gets past it. The protection that cannot be patched out is on the server: a key works on one computer at a
+time, tokens last 14 days, and refunds and cancellations reach the app within hours. Licence-critical code in the brain
+is JavaScript in a bundle, not native code; moving the whole check into the shell would make the brain depend on the
+desktop app and break the headless image, so it was not done.
+
+**Free tier.** The licence Worker gains a cron every 10 minutes (144 runs a day, four Whop reads and up to four writes
+each), far inside the Workers Free limits.
+
+**Rollback.** Revert this commit; set the founder plans' stock back to unlimited on Whop and hide the Growth product.

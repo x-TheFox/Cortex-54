@@ -52,8 +52,11 @@ runs it.** We host exactly one service, the community hub, and it never touches 
 - **Apple notarization (wired, ADR-079):** add the six `APPLE_*` secrets (Developer ID certificate + notarization
   login) and releases come out signed and notarized. Needs an Apple Developer account.
 - **Not planned: a Windows code-signing certificate** (operator decision); SmartScreen asks once on the installers.
-- **Store, checkout and licences (ADR-086):** Whop product `prod_sdzK9Kr4E2Kgz` (https://whop.com/savant-agent/):
-  Monthly $35 and Yearly $299 (7-day trial each) and a free demo plan. Buyers get a licence key in their Whop orders;
+- **Store, checkout and licences (ADR-086, ADR-126):** two Whop products, Savant (Standard, `prod_sdzK9Kr4E2Kgz`,
+  https://whop.com/savant-agent/) and Savant Growth (`prod_OTK66fwuc58b0`), each with founder plans (first 50 seats per
+  tier: Standard $49/mo or $470/yr, Growth $89/mo or $850/yr) and hidden general-release plans (Standard $99/$950,
+  Growth $179/$1,720), all with a 7-day trial, plus the free demo plan. Enterprise is quoted after a conversation
+  (getsavant.pro/contact?topic=enterprise) and its plans are added to `WHOP_ENTERPRISE_PLAN_IDS` when one is sold. Buyers get a licence key in their Whop orders;
   the app trades a key at the licence server (`workers/license`, `pnpm deploy:license`) for a machine-bound token that
   lasts 14 days and renews daily. Only the paid plans unlock trading.
 - **Landing page (ADR-090):** https://getsavant.pro on Vercel (`pnpm deploy:landing`), with pricing, the demo cockpit at

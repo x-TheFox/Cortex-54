@@ -47,23 +47,31 @@ describe("landing build guards (RULE-426)", () => {
 });
 
 describe("pricing (RULE-428, F-065)", () => {
-  it("RULE-428 / F-065: monthly $35 and yearly $299 hosted Whop checkouts, a 7-day trial, a free demo plan", async () => {
+  it("RULE-428 / F-065 / ADR-126: hosted Whop checkouts for every plan, a 7-day trial, a free demo plan, Enterprise by contact", async () => {
     const c = await vi.importActual<typeof import("../../landing/checkout.ts")>("../../landing/checkout.ts");
-    expect(c.PLANS.monthly).toMatchObject({ price: "$35", per: "month" });
-    expect(c.PLANS.yearly).toMatchObject({ price: "$299", per: "year" });
+    expect(c.PLANS.monthly).toMatchObject({ price: "$49", per: "month" });
+    expect(c.PLANS.yearly).toMatchObject({ price: "$470", per: "year" });
     for (const p of [c.PLANS.monthly, c.PLANS.yearly, c.PLANS.demo])
       expect(p.url).toMatch(/^https:\/\/whop\.com\/checkout\/plan_\w+$/);
     expect(c.TRIAL_DAYS).toBe(7);
     const out = (await tokenPlugin()).transformIndexHtml(indexHtml);
-    expect(out).toContain("$35");
-    expect(out).toContain("$299");
-    expect(out).toContain(c.PLANS.monthly.url);
-    expect(out).toContain(c.PLANS.yearly.url);
+    for (const t of Object.values(c.TIERS))
+      for (const set of [t.founder, t.retail])
+        for (const pr of [set.monthly, set.yearly]) {
+          expect(out).toContain(pr.price);
+          expect(out).toContain(pr.url);
+        }
+    // the founder price is what the page shows; the general-release price waits in data attributes for the switch
+    expect(out).toMatch(
+      /data-tier="growth"[\s\S]*?class="plan-amount"[^>]*data-retail-price="\$179"[^>]*>\$89</,
+    );
+    expect(out).toContain('href="/contact/?topic=enterprise"');
+    expect(out).not.toMatch(/data-tier="enterprise"[\s\S]{0,800}whop\.com\/checkout/);
   });
 
-  it("RULE-428: the licence server counts only the Savant product (prod_sdzK9Kr4E2Kgz)", () => {
+  it("RULE-428 / ADR-126: the licence server counts only the Savant products (Standard and Growth)", () => {
     const w = readFileSync("workers/license/wrangler.jsonc", "utf8");
-    expect(w).toMatch(/"WHOP_PRODUCT_IDS":\s*"prod_sdzK9Kr4E2Kgz"/);
+    expect(w).toMatch(/"WHOP_PRODUCT_IDS":\s*"prod_sdzK9Kr4E2Kgz,prod_OTK66fwuc58b0"/);
   });
 });
 

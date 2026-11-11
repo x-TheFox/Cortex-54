@@ -38,8 +38,7 @@ describe("landing page claims (ADR-084)", () => {
   });
 
   it("sells through Whop: plan buttons, the trial, the refund policy and the legal pages", () => {
-    for (const t of ["%%PRICE_MONTHLY%%", "%%PRICE_YEARLY%%", "%%CHECKOUT_MONTHLY%%", "%%CHECKOUT_YEARLY%%"])
-      expect(html).toContain(t);
+    for (const t of ["%%PLAN_CARDS%%", "%%FOUNDER_SEATS%%", "%%TRIAL_DAYS%%"]) expect(html).toContain(t);
     for (const d of ["terms", "eula", "privacy", "refunds", "risk"])
       expect(html).toContain(`./legal/${d}.html`);
   });
@@ -103,13 +102,34 @@ describe("simulated results on the site (SAV-MKT-002)", () => {
 describe("finish pass: site details the audit found untested", () => {
   const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
-  it("F-065: monthly $35, yearly $299, a 7-day trial, each with its own checkout link", async () => {
-    const { PLANS, TRIAL_DAYS } = await import("../landing/checkout.ts");
-    expect([PLANS.monthly.price, PLANS.yearly.price, TRIAL_DAYS]).toEqual(["$35", "$299", 7]);
-    expect(new Set([PLANS.monthly.url, PLANS.yearly.url, PLANS.demo.url]).size).toBe(3);
-    for (const p of [PLANS.monthly, PLANS.yearly])
-      expect(p.url).toMatch(/^https:\/\/whop\.com\/checkout\/plan_/);
-    expect(html).toContain("%%PRICE_YEARLY%%");
+  it("F-065 / ADR-126: Standard and Growth at founder and general-release prices, 7-day trial, eight distinct checkouts", async () => {
+    const { TIERS, ENTERPRISE, FOUNDER_SEATS, PLANS, TRIAL_DAYS } = await import("../landing/checkout.ts");
+    const p = (t: keyof typeof TIERS) =>
+      [
+        TIERS[t].founder.monthly,
+        TIERS[t].founder.yearly,
+        TIERS[t].retail.monthly,
+        TIERS[t].retail.yearly,
+      ].map((x) => x.price);
+    expect(p("standard")).toEqual(["$49", "$470", "$99", "$950"]);
+    expect(p("growth")).toEqual(["$89", "$850", "$179", "$1,720"]);
+    expect([TRIAL_DAYS, FOUNDER_SEATS]).toEqual([7, 50]);
+    const urls = Object.values(TIERS).flatMap((t) =>
+      [t.founder.monthly, t.founder.yearly, t.retail.monthly, t.retail.yearly].map((x) => x.url),
+    );
+    expect(new Set([...urls, PLANS.demo.url]).size).toBe(9);
+    for (const u of urls) expect(u).toMatch(/^https:\/\/whop\.com\/checkout\/plan_/);
+    // yearly is about two months free on every plan
+    const n = (x: string) => Number(x.replace(/[^0-9.]/g, ""));
+    for (const t of Object.values(TIERS))
+      for (const set of [t.founder, t.retail]) {
+        const off = 1 - n(set.yearly.price) / (12 * n(set.monthly.price));
+        expect(off).toBeGreaterThan(0.15);
+        expect(off).toBeLessThan(0.25);
+      }
+    // Enterprise is a conversation, never a checkout button
+    expect(ENTERPRISE.contact).toBe("/contact/?topic=enterprise");
+    expect(html).toContain("%%PLAN_CARDS%%");
   });
 
   it("F-121: JSON-LD parses, names EdenCORP as the company and carries both prices; robots and sitemap agree", async () => {
@@ -120,7 +140,13 @@ describe("finish pass: site details the audit found untested", () => {
     const g = ld["@graph"];
     expect(g.find((x) => x["@type"] === "Organization")?.name).toBe("EdenCORP");
     expect(g.find((x) => x["@type"] === "SoftwareApplication")?.name).toBe("Savant");
-    expect(g.find((x) => x["@type"] === "Product")?.offers?.map((o) => o.price)).toEqual(["35", "299", "0"]);
+    expect(g.find((x) => x["@type"] === "Product")?.offers?.map((o) => o.price)).toEqual([
+      "49",
+      "470",
+      "89",
+      "850",
+      "0",
+    ]);
     for (const tag of ["og:title", "og:description", "og:image", "og:url"]) expect(html).toContain(tag);
     const robots = read("landing/public/robots.txt");
     expect(robots).toContain("Sitemap: https://getsavant.pro/sitemap.xml");

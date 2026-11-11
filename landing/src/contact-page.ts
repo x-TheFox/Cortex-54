@@ -1,7 +1,7 @@
 import "./plain.ts";
 
 /**
- * getsavant.pro/contact (ADR-122): five topics into the support queue on the hub (through the site's /hub proxy, so it
+ * getsavant.pro/contact (ADR-122, ADR-126): six topics into the support queue on the hub (through the site's /hub proxy, so it
  * stays same-origin), and an instant receipt with the reference and the time it was received. The EU withdrawal route
  * (Directive (EU) 2023/2673) is the same form with its topic chosen; `?topic=withdrawal` opens it that way. The email
  * address is printed on the page, so nobody depends on this script.
@@ -12,6 +12,8 @@ const HINTS: Record<string, string> = {
   withdrawal:
     "EU and UK consumers can withdraw from the contract. Give the email you ordered with. You get a timestamped receipt at once.",
   security: "Something that could expose keys, money or data. These go to the top of the queue.",
+  enterprise:
+    "Tell us what you run: how many accounts and computers, the markets, and any limits you need. We reply with a quote.",
   general: "Anything else.",
 };
 const WITHDRAW_TEXT = "I withdraw from my contract for Savant.";

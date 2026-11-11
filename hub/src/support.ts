@@ -24,7 +24,7 @@ export const SUPPORT_LIMITS = {
   maxNote: 2_000,
 };
 
-export const TOPICS = ["bug", "billing", "withdrawal", "security", "general"] as const;
+export const TOPICS = ["bug", "billing", "withdrawal", "security", "enterprise", "general"] as const;
 export type Topic = (typeof TOPICS)[number];
 /** What each topic is called on the form (same order everywhere: site, app, receipts). */
 export const TOPIC_LABELS: Record<Topic, string> = {
@@ -32,6 +32,7 @@ export const TOPIC_LABELS: Record<Topic, string> = {
   billing: "Billing & licence",
   withdrawal: "EU/consumer withdrawal",
   security: "Security vulnerability",
+  enterprise: "Enterprise or prop desk",
   general: "General question",
 };
 
@@ -170,7 +171,8 @@ export async function handleSupport(
     // Whop key that reads memberships (its key only reads revenue totals for the impact pledge). So a well-formed
     // licence hash marks a buyer and goes first; the operator matches it to an order when replying. A fake hash only
     // moves a message up the queue, it unlocks nothing. Withdrawals (a legal deadline) and security reports also go first.
-    const priority = licenceHash || topic === "withdrawal" || topic === "security" ? 1 : 0;
+    const priority =
+      licenceHash || topic === "withdrawal" || topic === "security" || topic === "enterprise" ? 1 : 0; // ADR-126
     await db.run(
       `INSERT INTO support_contacts (ref, created_at, status, topic, priority, email, message, licence_hash, source, ip)
        VALUES (?, ?, 'open', ?, ?, ?, ?, ?, ?, ?)`,

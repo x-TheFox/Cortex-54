@@ -19,6 +19,13 @@ export interface Env {
   /** only memberships on these plans unlock trading (comma-separated plan_ ids); empty = any plan. The free demo plan
    * is a Whop membership too, so production lists only the paid (monthly, yearly) plans. */
   WHOP_PAID_PLAN_IDS?: string;
+  /** ADR-126: plans whose purchase unlocks the Growth / Enterprise tier (comma-separated plan_ ids); any other paid plan
+   * is Standard */
+  WHOP_GROWTH_PLAN_IDS?: string;
+  WHOP_ENTERPRISE_PLAN_IDS?: string;
+  /** ADR-126: founding cohort, `standard:plan_m|plan_y,growth:plan_m|plan_y`, and the seats per tier (default 50) */
+  FOUNDER_PLANS?: string;
+  FOUNDER_SEATS?: string;
   WHOP_API_BASE?: string;
   /** ADR-093: Sign in with Whop (OAuth app id, public PKCE client) and where the account pages live */
   WHOP_OAUTH_CLIENT_ID?: string;
@@ -144,19 +151,58 @@ async function hmac(secret: string, msg: string): Promise<string> {
   return Array.from(s, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const credSecret = (env: Env) => env.DEVICE_CREDENTIAL_SECRET ?? env.LICENSE_SIGNING_KEY;
+const legacySecret = (env: Env) => env.DEVICE_CREDENTIAL_SECRET ?? env.LICENSE_SIGNING_KEY;
+
+/**
+ * ADR-126: key separation. Each purpose gets its own key, derived with HKDF-SHA256 from the configured secret and a
+ * purpose label, so the Ed25519 signing key's bytes are never used directly as an HMAC key and one derived key says
+ * nothing about another.
+ */
+export async function deriveKey(secret: string, purpose: string): Promise<string> {
+  const ikm = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), "HKDF", false, [
+    "deriveBits",
+  ]);
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "HKDF",
+      hash: "SHA-256",
+      salt: new TextEncoder().encode("savant-licence-server"),
+      info: new TextEncoder().encode(purpose),
+    },
+    ikm,
+    256,
+  );
+  return Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+const credSecret = (env: Env) => deriveKey(legacySecret(env), "device-credential/v2");
+
+const same = (a: string, b: string) => {
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+};
 
 /** `dk.<membership>.<mac>`: works only together with the machine id it was issued for. */
 export async function deviceCredential(env: Env, membership: string, machine: string): Promise<string> {
-  return `dk.${membership}.${(await hmac(credSecret(env), `${membership}:${machine}`)).slice(0, 40)}`;
+  return `dk.${membership}.${(await hmac(await credSecret(env), `${membership}:${machine}`)).slice(0, 40)}`;
 }
 
-/** The membership a device credential stands for, or null when it doesn't match this machine. */
+/** The membership a device credential stands for, or null when it doesn't match this machine. Credentials issued
+ * before ADR-126 (keyed on the raw secret) keep working until the app's next sign-in replaces them. */
 export async function checkDeviceCredential(env: Env, cred: string, machine: string): Promise<string | null> {
   const m = /^dk\.([A-Za-z0-9_]{4,60})\.([0-9a-f]{40})$/.exec(cred);
   if (!m) return null;
-  const want = (await hmac(credSecret(env), `${m[1]}:${machine}`)).slice(0, 40);
-  let diff = 0;
-  for (let i = 0; i < 40; i++) diff |= want.charCodeAt(i) ^ (m[2] as string).charCodeAt(i);
-  return diff === 0 ? (m[1] as string) : null;
+  const msg = `${m[1]}:${machine}`;
+  const want = (await hmac(await credSecret(env), msg)).slice(0, 40);
+  const old = (await hmac(legacySecret(env), msg)).slice(0, 40);
+  const got = m[2] as string;
+  return same(want, got) || same(old, got) ? (m[1] as string) : null;
+}
+
+/** ADR-126: the tier a membership's plan unlocks. */
+export function tierFor(env: Env, m: Membership): "standard" | "growth" | "enterprise" {
+  const plan = planOf(m);
+  if (list(env.WHOP_ENTERPRISE_PLAN_IDS).includes(plan)) return "enterprise";
+  if (list(env.WHOP_GROWTH_PLAN_IDS).includes(plan)) return "growth";
+  return "standard";
 }

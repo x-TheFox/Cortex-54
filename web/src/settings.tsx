@@ -1456,7 +1456,16 @@ export function RiskProfileSection({ s, save, saving }: { s: SettingsView; save:
           </label>
         ))}
       </div>
-      {chosen && cur !== chosen.name && (
+      {chosen && cur !== chosen.name && s.mode !== "demo" && s.planTier === "standard" && (
+        <div className="preset-warn">
+          <p className="warntext">
+            {chosen.label} is a separate plan. Your licence is for Standard. Switch plans at
+            getsavant.pro/#pricing, then sign in again from Settings → Licence. Demo mode can try{" "}
+            {chosen.label} on simulated money.
+          </p>
+        </div>
+      )}
+      {chosen && cur !== chosen.name && !(s.mode !== "demo" && s.planTier === "standard") && (
         <div className="preset-warn">
           <p className="warntext">{chosen.warning}</p>
           <label className="dim">

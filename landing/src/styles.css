@@ -2158,8 +2158,29 @@ html.has-dialog {
 }
 .plans-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 16px;
+}
+@media (max-width: 1180px) {
+  .plans-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.plan-alt,
+.plan-seats {
+  margin-top: -4px;
+  font-size: 14px;
+}
+.plan-seats {
+  opacity: 0.75;
+}
+.plan-yearly {
+  align-self: center;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  font-size: 14px;
 }
 .plan {
   display: flex;

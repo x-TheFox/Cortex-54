@@ -21,6 +21,9 @@ tauri-plugin-opener = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
+# ADR-126: the shell verifies the licence natively (signature + tier), as a second opinion beside the brain's
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+base64 = "0.22"
 
 [profile.release]
 codegen-units = 1

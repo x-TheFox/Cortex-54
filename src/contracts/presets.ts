@@ -48,3 +48,13 @@ export function applyPreset(d: Doctrine, name: string | null | undefined): Doctr
   delete out.presets;
   return DoctrineSchema.parse(out);
 }
+
+/**
+ * ADR-126: Growth is a separate plan. A paid tier unlocks the presets at or below it: Standard → Standard only, Growth
+ * and Enterprise → every preset. Pure (the tier comes from a verified licence, local/license.ts licensedTier).
+ */
+const RANK = { standard: 0, growth: 1, enterprise: 2 } as const;
+export function presetAllowed(name: string, tier: keyof typeof RANK): boolean {
+  if (name === STANDARD) return true;
+  return RANK[tier] >= RANK.growth;
+}

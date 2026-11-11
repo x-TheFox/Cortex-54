@@ -2,7 +2,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { CONSTITUTION, CONSTITUTION_SHA256, DOCTRINE, DOCTRINE_SHA256 } from "../src/generated/config.ts";
-import { CHECKOUT_URL, EDITION, ORDERS_URL, PLANS, TRIAL_DAYS } from "./checkout.ts";
+import {
+  CHECKOUT_URL,
+  EDITION,
+  ENTERPRISE,
+  FOUNDER_SEATS,
+  ORDERS_URL,
+  PLANS,
+  TIERS,
+  TRIAL_DAYS,
+} from "./checkout.ts";
 import { faqHtml, jsonLd } from "./seo.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -142,6 +151,49 @@ function yearlySaving(): string {
   const save = 1 - n(PLANS.yearly.price) / (12 * n(PLANS.monthly.price));
   return `About ${Math.round(save * 100)}%`;
 }
+/**
+ * ADR-126: the plan cards, printed from checkout.ts. Each paid card carries both price sets; the page shows the founder
+ * set and src/seats.ts switches a card to the general-release set when its founder seats are gone.
+ */
+function planCards(): string {
+  const n = (x: string) => Number(x.replace(/[^0-9.]/g, ""));
+  const saving = (m: string, y: string) => Math.round((1 - n(y) / (12 * n(m))) * 100);
+  const blurb = {
+    standard:
+      "The full app: paper and live trading on the Standard risk profile (about 1.2% of the account risked a trade), every update, every platform.",
+    growth:
+      "Everything in Standard plus the Growth risk profile: about 2% risked a trade and bigger drops, with a drawdown memory that halves new trades 10% under the account's peak. More risk, not a better engine. Priority support.",
+  } as const;
+  const card = (t: (typeof TIERS)[keyof typeof TIERS], main: boolean) => {
+    const f = t.founder;
+    const r = t.retail;
+    const data = (k: "monthly" | "yearly") =>
+      `data-founder-price="${esc(f[k].price)}" data-retail-price="${esc(r[k].price)}"`;
+    const href = (k: "monthly" | "yearly") =>
+      `data-founder-href="${esc(f[k].url)}" data-retail-href="${esc(r[k].url)}" href="${esc(f[k].url)}"`;
+    return `<article class="plan${main ? " plan-main" : ""}" data-reveal data-tier="${t.id}">
+              <p class="plan-name">${t.name} · <span data-edition>Founder price</span></p>
+              <p class="plan-price"><span class="plan-amount" ${data("monthly")}>${f.monthly.price}</span><span> a month</span></p>
+              <p class="plan-alt">or <b ${data("yearly")}>${f.yearly.price}</b> a year, ${saving(f.monthly.price, f.yearly.price)}% less (two months free)</p>
+              <p class="plan-seats" data-seats>First ${FOUNDER_SEATS} seats only. Then ${r.monthly.price} a month or ${r.yearly.price} a year for new customers; founders keep their price while they stay subscribed.</p>
+              <p class="plan-tax">Plus local tax where it applies, shown at checkout before you pay.</p>
+              <p>${blurb[t.id]}</p>
+              <a class="btn ${main ? "btn-ink" : "btn-line"}" ${href("monthly")} data-checkout-plan rel="noopener">Start ${TRIAL_DAYS} days free, monthly</a>
+              <a class="plan-yearly" ${href("yearly")} data-checkout-plan rel="noopener">Or start yearly →</a>
+            </article>`;
+  };
+  return [
+    card(TIERS.standard, true),
+    card(TIERS.growth, false),
+    `<article class="plan" data-reveal data-tier="enterprise">
+              <p class="plan-name">${ENTERPRISE.name} · prop desks and teams</p>
+              <p class="plan-price">Custom</p>
+              <p class="plan-alt">${esc(ENTERPRISE.guide)}.</p>
+              <p>Several accounts and computers, your own risk limits inside the constitution, onboarding and a direct line. Tell us what you run and we'll send a quote.</p>
+              <a class="btn btn-line" href="${esc(ENTERPRISE.contact)}">Contact us</a>
+            </article>`,
+  ].join("\n            ");
+}
 function strategyCounts(): { active: number; lab: number } {
   const ss = DOCTRINE.strategies.filter((x) => x.arena !== "OPTIONS");
   return {
@@ -182,6 +234,8 @@ function tokens(): Record<string, string> {
     CRYPTO_MIN: cryptoMin(),
     TEST_COUNT: testCount(),
     YEARLY_SAVING: yearlySaving(),
+    PLAN_CARDS: planCards(),
+    FOUNDER_SEATS: String(FOUNDER_SEATS),
     ORDERS_URL: esc(ORDERS_URL),
     RUNG_ROWS: rungRows(),
     CONSTITUTION_ARTICLES: constitutionHtml(),
