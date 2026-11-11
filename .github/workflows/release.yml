@@ -223,7 +223,8 @@ jobs:
           $setup = Get-ChildItem inst -Filter *-setup.exe | Select-Object -First 1
           Write-Host "installer: $($setup.Name)"
           Start-Process $setup.FullName -ArgumentList "/S" -Wait
-          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" -Recurse -Filter "savant-desktop.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          # a per-user NSIS install goes to %LOCALAPPDATA%\Savant (Tauri default); per-machine to Program Files
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Savant", "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" -Recurse -Filter "savant-desktop.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
           # the installed binary keeps the Cargo package name (savant-desktop.exe); the shortcut and window say Savant
           if (-not $exe) { throw "savant-desktop.exe not found after a silent install" }
           Write-Host "installed: $($exe.FullName)"
@@ -244,7 +245,7 @@ jobs:
           $un = Get-ChildItem (Split-Path $exe.FullName) -Filter "uninstall*.exe" | Select-Object -First 1
           if ($un) { Start-Process $un.FullName -ArgumentList "/S" -Wait; Start-Sleep -Seconds 5 }
           Write-Host "--- residue after uninstall ---"
-          foreach ($d in @("$env:LOCALAPPDATA\Programs\Savant", "$env:LOCALAPPDATA\com.savant.desktop", "$env:APPDATA\com.savant.desktop", "$env:USERPROFILE\.savant", "$env:USERPROFILE\.cortex54")) {
+          foreach ($d in @("$env:LOCALAPPDATA\Savant", "$env:LOCALAPPDATA\Programs\Savant", "$env:LOCALAPPDATA\com.savant.desktop", "$env:APPDATA\com.savant.desktop", "$env:USERPROFILE\.savant", "$env:USERPROFILE\.cortex54")) {
             if (Test-Path $d) { Write-Host "left: $d"; Get-ChildItem $d -Recurse -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { Write-Host "  $($_.FullName)" } }
           }
           $task = schtasks /Query /TN Savant 2>$null
