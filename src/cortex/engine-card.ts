@@ -1,5 +1,5 @@
 import type { Doctrine } from "../contracts/doctrine.ts";
-import { duration, type EngineSummary } from "../contracts/engine-summary.ts";
+import { duration, type EngineSummary, publishablePeriod } from "../contracts/engine-summary.ts";
 import { applyPreset, STANDARD } from "../contracts/presets.ts";
 import { rungForEquity } from "../risk/rungs.ts";
 
@@ -73,20 +73,31 @@ export function engineCard(
   const rung = rungForEquity(equityUsd ?? d.accounts.PAPER.starting_equity_usd, d);
   const r = d.rungs[rung];
   const b = d.breakers;
-  const profiles = summary?.profiles[name] ?? summary?.profiles[STANDARD] ?? null;
-  const stressNew = (summary?.stress ?? []).filter((x) => x.engine === "new");
+  const allProfiles = summary?.profiles[name] ?? summary?.profiles[STANDARD] ?? null;
+  // W5-D-001: only the periods replayed on Alpaca's bars reach the customer
+  const profiles = allProfiles
+    ? Object.fromEntries(
+        Object.entries(allProfiles)
+          .filter(([id]) => publishablePeriod(id))
+          // oldest first (a numeric id like "2026" would otherwise sort before "2023-2025")
+          .sort(([a], [b]) => a.localeCompare(b)),
+      )
+    : null;
+  const stressNew = (summary?.stress ?? []).filter((x) => x.engine === "new" && publishablePeriod(x.period));
   const history =
     summary && profiles
       ? {
           commit: summary.commit.slice(0, 7),
-          periods: Object.entries(profiles).map(([id, p]) => ({
-            label: summary.periods[id] ?? id,
-            cagr: p.cagr,
-            maxDrop: p.max_dd,
-            worstDay: p.worst_day,
-            underwater: duration(p.underwater_days),
-            trades: p.trades,
-          })),
+          periods: Object.entries(profiles)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([id, p]) => ({
+              label: summary.periods[id] ?? id,
+              cagr: p.cagr,
+              maxDrop: p.max_dd,
+              worstDay: p.worst_day,
+              underwater: duration(p.underwater_days),
+              trades: p.trades,
+            })),
           stress: stressNew
             .filter((x) => x.equity === 1000)
             .map((x) => ({

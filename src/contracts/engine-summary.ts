@@ -107,3 +107,10 @@ export function fillTokens(
     }
   });
 }
+
+/**
+ * W5-D-001: crypto history before 2021 comes from Binance's public data, whose terms exclude commercial use, so only
+ * periods starting in 2021 or later (replayed on Alpaca's own bars) are shown to customers. Period ids start with the
+ * first year ("2023-2025", "2026").
+ */
+export const publishablePeriod = (id: string): boolean => Number(id.slice(0, 4)) >= 2021;
