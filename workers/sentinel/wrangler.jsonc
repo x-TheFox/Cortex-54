@@ -7,7 +7,8 @@
   "compatibility_date": "2026-10-01",
   "observability": { "enabled": true },
   // Per-minute watchdog (ADR-021, revised). GitHub Actions also calls POST /tick every 30 min as an independent backup.
-  "triggers": { "crons": ["* * * * *"] },
+  // ADR-127: retired with the operator cloud deployment; no schedule (restore "* * * * *" to bring it back)
+  "triggers": { "crons": [] },
   // Same KV namespace as cortex. Sentinel writes `killed`; the brain only reads it.
   // Run `pnpm wrangler kv namespace create FLAGS` and paste the id here and in ../../wrangler.jsonc.
   "kv_namespaces": [{ "binding": "FLAGS", "id": "3891963cf8c445ce90481c4d422596b6" }],

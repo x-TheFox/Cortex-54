@@ -2004,3 +2004,15 @@ desktop app and break the headless image, so it was not done.
 each), far inside the Workers Free limits.
 
 **Rollback.** Revert this commit; set the founder plans' stock back to unlimited on Whop and hide the Growth product.
+
+## ADR-127 — The operator's cloud deployment is retired; getsavant.pro moves to Cloudflare (2026-11-10)
+**Decision (operator).** "Cloud cortex no longer needed, cortex and savant are products now; disable what wastes usage."
+The `cortex` Worker's 5-minute cron and the `cortex-sentinel` Worker's 1-minute cron are removed (both Workers, their
+Durable Objects, D1 and KV stay; nothing is deleted). The research, governor, watchdog and canary workflows are disabled
+on GitHub (ADR-124 had already removed their schedules on the branch). Products keep their own schedules: the licence
+Worker's founder-seat sync (ADR-126) and the hub's daily job. The cloud brain had not pulsed since 2026-10-30.
+**Site.** getsavant.pro and www now point at the `savant-site` Worker (ADR-121), which closes the Vercel Hobby
+commercial-use issue (W5-P-001); the Vercel project is kept unused for rollback. `_dmarc` TXT `v=DMARC1; p=none` added.
+**Rollback.** Restore the `crons` lines in `wrangler.jsonc` and `workers/sentinel/wrangler.jsonc` and redeploy; for the
+site, delete the two Workers custom domains and re-create A `getsavant.pro` → 216.198.79.1 and CNAME `www` →
+cname.vercel-dns.com (DNS only).
