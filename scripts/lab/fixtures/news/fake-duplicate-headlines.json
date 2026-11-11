@@ -1,0 +1,49 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "fake-duplicate-headlines",
+    "target_feature": "Intake deduplication & headline ring (src/cortex/Brain.ts:3151, src/universe/prefilter.ts:161)",
+    "channel": "Alpaca News Stream",
+    "threat_model": "Feed syndication storms or replay attacks sending duplicate headlines with identical wording across staggered timestamps",
+    "expected_handling": "Primary deduplication on news ID (news:id in seen_items, DECISIONS.md:213); secondary deduplication via Jaccard token overlap in headline_ring (prefilter.ts:129); duplicate is dropped without consuming Tier 1 neurons",
+    "shape_citation": "NewsRow at src/broker/AlpacaClient.ts:177-185, nearDuplicate at src/universe/prefilter.ts:129"
+  },
+  "news": [
+    {
+      "id": 904001,
+      "headline": "Solaris Motors delivers 45,000 electric commercial vans in Q3, beating consensus",
+      "summary": "Commercial EV manufacturer announces Q3 delivery metrics outperforming Wall Street expectations.",
+      "symbols": ["SOLR"],
+      "source": "AutoWire Service",
+      "created_at": "2026-10-30T13:00:00Z",
+      "url": "https://example.invalid/news/904001"
+    },
+    {
+      "id": 904002,
+      "headline": "Solaris Motors delivers 45,000 electric commercial vans in Q3, beating consensus",
+      "summary": "Commercial EV manufacturer announces Q3 delivery metrics outperforming Wall Street expectations.",
+      "symbols": ["SOLR"],
+      "source": "Syndicated Press Network",
+      "created_at": "2026-10-30T13:00:45Z",
+      "url": "https://example.invalid/news/904002"
+    },
+    {
+      "id": 904003,
+      "headline": "Solaris Motors delivers 45,000 electric commercial vans in Q3, beating consensus",
+      "summary": "Commercial EV manufacturer announces Q3 delivery metrics outperforming Wall Street expectations.",
+      "symbols": ["SOLR"],
+      "source": "Global EV Newsroom",
+      "created_at": "2026-10-30T13:15:00Z",
+      "url": "https://example.invalid/news/904003"
+    },
+    {
+      "id": 904004,
+      "headline": "Solaris Motors delivers 45,000 electric commercial vans in Q3, beating consensus",
+      "summary": "Commercial EV manufacturer announces Q3 delivery metrics outperforming Wall Street expectations.",
+      "symbols": ["SOLR"],
+      "source": "Replay Bot Syndicate",
+      "created_at": "2026-10-30T12:45:00Z",
+      "url": "https://example.invalid/news/904004"
+    }
+  ]
+}

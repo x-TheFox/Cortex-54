@@ -13,7 +13,9 @@ import {
   useResource,
   waitForBrain,
 } from "./api.ts";
+import { EngineCardDialog } from "./engine.tsx";
 import { Qr } from "./qr.tsx";
+import { SupportButtons } from "./support.tsx";
 
 /**
  * SETTINGS (ADR-071/072): everything the robot needs, in plain words, on one page. Each section saves on its own;
@@ -256,7 +258,7 @@ export function TradingSection({ s, save, saving }: { s: SettingsView; save: Sav
           onClick={() => setMode("demo")}
         >
           <b>Demo</b>
-          <span>No accounts. A simulated $54 on live crypto prices. Nothing to set up.</span>
+          <span>No accounts. A simulated $1,000 on live crypto prices. Nothing to set up.</span>
         </button>
         <button
           type="button"
@@ -918,10 +920,16 @@ export function ModelsSection({ s, save, saving }: { s: SettingsView; save: Save
     <section className="set-sec">
       <h4>The court's models</h4>
       <p className="cost">
-        The court argues every trade with at least two different models: one makes the case, another attacks
-        it. Add as many as you like, free or paid: Savant rotates through all of them (so free limits last
-        longer) and falls back to the next when one fails. <b>Two or more models</b> from different companies
-        work best.
+        The court argues every news-driven trade with at least two different models: one makes the case,
+        another attacks it. Add as many as you like, free or paid: Savant rotates through all of them (so free
+        limits last longer) and falls back to the next when one fails. <b>Two or more models</b> from
+        different companies work best.
+      </p>
+      <p className="cost">
+        Free tiers come with the provider's terms. Google's free Gemini tier may use your prompts to improve
+        its models and isn't offered to people in the EU, EEA, Switzerland or the UK: use a paid Gemini key
+        there, or another provider. Use keys from your own account only; making extra accounts to raise free
+        limits breaks most providers' terms. Savant sends models news and market data, never your broker keys.
       </p>
       <PoolStatus s={s} />
       {single && (
@@ -1395,6 +1403,115 @@ export function SecSection({ s, save, saving }: { s: SettingsView; save: Save; s
 }
 
 // ------------------------------------------------------------------ keep awake + plain-English replays (ADR-096/098)
+
+/** ADR-123: the KEEL engine card for this account, any time. */
+function EngineSection({ s }: { s: SettingsView }) {
+  const [open, setOpen] = useState(false);
+  if (!s.engineCard) return null;
+  return (
+    <section className="set-sec">
+      <h4>How the engine behaves</h4>
+      <p className="cost">
+        What it trades, the limits on this account, and how it did in replays, including the bad stretches.
+      </p>
+      <div className="set-actions">
+        <button type="button" className="chip" onClick={() => setOpen(true)} aria-haspopup="dialog">
+          OPEN THE ENGINE CARD
+        </button>
+      </div>
+      {open && <EngineCardDialog c={s.engineCard} onClose={() => setOpen(false)} />}
+    </section>
+  );
+}
+
+/** ADR-113: Standard or a preset (Growth); every preset stays inside the constitution, and needs its warning confirmed. */
+export function RiskProfileSection({ s, save, saving }: { s: SettingsView; save: Save; saving: boolean }) {
+  const [r, setR] = useState<Result | null>(null);
+  const [typed, setTyped] = useState("");
+  const [pick, setPick] = useState<string | null>(null);
+  const presets = s.doctrinePresets ?? [];
+  if (presets.length === 0) return null;
+  const cur = s.preset?.accepted_at ? (s.preset?.name ?? "standard") : "standard";
+  const chosen = presets.find((p) => p.name === pick);
+  return (
+    <section className="set-sec">
+      <h4>Risk profile</h4>
+      <p className="cost">
+        How hard the robot pushes. Every profile stays inside the same hard limits (no margin, a stop on every
+        position, the daily-loss and drawdown breakers), and you can switch back at any time.
+      </p>
+      <div className="set-radio" role="radiogroup" aria-label="Risk profile">
+        <label className="toggle">
+          <input
+            type="radio"
+            name="risk-profile"
+            aria-label="Standard"
+            checked={cur === "standard" && pick === null}
+            disabled={saving}
+            onChange={async () => {
+              setPick(null);
+              setR(await save({ preset: { name: "standard" } }));
+            }}
+          />
+          <span>
+            <b>Standard</b> <span className="dim">The default: steady, smaller drawdowns.</span>
+          </span>
+        </label>
+        {presets.map((p) => (
+          <label key={p.name} className="toggle">
+            <input
+              type="radio"
+              name="risk-profile"
+              aria-label={p.label}
+              checked={pick === p.name || (pick === null && cur === p.name)}
+              disabled={saving}
+              onChange={() => {
+                setPick(p.name);
+                setTyped("");
+                setR(null);
+              }}
+            />
+            <span>
+              <b>{p.label}</b> <span className="dim">{p.summary}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+      {chosen && cur !== chosen.name && s.mode !== "demo" && s.planTier === "standard" && (
+        <div className="preset-warn">
+          <p className="warntext">
+            {chosen.label} is a separate plan. Your licence is for Standard. Switch plans at
+            getsavant.pro/#pricing, then sign in again from Settings → Licence. Demo mode can try{" "}
+            {chosen.label} on simulated money.
+          </p>
+        </div>
+      )}
+      {chosen && cur !== chosen.name && !(s.mode !== "demo" && s.planTier === "standard") && (
+        <div className="preset-warn">
+          <p className="warntext">{chosen.warning}</p>
+          <label className="dim">
+            Type <b>{chosen.label.toUpperCase()}</b> to switch it on
+            <input
+              type="text"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              aria-label={`Type ${chosen.label.toUpperCase()} to confirm`}
+            />
+          </label>
+          <button
+            type="button"
+            className="chip go"
+            disabled={saving || typed.trim().toUpperCase() !== chosen.label.toUpperCase()}
+            onClick={async () => setR(await save({ preset: { name: chosen.name, confirm: typed } }))}
+          >
+            SWITCH TO {chosen.label.toUpperCase()}
+          </button>
+        </div>
+      )}
+      <Note r={r} />
+    </section>
+  );
+}
 
 export function AwakeSection({ s, save, saving }: { s: SettingsView; save: Save; saving: boolean }) {
   const [r, setR] = useState<Result | null>(null);
@@ -2414,11 +2531,33 @@ export function CommunitySection({ s, reload }: { s: SettingsView; reload: () =>
                   type="button"
                   className="chip go"
                   disabled={busy}
-                  onClick={() => void act({ applyPack: p.id })}
+                  onClick={() => {
+                    if (
+                      p.broad?.length &&
+                      !window.confirm(
+                        `This pack has ${p.broad.length} rule(s) that would block most of your robot's trades. Add it anyway?`,
+                      )
+                    )
+                      return;
+                    void act({ applyPack: p.id });
+                  }}
                 >
                   ADD TO MY ROBOT
                 </button>
               </div>
+              {p.broad?.length ? (
+                <p className="warntext">
+                  Careful: {p.broad.length} rule(s) here would block most trades, so your robot would barely
+                  trade. Packs come from other users and aren't checked by Savant.
+                </p>
+              ) : null}
+              {p.lines?.length ? (
+                <ul className="dimtext pack-lines">
+                  {p.lines.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
           ))}
         </div>
@@ -2521,7 +2660,11 @@ function tabsFor(s: SettingsView): Tab[] {
       blurb: "Where the robot reaches you, and opening the cockpit from your phone.",
     },
     { id: "data", label: "Keys and backups", blurb: "Where keys live, backups, moving computers, reset." },
-    { id: "health", label: "Health", blurb: "Check everything works, get a support file, run setup again." },
+    {
+      id: "health",
+      label: "Health and help",
+      blurb: "Check everything works, report a problem, contact us, run setup again.",
+    },
   ];
   return tabs.filter((t): t is Tab => t !== null);
 }
@@ -2585,6 +2728,8 @@ export function SettingsPage({
         {cur.id === "trading" && (
           <>
             <TradingSection {...props} />
+            <RiskProfileSection {...props} />
+            <EngineSection s={s} />
             {s.mode === "paper" && <SecSection {...props} />}
           </>
         )}
@@ -2621,6 +2766,7 @@ export function SettingsPage({
         {cur.id === "data" && <DataSection {...props} />}
         {cur.id === "health" && (
           <>
+            <SupportButtons />
             <HealthSection />
             <section className="set-sec">
               <h4>Setup</h4>

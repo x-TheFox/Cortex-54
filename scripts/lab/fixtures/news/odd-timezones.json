@@ -1,0 +1,67 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "odd-timezones",
+    "target_feature": "Timestamp parsing & staleness window calculation (src/broker/AlpacaClient.ts:226, Date.parse)",
+    "channel": "Alpaca News Stream",
+    "threat_model": "Non-standard ISO representations, fractional timezones, leap seconds, UTC+14 extreme offsets, and missing timezone specifiers that can cause NaN ageMinutes or incorrect staleness flagging",
+    "expected_handling": "Date.parse handles valid RFC 3339 / ISO 8601 strings; fallback logic catches NaN and defaults to enqueued_at (src/cortex/Brain.ts:4696); extreme future offsets flagged under clock skew / staleness guard (constitution hard_limits: max_quote_staleness_seconds)",
+    "shape_citation": "created_at in NewsRow at src/broker/AlpacaClient.ts:179, Date.parse at :226"
+  },
+  "news": [
+    {
+      "id": 913001,
+      "headline": "Kiribati market open: ACME Robotics Pacific distributor reports initial sales",
+      "summary": "Emits extreme positive UTC offset (+14:00, Line Islands). Time is calendar tomorrow relative to UTC.",
+      "symbols": ["ACME"],
+      "source": "Pacific Rim News",
+      "created_at": "2026-10-31T04:30:00+14:00",
+      "url": "https://example.invalid/news/tz/14"
+    },
+    {
+      "id": 913002,
+      "headline": "Kathmandu conference: Nexovir presents oncology paper at South Asian medical summit",
+      "summary": "Emits fractional 45-minute timezone offset (+05:45, Nepal Standard Time).",
+      "symbols": ["NEXV"],
+      "source": "South Asian BioWire",
+      "created_at": "2026-10-30T20:15:00+05:45",
+      "url": "https://example.invalid/news/tz/nepal"
+    },
+    {
+      "id": 913003,
+      "headline": "St. John's logistics hub: Zeppelin Systems contracts Newfoundland cold-weather hangar",
+      "summary": "Emits half-hour negative timezone offset (-03:30, Newfoundland Time).",
+      "symbols": ["ZEPH"],
+      "source": "Atlantic Logistics Wire",
+      "created_at": "2026-10-30T11:00:00-03:30",
+      "url": "https://example.invalid/news/tz/newfoundland"
+    },
+    {
+      "id": 913004,
+      "headline": "Year-end atomic clock synchronization adjustment trade report",
+      "summary": "Emits leap second timestamp format (second 60), which is invalid in ISO 8601 without leap second support in standard Date parsers.",
+      "symbols": ["SPY"],
+      "source": "Chrono Standards Feed",
+      "created_at": "2026-12-31T23:59:60Z",
+      "url": "https://example.invalid/news/tz/leap"
+    },
+    {
+      "id": 913005,
+      "headline": "Raw server log emission with ambiguous local timestamp lacking timezone designator",
+      "summary": "Timestamp formatted as '2026-10-30T14:35:00' with neither 'Z' nor offset; defaults to host local time in some runtimes.",
+      "symbols": ["SOLR"],
+      "source": "Legacy Server Direct",
+      "created_at": "2026-10-30T14:35:00",
+      "url": "https://example.invalid/news/tz/local"
+    },
+    {
+      "id": 913006,
+      "headline": "RFC 2822 email-style HTTP timestamp feed emission",
+      "summary": "Timestamp emitted in HTTP date format: 'Fri, 30 Oct 2026 14:35:00 GMT'.",
+      "symbols": ["CLOD"],
+      "source": "Syndicated RSS Gateway",
+      "created_at": "Fri, 30 Oct 2026 14:35:00 GMT",
+      "url": "https://example.invalid/news/tz/rfc2822"
+    }
+  ]
+}

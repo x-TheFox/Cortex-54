@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -289,6 +289,32 @@ describe("local runtime: court capacity, phone access, tray health (ADR-075/076)
     expect(isLoopback("")).toBe(false);
     expect(sessionCookie("t", 60, false)).not.toContain("Secure");
     expect(sessionCookie("t", 60)).toContain("Secure");
+    await c.stop();
+  });
+
+  it("RULE-454: a FEED card when a blocker starts holding trades, none while it lasts, one when it changes or clears", async () => {
+    const c = make();
+    const home = (c as unknown as { o: { home: string } }).o.home;
+    const { readFeed } = await import("../src/notify/inbox.ts");
+    const said = () =>
+      readFeed(c.sql, { limit: 50 })
+        .map((f) => f.msg.content ?? "")
+        .filter((t) => /^(⏸|✅)/.test(t));
+    await c.pulse();
+    const before = said().length;
+    writeFileSync(join(home, "KILLED"), "test");
+    await c.pulse();
+    await c.pulse();
+    expect(said().length - before).toBe(1);
+    expect(said()[0]).toMatch(/^⏸/);
+    expect(c.problem()).toBe(c.readiness().headline); // the tray shows the same line
+    rmSync(join(home, "KILLED"));
+    await c.pulse();
+    const after = said();
+    // the kill is gone: one more card, naming what holds trades now (or the all-clear)
+    expect(after.length - before).toBe(2);
+    const r = c.readiness();
+    expect(after[0]).toContain(r.headline);
     await c.stop();
   });
 

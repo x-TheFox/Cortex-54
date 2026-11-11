@@ -22,6 +22,8 @@ import type { Bar } from "../../src/strategy/indicators.ts";
  */
 interface SimOrder extends AlpacaOrder {
   triggered: boolean;
+  /** SAV-ENG-002: not marketable when first matched, so it is the passive side and fills at its limit */
+  rested?: boolean;
 }
 
 export class Market {
@@ -49,6 +51,8 @@ export class FakeBroker implements BrokerApi {
   acts: AlpacaActivity[] = [];
   lastEquity: number;
   isOpen = true;
+  /** When the market next opens (ms); null means "now" (SAV-ENG-005 tests set it while closed). */
+  nextOpenAt: number | null = null;
   submitDelayMs = 0;
   failNextSubmit: string | null = null;
   calls: string[] = [];
@@ -185,7 +189,7 @@ export class FakeBroker implements BrokerApi {
     return {
       timestamp: this.iso(),
       is_open: this.isOpen,
-      next_open: this.iso(),
+      next_open: this.nextOpenAt !== null ? new Date(this.nextOpenAt).toISOString() : this.iso(),
       next_close: new Date(this.clockFn() + 6 * 3_600_000).toISOString(),
     };
   }
@@ -218,8 +222,9 @@ export class FakeBroker implements BrokerApi {
     let price: number | null = null;
     if (o.type === "limit") {
       const lim = Number(o.limit_price);
-      if (o.side === "buy" && q.ask <= lim) price = q.ask;
-      if (o.side === "sell" && q.bid >= lim) price = q.bid;
+      if (o.side === "buy" && q.ask <= lim) price = o.rested ? lim : q.ask;
+      if (o.side === "sell" && q.bid >= lim) price = o.rested ? lim : q.bid;
+      if (price === null) o.rested = true;
     } else if (o.type === "stop_limit" || o.type === "stop") {
       if (!o.triggered && q.bid <= Number(o.stop_price)) o.triggered = true;
       if (o.triggered) {

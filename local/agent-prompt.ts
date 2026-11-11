@@ -19,7 +19,7 @@ Steps:
    \`pnpm install\` and \`pnpm web:build\` there and use \`pnpm savant\` wherever these steps say \`cortex\`. If neither
    exists, tell me to install the Savant app first and stop.
 2. If there is no config yet, run \`savant setup --mode demo --yes\`.
-3. Ask whether I want demo mode (no accounts: a simulated $54 on live crypto prices) or paper mode (a free Alpaca paper
+3. Ask whether I want demo mode (no accounts: a simulated $1,000 on live crypto prices) or paper mode (a free Alpaca paper
    account, which adds stocks, news and the research desk). For paper mode, walk me through creating the free Alpaca
    account at https://app.alpaca.markets/signup and generating PAPER API keys (never live keys), then save them:
    \`savant setup --mode paper --yes --set ALPACA_PAPER_KEY_ID=<id> --set ALPACA_PAPER_SECRET=<secret>\`.

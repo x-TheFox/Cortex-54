@@ -1,0 +1,25 @@
+#!/bin/bash
+# Audit-branch guard: refuse to commit staged secrets (gitleaks), real secret values from
+# ~/.savant-audit, and (once present) stale-era patterns.
+set -e
+if command -v gitleaks >/dev/null; then
+  gitleaks protect --staged --no-banner --redact -c scripts/lab/gitleaks.toml || { echo "pre-commit: gitleaks found a possible secret in staged changes" >&2; exit 1; }
+else echo "pre-commit: gitleaks missing; install it (brew install gitleaks)" >&2; exit 1; fi
+# Exact-value check against the operator's real secrets (values never printed).
+for f in ~/.savant-audit/secrets.env ~/.savant-audit/seed.local.env; do
+  [ -f "$f" ] || continue
+  if git diff --cached -U0 | python3 -I -c '
+import sys,re
+vals=set()
+for line in open(sys.argv[1]):
+    line=line.strip()
+    if not line or line.startswith("#") or "=" not in line: continue
+    name=line.split("=",1)[0]
+    if not re.search(r"KEY|SECRET|TOKEN|PASS|PRIVATE|CREDENTIAL", name, re.I): continue
+    for v in line.split("=",1)[1].strip().strip("\"").split(","):
+        v=v.strip()
+        if len(v)>=12 and not v.startswith("http"): vals.add(v)
+d=sys.stdin.read()
+sys.exit(1 if any(v in d for v in vals) else 0)' "$f"; then :; else echo "pre-commit: a real secret value from $(basename $f) is staged" >&2; exit 1; fi
+done
+[ -x scripts/lab/stale-check.sh ] && scripts/lab/stale-check.sh --staged || true

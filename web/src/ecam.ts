@@ -167,11 +167,12 @@ export function ecam(s: StatusView, now: number): Ecam {
 
   const memos: string[] = [];
   for (const a of s.accounts) {
-    if (a.account === "LIVE" && (!a.configured || a.autonomyStop === 0)) memos.push("LIVE DORMANT");
+    if (a.account === "LIVE" && (!a.configured || a.autonomyStop === 0)) memos.push("LIVE (REAL MONEY) OFF");
     else if (!a.configured) memos.push(`${a.account} NOT CONFIGURED`);
-    else if (a.mode === "NORMAL") memos.push(`${a.account} AUTO · STOP ${a.autonomyStop} · ${a.rung}`);
+    else if (a.mode === "NORMAL")
+      memos.push(`${a.account} TRADING BY ITSELF · ${rungPlain(a.rung).toUpperCase()}`);
   }
-  if (age <= PULSE_LATE_MS) memos.push(`PULSE ${Math.round(age / 1000)} S`);
+  if (age <= PULSE_LATE_MS) memos.push(`LAST CHECK ${Math.round(age / 1000)} S AGO`);
   // ADR-081: the Cloudflare free-tier meter only means something on the cloud brain
   if (s.budget.mode === "NORMAL" && (s.budget.scope ?? "cloudflare") === "cloudflare")
     memos.push(`BUDGET ${Math.round(s.budget.worst.fraction * 100)}%`);
@@ -183,4 +184,10 @@ export function ecam(s: StatusView, now: number): Ecam {
 export function drawdown(a: AccountView): number {
   if (a.equityUsd === null || a.hwmUsd === null || a.hwmUsd <= 0) return 0;
   return Math.max(0, (a.hwmUsd - a.equityUsd) / a.hwmUsd);
+}
+
+/** SAV-UX-003: "R1" means nothing to a beginner; the technical name stays in tooltips and the guide. */
+export function rungPlain(rung: string): string {
+  const n = /^R(\d)$/.exec(rung)?.[1];
+  return n ? `Size tier ${n} of 5` : rung;
 }

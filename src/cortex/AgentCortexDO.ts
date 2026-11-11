@@ -133,7 +133,7 @@ export class AgentCortexDO extends DurableObject<Env> {
       dispatcher:
         env.RUNNER_MODE === "queue"
           ? this.queue
-          : env.GITHUB_REPO && env.GH_DISPATCH_TOKEN
+          : env.BATCH_DISPATCH !== "off" && env.GITHUB_REPO && env.GH_DISPATCH_TOKEN
             ? new GitHubDispatcher(env.GITHUB_REPO, env.GH_DISPATCH_TOKEN, guard)
             : null,
       http: (u, i) => {
@@ -302,6 +302,11 @@ export class AgentCortexDO extends DurableObject<Env> {
   unlock(account: AccountId, postmortem: string, by: string): string {
     this.begin();
     return this.brain.unlock(account, postmortem, by);
+  }
+
+  promoteRung(account: AccountId, by: string, ratified: boolean): string {
+    this.begin();
+    return this.brain.promoteRung(account, by, ratified);
   }
 
   async flatten(account: AccountId, by: string): Promise<string> {

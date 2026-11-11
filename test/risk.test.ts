@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { evaluateBreaker } from "../src/risk/CircuitBreakerLadder.ts";
+import { applyPreset } from "../src/contracts/presets.ts";
+import { evaluateBreaker, peakMemoryMultiplier } from "../src/risk/CircuitBreakerLadder.ts";
 import { clearsFeeHurdle, modeledPaperCostCents, roundTripFeeRate } from "../src/risk/fees.ts";
 import { edgeGate, type SizingInput, sizePosition } from "../src/risk/PositionSizer.ts";
 import { validateEntry } from "../src/risk/PreTradeValidator.ts";
 import { effectiveRung, rungForEquity } from "../src/risk/rungs.ts";
-import { constitution as c, doctrine as d, doctrineWith } from "./helpers.ts";
+import { constitution as c, doctrine as d, doctrineWith, shippedDoctrine } from "./helpers.ts";
 
 const base: SizingInput = {
   equityUsd: 54,
@@ -167,8 +168,38 @@ describe("breakers", () => {
   });
   it("trips RED on daily loss, stop-out streaks, and stays RED while locked", () => {
     expect(at(9_900, { hwmCents: 9_900, dayStartEquityCents: 10_500 }).band).toBe("RED");
-    expect(at(10_000, { stopouts24h: 3 }).band).toBe("RED");
+    const flatten = doctrineWith((x) => {
+      x.breakers.stopout_streak_action = "flatten";
+    });
+    const streak = {
+      equityCents: 10_000,
+      hwmCents: 10_000,
+      dayStartEquityCents: 10_000,
+      stopouts24h: 3,
+      locked: false,
+    };
+    expect(evaluateBreaker(streak, flatten).band).toBe("RED");
+    expect(evaluateBreaker(streak, flatten).paused).toBe(false);
     expect(at(10_000, { locked: true }).band).toBe("RED");
+  });
+  it("ADR-125: with stopout_streak_action: pause, a stop-out streak pauses entries and leaves the band alone", () => {
+    const pause = doctrineWith((x) => {
+      x.breakers.stopout_streak_action = "pause";
+    });
+    const streak = {
+      equityCents: 10_000,
+      hwmCents: 10_000,
+      dayStartEquityCents: 10_000,
+      stopouts24h: 3,
+      locked: false,
+    };
+    const st = evaluateBreaker(streak, pause);
+    expect(st.band).toBe("GREEN");
+    expect(st.paused).toBe(true);
+    expect(st.multiplier).toBe(1);
+    expect(evaluateBreaker({ ...streak, stopouts24h: 2 }, pause).paused).toBe(false);
+    // the drawdown and daily-loss trips are untouched
+    expect(evaluateBreaker({ ...streak, equityCents: 8_900 }, pause).band).toBe("RED");
   });
 });
 
@@ -244,5 +275,43 @@ describe("PreTradeValidator", () => {
       c,
     );
     expect(!tiny.ok && tiny.reasons[0]?.startsWith("expected move below fee hurdle")).toBe(true);
+  });
+});
+
+describe("ADR-125 drawdown memory", () => {
+  const mem = doctrineWith((x) => {
+    x.breakers.peak_memory = {
+      enabled: true,
+      steps: [
+        { drawdown: 0.1, multiplier: 0.5 },
+        { drawdown: 0.15, multiplier: 0.25 },
+      ],
+    };
+  });
+  it("shrinks size by the drawdown from the all-time peak, never to zero, and restores it on recovery", () => {
+    expect(peakMemoryMultiplier(100_000, 100_000, mem)).toBe(1);
+    expect(peakMemoryMultiplier(90_100, 100_000, mem)).toBe(1);
+    expect(peakMemoryMultiplier(90_000, 100_000, mem)).toBe(0.5);
+    expect(peakMemoryMultiplier(85_000, 100_000, mem)).toBe(0.25);
+    expect(peakMemoryMultiplier(40_000, 100_000, mem)).toBe(0.25);
+    expect(peakMemoryMultiplier(95_000, 100_000, mem)).toBe(1); // back within 10% of the peak
+  });
+  it("is off without the doctrine block or without a known peak", () => {
+    expect(peakMemoryMultiplier(50_000, 100_000, d)).toBe(1);
+    expect(peakMemoryMultiplier(50_000, null, mem)).toBe(1);
+  });
+  it("is shipped off for Standard and on for Growth, at the RED line and beyond", () => {
+    expect(shippedDoctrine.breakers.peak_memory?.enabled).toBe(false);
+    expect(peakMemoryMultiplier(50_000, 100_000, shippedDoctrine)).toBe(1);
+    const growth = applyPreset(shippedDoctrine, "growth");
+    expect(growth.breakers.peak_memory?.enabled).toBe(true);
+    expect(peakMemoryMultiplier(89_000, 100_000, growth)).toBe(0.5);
+    expect(peakMemoryMultiplier(84_000, 100_000, growth)).toBe(0.25);
+    const steps = shippedDoctrine.breakers.peak_memory?.steps ?? [];
+    expect(steps.length).toBeGreaterThan(0);
+    expect(Math.min(...steps.map((x) => x.drawdown))).toBeGreaterThanOrEqual(
+      shippedDoctrine.breakers.red_drawdown,
+    );
+    for (const x of steps) expect(x.multiplier).toBeGreaterThan(0);
   });
 });

@@ -1,7 +1,9 @@
 import type { AccountView } from "./api.ts";
 
 export const usd = (x: number | null | undefined, d = 2) =>
-  x === null || x === undefined ? "—" : `$${x.toFixed(d)}`;
+  x === null || x === undefined
+    ? "—"
+    : `$${x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })}`;
 export const pct = (x: number | null | undefined, d = 1) =>
   x === null || x === undefined ? "—" : `${(x * 100).toFixed(d)}%`;
 export const ago = (ms: number | null, now: number) => {

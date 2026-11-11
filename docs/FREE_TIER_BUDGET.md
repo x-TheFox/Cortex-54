@@ -41,9 +41,16 @@ The meter estimates neurons from token counts *before* the call (chars/3.5 heuri
 
 ## GitHub Actions
 
+**Since ADR-124 the repository is private and nothing runs on a GitHub schedule**: the research, governor, watchdog and
+canary workflows run only by hand, and the operator's cloud brain doesn't dispatch them (`BATCH_DISPATCH=off`).
+Customers' apps run research on their own computers (ADR-065). What still uses minutes: PR CI (Linux only) and the
+release workflow (macOS, Windows and Linux builds plus the Windows smoke job), counted against the private-repo
+allowance with macOS and Windows minutes multiplied. The measured cost of one release is recorded in STATUS.md with
+each release; if a month's releases don't fit, the macOS jobs move to a self-hosted runner on the operator's Mac.
+
 | Resource | Limit | Use |
 |---|---|---|
-| Minutes (public repo, standard runners) | free | CI ~3 min/push; watchdog <1 min × 48/day; research: crypto ~4 min × 6/day + equity ~8 min × 2/weekday; governor ~2 min/day (daily + Sunday weekly); options lab ~3 min × 2/weekday; Kronos-base ~12 min (torch install + 13 pairs × ~25 s CPU) × 6/day; backtest lab ~2 min weekly (LAB data key); research desk (ADR-051) ≤ 16 dossiers/day × ≤ 25 min |
+| Minutes (private repo, GitHub Free) | a monthly allowance; macOS ×10, Windows ×2 | PR CI ~3 min/push (Linux); one release ≈ 3 platform builds + the Windows smoke job; research/governor/canary only when run by hand |
 | Schedule granularity | ≥5 min, UTC, may delay 15–30 min or skip | batch jobs carry `produced_at`; brain checks staleness |
 | Inactivity | schedules auto-disable after 60 days of no repo activity | Governor PRs + a monthly keepalive commit; brain alarms on stale batch |
 | Secrets | free | `CLOUDFLARE_API_TOKEN`, `INGEST_HMAC_SECRET`, `DISCORD_WEBHOOK_GOVERNOR`, data API keys |

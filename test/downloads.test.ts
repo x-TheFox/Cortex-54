@@ -134,6 +134,25 @@ describe("Savant downloads (ADR-094)", () => {
     expect(calls.filter((c) => c.includes("api.github.com")).length).toBe(1);
   });
 
+  it("keeps the update manifest at the edge: one GitHub fetch per release tag (load report)", async () => {
+    const store = new Map<string, Response>();
+    const fake = {
+      match: async (k: string) => store.get(k)?.clone(),
+      put: async (k: string, r: Response) => void store.set(k, r.clone()),
+    };
+    (globalThis as { caches?: unknown }).caches = { default: fake };
+    try {
+      const { f, calls } = fakeGitHub();
+      for (let i = 0; i < 3; i++) {
+        resetCache();
+        expect(await (await get("/updates/latest.json", f)).json()).toEqual({ version: V });
+      }
+      expect(calls.filter((c) => c.endsWith("/latest.json")).length).toBe(1);
+    } finally {
+      delete (globalThis as { caches?: unknown }).caches;
+    }
+  });
+
   it("serves exact versioned files, the updater manifest and info", async () => {
     const { f } = fakeGitHub();
     const u = await get(`/download/v${V}/Savant_${V}_darwin-aarch64.app.tar.gz`, f);
@@ -147,5 +166,9 @@ describe("Savant downloads (ADR-094)", () => {
     expect(info.version).toBe(V);
     expect(Object.keys(info.files)).toHaveLength(Object.keys(TARGETS).length);
     expect((await get("/download/v1.0.0/../../etc", f)).status).toBe(404);
+    // ADR-123: the app's "updated" card links to the notes under the product's own name
+    const n = await get("/notes/v0.3.0", f);
+    expect(n.status).toBe(302);
+    expect(n.headers.get("location")).toBe("https://github.com/o/bins/releases/tag/v0.3.0");
   });
 });

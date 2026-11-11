@@ -1,12 +1,18 @@
 # Savant
 
 > Closed-source autonomous trading software customers run on their own computer (desktop app for macOS, Windows and
-> Linux). Its agent, Cortex, finds and argues over trade ideas with language models; deterministic code sizes every
+> Linux), made by EdenCORP (edencorp.org). It finds and argues over trade ideas with language models; deterministic code sizes every
 > trade; an eight-rule constitution that no model can change decides what is allowed; a kill switch sits outside it
-> all. Works at any account size: every limit is a share of the account and tightens as it grows.
+> all. Every limit is a share of the account and tightens as it grows; stocks trade from a few dollars, crypto from $250.
 
-- Live demo (the real cockpit on synthetic data, no real money): https://getsavant.pro/demo/
-- Plans and checkout (Whop; 7-day trial, free demo download): https://getsavant.pro/#pricing
-- Terms, licence, privacy, refunds, risk: https://getsavant.pro/legal/terms.html
+## Pages
+
+- [Demo](https://getsavant.pro/demo/): the real cockpit on simulated data, no real money
+- [Plans and checkout](https://getsavant.pro/#pricing): Whop; 7-day trial, free demo download
+- [What Savant trades](https://getsavant.pro/docs/trading/): the markets, trade sizes, risk profiles, the crypto minimum
+- [Docs](https://getsavant.pro/docs/): install, getting started, live trading, troubleshooting
+- [Results method](https://getsavant.pro/docs/results/): how the simulated results were made, every assumption
+- [Contact](https://getsavant.pro/contact/): bug reports, billing, EU withdrawal, security, questions
+- [Terms, licence, privacy, refunds, risk](https://getsavant.pro/legal/terms.html)
 
 Nothing here is financial advice. Trading can lose all of the money put in. Paper and backtest results are simulated.

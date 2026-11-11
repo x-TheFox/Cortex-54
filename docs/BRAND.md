@@ -1,7 +1,7 @@
 # Savant and Cortex — the names
 
-**Savant** is the product and the company: the app people download, the store they buy from, the name on the
-installer. **Cortex** is the agent inside it: the thing that reads the market, holds its hearings and places (or
+**Savant** is the product: the app people download, the store they buy from, the name on the installer. It is
+made by **EdenCORP** (edencorp.org), the parent company (vision, mission and voice in `docs/HALLMARKS.md`). **Cortex** is the agent inside it: the thing that reads the market, holds its hearings and places (or
 refuses) trades. The relationship is the one between a family name and a model name: you use Savant; Savant runs
 Cortex.
 

@@ -1,4 +1,4 @@
-import { EDITION, PLANS, TRIAL_DAYS } from "./checkout.ts";
+import { EDITION, TIERS, TRIAL_DAYS } from "./checkout.ts";
 
 /**
  * Search-engine data for getsavant.pro (ADR-101). One FAQ list feeds both the visible FAQ section and its FAQPage
@@ -49,42 +49,33 @@ const amount = (p: string) => p.replace(/[^0-9.]/g, "");
 
 /** JSON-LD for the home page: Organization, WebSite, SoftwareApplication, Product with offers, and FAQPage. */
 export function jsonLd(): string {
+  // Savant is a product; the company behind it is EdenCORP (ADR-120).
   const org = {
     "@type": "Organization",
     "@id": `${SITE}/#org`,
-    name: "Savant",
-    url: `${SITE}/`,
-    logo: `${SITE}/favicon.svg`,
+    name: "EdenCORP",
+    url: "https://edencorp.org/",
   };
+  // ADR-126: the founder prices of each paid plan (the price a new customer pays today) and the free demo
+  const offer = (name: string, price: string, unit: "MON" | "ANN") => ({
+    "@type": "Offer",
+    name,
+    price: amount(price),
+    priceCurrency: "USD",
+    url: `${SITE}/#pricing`,
+    availability: "https://schema.org/LimitedAvailability",
+    priceSpecification: {
+      "@type": "UnitPriceSpecification",
+      price: amount(price),
+      priceCurrency: "USD",
+      unitCode: unit,
+    },
+  });
   const offers = [
-    {
-      "@type": "Offer",
-      name: `Monthly · ${EDITION}`,
-      price: amount(PLANS.monthly.price),
-      priceCurrency: "USD",
-      url: `${SITE}/#pricing`,
-      availability: "https://schema.org/InStock",
-      priceSpecification: {
-        "@type": "UnitPriceSpecification",
-        price: amount(PLANS.monthly.price),
-        priceCurrency: "USD",
-        unitCode: "MON",
-      },
-    },
-    {
-      "@type": "Offer",
-      name: `Yearly · ${EDITION}`,
-      price: amount(PLANS.yearly.price),
-      priceCurrency: "USD",
-      url: `${SITE}/#pricing`,
-      availability: "https://schema.org/InStock",
-      priceSpecification: {
-        "@type": "UnitPriceSpecification",
-        price: amount(PLANS.yearly.price),
-        priceCurrency: "USD",
-        unitCode: "ANN",
-      },
-    },
+    ...Object.values(TIERS).flatMap((t) => [
+      offer(`${t.name} monthly · ${EDITION}`, t.founder.monthly.price, "MON"),
+      offer(`${t.name} yearly · ${EDITION}`, t.founder.yearly.price, "ANN"),
+    ]),
     { "@type": "Offer", name: "Demo", price: "0", priceCurrency: "USD", url: `${SITE}/demo/` },
   ];
   const description =
@@ -117,7 +108,8 @@ export function jsonLd(): string {
       "@id": `${SITE}/#product`,
       name: "Savant",
       description,
-      brand: { "@id": `${SITE}/#org` },
+      brand: { "@type": "Brand", name: "Savant", logo: `${SITE}/favicon.svg` },
+      manufacturer: { "@id": `${SITE}/#org` },
       image: `${SITE}/og.png`,
       offers,
     },

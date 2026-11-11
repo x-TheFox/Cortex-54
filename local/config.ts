@@ -57,7 +57,7 @@ export const LocalConfigSchema = z.object({
   research: z
     .object({ enabled: z.boolean().default(true), max_parallel: z.number().int().min(1).max(4).default(2) })
     .default({ enabled: true, max_parallel: 2 }),
-  starting_cash: z.number().positive().default(54),
+  starting_cash: z.number().positive().default(1000), // ADR-112: the demo shows crypto working (breakout minimum $250)
   // in keychain mode these live in the keychain and the file holds "" (audit F-A6-07); loadConfig merges them back
   secrets: z.object({
     web_session: z.string().min(32).or(z.literal("")),
@@ -72,6 +72,13 @@ export const LocalConfigSchema = z.object({
   }),
   /** ADR-073: first-run onboarding finished (the app shows the welcome screen until then) */
   onboarded: z.boolean().default(false),
+  /**
+   * ADR-113: the doctrine preset the user chose ("standard" or a name in doctrine.presets) and when they confirmed its
+   * warning. Every preset stays inside the constitution (config:build checks); an unknown name falls back to standard.
+   */
+  preset: z
+    .object({ name: z.string().default("standard"), accepted_at: z.number().int().nullable().default(null) })
+    .default({ name: "standard", accepted_at: null }),
   /** ADR-087: which legal set the user accepted, and when (null = not yet; entries stay held until they do) */
   terms: z.object({ version: z.string(), accepted_at: z.number().int() }).nullable().default(null),
   /**

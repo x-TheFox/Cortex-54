@@ -76,6 +76,8 @@ async function show(code: string): Promise<void> {
     h("p", { class: "lede" }, "Check that this code matches the one in the Savant app:"),
     h("p", { class: "acct-code" }, code),
     h("p", { class: "fine" }, `Plan: ${String(r.plan)}`),
+    // SAV-LIC-001: when the sign-in was asked for, so an old or unexpected code stands out
+    typeof r.started_at === "string" ? h("p", { class: "fine" }, requestedAt(r.started_at)) : "",
     // audit LIC-05: where the request came from, so a code someone else sent you stands out
     r.origin || r.ip
       ? h(
@@ -95,6 +97,23 @@ async function show(code: string): Promise<void> {
       "Didn't start this yourself in the Savant app a moment ago? Close this page: approving lets that computer use your plan.",
     ),
   );
+}
+
+/** "Requested at 14:02 (3 minutes ago)" in the visitor's own time zone. */
+export function requestedAt(iso: string, now = Date.now()): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const min = Math.max(0, Math.round((now - t) / 60_000));
+  const ago =
+    min < 1
+      ? "just now"
+      : min === 1
+        ? "1 minute ago"
+        : min < 90
+          ? `${min} minutes ago`
+          : `${Math.round(min / 60)} hours ago`;
+  const at = new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return `Requested at ${at} your time (${ago}).`;
 }
 
 (async () => {

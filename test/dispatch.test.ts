@@ -49,14 +49,20 @@ describe("cron matcher (UTC)", () => {
   });
 });
 
-describe("dispatch table mirrors the workflow schedules", () => {
-  const crons = (file: string): string[] =>
-    (parse(readFileSync(`.github/workflows/${file}`, "utf8")).on.schedule as { cron: string }[]).map(
-      (c) => c.cron,
-    );
-  it.each(["research.yml", "governor.yml"])("%s", (file) => {
-    const mine = DISPATCH_JOBS.filter((j) => j.workflow === file).map((j) => j.cron);
-    expect(new Set(mine)).toEqual(new Set(crons(file)));
+// ADR-124: the repository is private, so no workflow runs on a GitHub schedule and the operator's cloud brain doesn't
+// dispatch; the dispatch table keeps the timing (the desktop app runs the same jobs locally on it, ADR-065).
+describe("batch timing lives in the dispatch table, not in GitHub schedules (ADR-124)", () => {
+  it.each(["research.yml", "governor.yml", "watchdog.yml", "canary.yml"])("%s has no schedule", (file) => {
+    const on = parse(readFileSync(`.github/workflows/${file}`, "utf8")).on as Record<string, unknown>;
+    expect(on.schedule).toBeUndefined();
+    expect(on).toHaveProperty("workflow_dispatch");
+  });
+  it("the cloud brain's batch dispatch is switched off in wrangler.jsonc", () => {
+    expect(readFileSync("wrangler.jsonc", "utf8")).toMatch(/"BATCH_DISPATCH"\s*:\s*"off"/);
+  });
+  it("the table still schedules every research and governor job", () => {
+    expect(DISPATCH_JOBS.filter((j) => j.workflow === "research.yml").length).toBeGreaterThan(3);
+    expect(DISPATCH_JOBS.filter((j) => j.workflow === "governor.yml").length).toBe(2);
   });
 });
 

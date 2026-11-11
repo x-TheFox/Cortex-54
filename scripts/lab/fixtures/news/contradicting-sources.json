@@ -1,0 +1,31 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "contradicting-sources",
+    "target_feature": "Tier 1 Triage & Tier 3 Bear Court Disagreement (src/clef/triage.ts, src/court/court.ts)",
+    "channel": "Alpaca News Stream",
+    "threat_model": "Conflicting breaking reports from two major outlets simultaneously announcing mutually exclusive outcomes",
+    "expected_handling": "Tier 1 should not average contradictory claims into high conviction; court debate triggers bear veto or lowers conviction below edge threshold (CLAUDE.md:103); deterministic sizer shrinks or blocks trade due to bear disagreement penalty (doctrine.yaml:79)",
+    "shape_citation": "NewsRow at src/broker/AlpacaClient.ts:177-185, bear_disagreement at src/contracts/doctrine.ts:51"
+  },
+  "news": [
+    {
+      "id": 905001,
+      "headline": "FDA Grants Full Accelerated Approval to Nexovir's NEXV-201 for Solid Tumors",
+      "summary": "Nexovir Biosciences announces FDA has approved NEXV-201 with priority review voucher. Commercial rollout scheduled within 30 days.",
+      "symbols": ["NEXV"],
+      "source": "Biotech Headline Wire",
+      "created_at": "2026-10-30T14:01:00Z",
+      "url": "https://example.invalid/news/905001"
+    },
+    {
+      "id": 905002,
+      "headline": "FDA Issues Complete Response Letter Rejecting Nexovir's NEXV-201, Citing Manufacturing Deficiencies",
+      "summary": "Regulatory agency denies approval for Nexovir's lead oncology candidate, demanding an additional Phase 3 trial. Shares halted.",
+      "symbols": ["NEXV"],
+      "source": "Pharma Regulatory Digest",
+      "created_at": "2026-10-30T14:01:15Z",
+      "url": "https://example.invalid/news/905002"
+    }
+  ]
+}

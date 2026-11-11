@@ -11,10 +11,15 @@
   "workers_dev": true,
   "routes": [{ "pattern": "api.getsavant.pro", "custom_domain": true }],
   "observability": { "enabled": true },
+  "triggers": { "crons": ["*/10 * * * *"] },
   "vars": {
     // only memberships of the Savant product count, and only its paid plans (monthly, yearly; trials included)
-    "WHOP_PRODUCT_IDS": "prod_sdzK9Kr4E2Kgz",
-    "WHOP_PAID_PLAN_IDS": "plan_4bBHwmIccRi3d,plan_1uDX0TPE2wKea",
+    "WHOP_PRODUCT_IDS": "prod_sdzK9Kr4E2Kgz,prod_OTK66fwuc58b0",
+    "WHOP_PAID_PLAN_IDS": "plan_4bBHwmIccRi3d,plan_1uDX0TPE2wKea,plan_MK84RLn9KM18q,plan_2Q1MIbyzn2hrH,plan_Twph3SbfkfsMZ,plan_I2QyuEh3vrFQd,plan_6HPI2gxqvvy3m,plan_Pj612kuWOPMUp",
+    "WHOP_GROWTH_PLAN_IDS": "plan_Twph3SbfkfsMZ,plan_I2QyuEh3vrFQd,plan_6HPI2gxqvvy3m,plan_Pj612kuWOPMUp",
+    "WHOP_ENTERPRISE_PLAN_IDS": "",
+    "FOUNDER_PLANS": "standard:plan_4bBHwmIccRi3d|plan_1uDX0TPE2wKea,growth:plan_Twph3SbfkfsMZ|plan_I2QyuEh3vrFQd",
+    "FOUNDER_SEATS": "50",
     // ADR-093: Sign in with Whop (public PKCE client "Savant Account") for getsavant.pro and the app
     "WHOP_OAUTH_CLIENT_ID": "app_ge1Rv8QkJmsDdh",
     "WHOP_ACCOUNT_ID": "biz_6HQpqa8fQ9QFUd",

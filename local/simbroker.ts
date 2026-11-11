@@ -22,6 +22,8 @@ import { getKV, type SqlLike, setKV } from "../src/cortex/store.ts";
  */
 interface SimOrder extends AlpacaOrder {
   triggered?: boolean;
+  /** SAV-ENG-002: not marketable when first matched, so it is the passive side and fills at its limit */
+  rested?: boolean;
 }
 interface Book {
   cash: number;
@@ -36,7 +38,7 @@ export class SimBroker implements BrokerApi {
   constructor(
     private readonly sql: SqlLike,
     private readonly market: Pick<MarketDataApi, "cryptoQuotes">,
-    private readonly startingCash = 54,
+    private readonly startingCash = 1000,
     private readonly now: () => number = () => Date.now(),
   ) {}
 
@@ -79,8 +81,9 @@ export class SimBroker implements BrokerApi {
       const type = o.type ?? o.order_type;
       if (type === "limit") {
         const lim = Number(o.limit_price);
-        if (o.side === "buy" && q.ask <= lim) price = q.ask;
-        if (o.side === "sell" && q.bid >= lim) price = q.bid;
+        if (o.side === "buy" && q.ask <= lim) price = o.rested ? lim : q.ask;
+        if (o.side === "sell" && q.bid >= lim) price = o.rested ? lim : q.bid;
+        if (price === null) o.rested = true;
         if (price === null && o.time_in_force === "ioc") {
           o.status = "canceled";
           o.updated_at = this.iso();

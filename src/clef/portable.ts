@@ -108,12 +108,53 @@ function describe(id: string, q: ClefQuestion): string {
     .join("; ")} → {"type":"score","score":<int>,"probabilities":{"<level index>":p,...}}`;
 }
 
-export class ShimClef implements ClefApi {
+/**
+ * Round 4 (SAV-ENG-009): the Tier 1/2 stand-in used to send every call to one free model, so a rate limit or timeout
+ * on that model dropped the news item even when the user's other keys were idle. A chain fails over to the next model
+ * on a transport error (rate limit, timeout, network) and goes back to the first after `resetMs`. Answers that fail the
+ * schema are not retried here: they stay rejections (CLAUDE.md §9); the Brain's own retry is what reaches the next model.
+ */
+export class ModelChain {
+  private i = 0;
+  private failedAt = 0;
   constructor(
-    private readonly provider: LlmProvider,
-    private readonly model: string,
+    private readonly links: { provider: LlmProvider; model: string }[],
+    private readonly resetMs = 15 * 60_000,
+    private readonly clock: () => number = Date.now,
+  ) {
+    if (links.length === 0) throw new Error("empty model chain");
+  }
+  get model(): string {
+    return this.current().model;
+  }
+  private current() {
+    if (this.i !== 0 && this.clock() - this.failedAt > this.resetMs) this.i = 0;
+    return this.links[this.i] as { provider: LlmProvider; model: string };
+  }
+  async complete(req: Parameters<LlmProvider["complete"]>[1], timeoutMs: number) {
+    const link = this.current();
+    try {
+      return await link.provider.complete(link.model, req, timeoutMs);
+    } catch (e) {
+      this.i = (this.i + 1) % this.links.length;
+      this.failedAt = this.clock();
+      throw e;
+    }
+  }
+}
+
+const asChain = (p: LlmProvider | ModelChain, model: string) =>
+  p instanceof ModelChain ? p : new ModelChain([{ provider: p, model }]);
+
+export class ShimClef implements ClefApi {
+  private readonly chain: ModelChain;
+  constructor(
+    provider: LlmProvider | ModelChain,
+    model: string,
     private readonly timeoutMs = 90_000,
-  ) {}
+  ) {
+    this.chain = asChain(provider, model);
+  }
 
   async run(model: ClefModel, state: unknown, questions: Record<string, ClefQuestion>): Promise<ClefResult> {
     const system =
@@ -123,14 +164,8 @@ export class ShimClef implements ClefApi {
     const user = `QUESTIONS:\n${Object.entries(questions)
       .map(([id, q]) => describe(id, q))
       .join("\n")}\n\nSTATE:\n${JSON.stringify(state)}`;
-    const res = await this.provider.complete(
-      this.model,
-      {
-        system,
-        user,
-        maxOutputTokens: 2000,
-        schema: clefAnswerSchema(questions),
-      },
+    const res = await this.chain.complete(
+      { system, user, maxOutputTokens: 2000, schema: clefAnswerSchema(questions) },
       this.timeoutMs,
     );
     const raw = extractJson(res.text) as { answers?: Record<string, Record<string, unknown>> };
@@ -227,11 +262,14 @@ export function clairicAnswerSchema(fields: Record<string, ClairicField>): Recor
  * and the grounding check (a number must appear in the source text), so a model that invents a figure is filtered.
  */
 export class ShimClairic implements ClairicApi {
+  private readonly chain: ModelChain;
   constructor(
-    private readonly provider: LlmProvider,
-    private readonly model: string,
+    provider: LlmProvider | ModelChain,
+    model: string,
     private readonly timeoutMs = 60_000,
-  ) {}
+  ) {
+    this.chain = asChain(provider, model);
+  }
 
   async run(
     state: string,
@@ -245,8 +283,7 @@ export class ShimClairic implements ClairicApi {
     const user = `REFERENCE DATE: ${referenceDate}\n\nFIELDS:\n${Object.entries(fields)
       .map(([id, f]) => describeField(id, f))
       .join("\n")}\n\nTEXT:\n${state}`;
-    const res = await this.provider.complete(
-      this.model,
+    const res = await this.chain.complete(
       { system, user, maxOutputTokens: 1500, schema: clairicAnswerSchema(fields) },
       this.timeoutMs,
     );

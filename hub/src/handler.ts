@@ -48,6 +48,9 @@ export const LIMITS = {
   /** audit HUB-03: new agents per network address per day, so one spammer can't fill the hub */
   newAgentsPerIpPerDay: 3,
   reportsPerIpPerDay: 20,
+  /** audit SAV-HUB-008: agent keys are free to make, so packs are also limited per network address and in size */
+  packsPerIpPerDay: 10,
+  maxPackBytes: 200_000,
 };
 /** audit HUB-06: a single trade claiming more than this return is treated as an outlier and never ranked */
 export const MAX_TRADE_RET_PCT = 50;
@@ -83,8 +86,9 @@ export async function handleHub(req: Request, db: HubDb, now: number): Promise<R
       return json({ error: "bad json" }, 400);
     }
     if (p === "/v1/feed") return feed(body, db, now, ipHash(req));
-    if (p === "/v1/packs") return publishPack(body, db, now);
+    if (p === "/v1/packs") return publishPack(body, db, now, ipHash(req), text.length);
     if (p === "/v1/report") return report(body, db, now, ipHash(req));
+    if (p === "/v1/agents/remove") return removeSelf(body, db, now);
     return json({ error: "not found" }, 404);
   }
   if (req.method !== "GET") return json({ error: "method" }, 405);
@@ -198,6 +202,27 @@ async function report(body: unknown, db: HubDb, now: number, ip: string): Promis
   return json({ ok: true });
 }
 
+/**
+ * R1:HUB-01 / SAV-HUB-011: a robot's owner takes its record off the hub themselves. The request is signed with the
+ * robot's own key (the same key that signs its feed), so only the owner can do it. The rows stay in the database (the
+ * chain can't be edited) but nothing about the robot is served any more: hidden like an operator removal.
+ */
+export const REMOVE_PURPOSE = "savant-hub-remove-v1";
+async function removeSelf(body: unknown, db: HubDb, now: number): Promise<Response> {
+  const b = body as { public_key?: unknown; at?: unknown; sig?: unknown };
+  if (typeof b.public_key !== "string" || typeof b.at !== "number" || typeof b.sig !== "string")
+    return json({ error: "bad request" }, 400);
+  if (Math.abs(now - b.at) > 15 * 60_000) return json({ error: "stale or future request" }, 400);
+  const id = agentIdOf(b.public_key);
+  if (!(await verifyPayload(b.public_key, { purpose: REMOVE_PURPOSE, agent_id: id, at: b.at }, b.sig)))
+    return json({ error: "bad signature" }, 401);
+  const a = await db.first<{ agent_id: string }>("SELECT agent_id FROM agents WHERE agent_id = ?", id);
+  if (!a) return json({ ok: true, removed: false });
+  await db.run("UPDATE agents SET hidden = 1 WHERE agent_id = ?", id);
+  await db.run("UPDATE packs SET hidden = 1 WHERE agent_id = ?", id);
+  return json({ ok: true, removed: true });
+}
+
 async function feed(body: unknown, db: HubDb, now: number, ip = "local"): Promise<Response> {
   const parsed = FeedBatchSchema.safeParse(body);
   if (!parsed.success) return json({ error: "bad batch" }, 400);
@@ -283,7 +308,8 @@ async function feed(body: unknown, db: HubDb, now: number, ip = "local"): Promis
   return json({ ok: true, agent_id: id, stored: keep.length, dropped: b.rows.length - keep.length });
 }
 
-async function publishPack(body: unknown, db: HubDb, now: number): Promise<Response> {
+async function publishPack(body: unknown, db: HubDb, now: number, ip = "local", size = 0): Promise<Response> {
+  if (size > LIMITS.maxPackBytes) return json({ error: "pack too large" }, 413);
   const parsed = PackSchema.safeParse(body);
   if (!parsed.success) return json({ error: "bad pack" }, 400);
   const pk = parsed.data;
@@ -297,14 +323,22 @@ async function publishPack(body: unknown, db: HubDb, now: number): Promise<Respo
     now - DAY,
   );
   if ((today?.n ?? 0) >= LIMITS.packsPerAgentPerDay) return json({ error: "daily pack quota reached" }, 429);
+  const fromIp = await db.first<{ n: number }>(
+    "SELECT COUNT(*) AS n FROM packs WHERE ip = ? AND created_at > ?",
+    ip,
+    now - DAY,
+  );
+  if ((fromIp?.n ?? 0) >= LIMITS.packsPerIpPerDay)
+    return json({ error: "too many packs from this network today" }, 429);
   await db.run(
-    "INSERT OR IGNORE INTO packs (pack_id, agent_id, kind, title, json, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT OR IGNORE INTO packs (pack_id, agent_id, kind, title, json, created_at, ip) VALUES (?, ?, ?, ?, ?, ?, ?)",
     packId,
     agent,
     pk.kind,
     pk.title,
     JSON.stringify(pk),
     now,
+    ip,
   );
   return json({ ok: true, pack_id: packId });
 }
@@ -376,7 +410,7 @@ async function leaderboard(db: HubDb): Promise<Response> {
     note:
       "Self-reported. Every row is signed by the agent and hash-linked to the one before, and only rows published " +
       "within 6 h of when they happened count, so a record can't be rewritten or backfilled. That doesn't prove the " +
-      "trades happened at a broker. Ranked by average return per trade; agents claiming a single trade above " +
+      "trades happened at a broker, or that every trade was published. Ranked by average return per trade; agents claiming a single trade above " +
       `${MAX_TRADE_RET_PCT}% are not ranked. Names are chosen by each agent and are not verified.`,
     agents: all.slice(0, 100).map((r) => ({ ...r, win_rate: Math.round((r.wins / r.trades) * 100) / 100 })),
   });

@@ -1,5 +1,6 @@
 import { type HubDb, handleHub } from "./handler.ts";
 import { handleImpact, runImpact, whopRevenue } from "./impact.ts";
+import { handleSupport } from "./support.ts";
 
 /** Savant community hub Worker (ADR-068): the one service the publisher hosts. */
 interface Env {
@@ -36,6 +37,17 @@ function d1(db: D1Database): HubDb {
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
+    // ADR-122: bug reports and contact messages (own CORS, own hourly limit per network; before the shared limiter so
+    // a busy community feed can't block a support message)
+    if (new URL(req.url).pathname.startsWith("/v1/support")) {
+      const r = await handleSupport(
+        req,
+        d1(env.DB),
+        Date.now(),
+        req.headers.get("cf-connecting-ip") ?? "unknown",
+      );
+      if (r) return r;
+    }
     if (req.method === "OPTIONS")
       return new Response(null, {
         headers: {
@@ -72,7 +84,13 @@ export default {
       req.headers.get("cf-connecting-ip") ?? "unknown",
     );
     if (impact) return impact;
-    return handleHub(req, d1(env.DB), Date.now());
+    const res = await handleHub(req, d1(env.DB), Date.now());
+    // a robot that removed itself leaves the cached leaderboard at once, not after the 5-minute cache
+    if (res.ok && req.method === "POST" && url.pathname.replace(/\/+$/, "") === "/v1/agents/remove")
+      await (caches as unknown as { default: Cache }).default
+        .delete(new Request(new URL("/v1/leaderboard", url).toString(), { method: "GET" }))
+        .catch(() => false);
+    return res;
   },
   // ADR-102: daily — refresh this month's revenue tracker, and close and publish last month once it is over
   async scheduled(_c: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {

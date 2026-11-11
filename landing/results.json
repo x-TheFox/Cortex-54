@@ -1,0 +1,110 @@
+{
+ "label": "Simulated (hypothetical) results. Not live trading, not a forecast.",
+ "configuration": "Standard risk profile, one cash account, as shipped (ADR-125): crypto trend following by rule; the AI court's stock trades are not replayed",
+ "method": "The shipped trading engine replayed hour by hour on historical prices against a simulated broker; fees, spreads and slippage charged; strategies tuned on 2018–2022 only and checked once on later data.",
+ "periods": [
+  {
+   "id": "2023-2025",
+   "label": "Feb 2023 – Jun 2025",
+   "from": "2023-01-31",
+   "to": "2025-06-30",
+   "short": false,
+   "savant_1k": {
+    "annual": 0.0668,
+    "total": 0.1688,
+    "max_drop": 0.1135,
+    "worst_day": -0.0322,
+    "trades": 195,
+    "win_rate": 0.2718,
+    "profit_factor": 1.49,
+    "sharpe": 0.67,
+    "violations": 0,
+    "chain_ok": true,
+    "source": "docs/results/runs/stress/brain-stress-new-base-2023-01-31-2025-06-30-1000.json",
+    "sha256": "d9ed3de10337d9116445f9381c6969fb4f366569d9deb639986c1fdce461e047"
+   },
+   "savant_10k": {
+    "annual": 0.0803,
+    "total": 0.2049,
+    "max_drop": 0.1012,
+    "worst_day": -0.0315,
+    "trades": 227,
+    "win_rate": 0.2907,
+    "profit_factor": 1.76,
+    "sharpe": 0.89,
+    "violations": 0,
+    "chain_ok": true,
+    "source": "docs/results/runs/stress/brain-stress-new-base-2023-01-31-2025-06-30-10000.json",
+    "sha256": "cd92cf4f7a0ae4aa4936b2f3702fedfba81358e2fbed7eaac406e0b2d1e8bc9a"
+   },
+   "benchmarks": [
+    {
+     "label": "Bitcoin, bought and held",
+     "annual": 0.8775,
+     "total": 3.5694,
+     "max_drop": 0.2818,
+     "source": ".lab/cache/history/alpaca-BTCUSD-1d.json.gz (manifest: runs/history-manifest.json)"
+    },
+    {
+     "label": "S&P 500 (SPY), bought and held",
+     "annual": 0.2064,
+     "total": 0.5722,
+     "max_drop": 0.1875,
+     "source": ".lab/cache/history/alpaca-SPY-1d-all.json.gz (manifest: runs/history-manifest.json)"
+    }
+   ]
+  },
+  {
+   "id": "2026",
+   "label": "Jul – Nov 2026",
+   "from": "2026-07-01",
+   "to": "2026-11-02",
+   "short": true,
+   "savant_1k": {
+    "annual": 0.1742,
+    "total": 0.056,
+    "max_drop": 0.0537,
+    "worst_day": -0.0181,
+    "trades": 20,
+    "win_rate": 0.7,
+    "profit_factor": 3.27,
+    "sharpe": 1.14,
+    "violations": 0,
+    "chain_ok": true,
+    "source": "docs/results/runs/stress/brain-stress-new-base-2026-07-01-2026-11-02-1000.json",
+    "sha256": "df3c80b1506ee782766bebf0241840de775d8a8aa1f0fe93bd3b1a080ca8cdff"
+   },
+   "savant_10k": {
+    "annual": 0.1124,
+    "total": 0.0368,
+    "max_drop": 0.0459,
+    "worst_day": -0.0166,
+    "trades": 24,
+    "win_rate": 0.625,
+    "profit_factor": 2.05,
+    "sharpe": 0.89,
+    "violations": 0,
+    "chain_ok": true,
+    "source": "docs/results/runs/stress/brain-stress-new-base-2026-07-01-2026-11-02-10000.json",
+    "sha256": "119dec40e5d0b0b3205b7eda459b67fc38fd74639f46e051939aa55851e84e27"
+   },
+   "benchmarks": [
+    {
+     "label": "Bitcoin, bought and held",
+     "annual": 1.1159,
+     "total": 0.2898,
+     "max_drop": 0.1146,
+     "source": ".lab/cache/history/alpaca-BTCUSD-1d.json.gz (manifest: runs/history-manifest.json)"
+    },
+    {
+     "label": "S&P 500 (SPY), bought and held",
+     "annual": 0.0328,
+     "total": 0.011,
+     "max_drop": 0.0346,
+     "source": ".lab/cache/history/alpaca-SPY-1d-all.json.gz (manifest: runs/history-manifest.json)"
+    }
+   ]
+  }
+ ],
+ "generated": "2026-11-10"
+}

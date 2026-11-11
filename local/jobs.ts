@@ -2,6 +2,7 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { WorkflowDispatcher } from "../src/cortex/dispatch.ts";
+import { DispatchBusy } from "../src/cortex/dispatch.ts";
 import type { LocalConfig } from "./config.ts";
 
 /**
@@ -97,6 +98,9 @@ export function jobFor(
       },
       key: `dossier-${inputs.symbol ?? "?"}`,
     };
+  // audit 2026-11-05 (soak): the forecast job downloads PyTorch (~0.7 GB) on first run; a demo user (simulated broker,
+  // trying the app) shouldn't pay that. Kronos is court context only (ADR-041), so the demo loses nothing it trades on.
+  if (job === "kronos" && ctx.cfg.mode === "demo") return null;
   if (job === "kronos")
     return {
       cmd: "uv",
@@ -119,6 +123,15 @@ export function jobFor(
   };
 }
 
+/** RULE-439: research jobs never need GitHub credentials, so they don't inherit them from the app's environment. */
+const NOT_FOR_JOBS =
+  /^(GITHUB_TOKEN|GH_TOKEN|GH_ENTERPRISE_TOKEN|GITHUB_PAT|CLOUDFLARE_API_TOKEN|WHOP_API_KEY)$/;
+export function childEnv(env: NodeJS.ProcessEnv): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(env)) if (v !== undefined && !NOT_FOR_JOBS.test(k)) out[k] = v;
+  return out;
+}
+
 export class LocalJobs implements WorkflowDispatcher {
   private readonly running = new Map<string, ChildProcess>();
   readonly log: { at: number; key: string; event: string }[] = [];
@@ -134,14 +147,15 @@ export class LocalJobs implements WorkflowDispatcher {
     const spec = jobFor(workflow, inputs, this.ctx);
     if (!spec) throw new Error(`no local runner for ${workflow} ${inputs.job ?? ""}`);
     if (this.running.has(spec.key)) return; // already running: same as GitHub's per-job concurrency group
-    if (this.running.size >= this.ctx.cfg.research.max_parallel) throw new Error("local job slots full");
+    if (this.running.size >= this.ctx.cfg.research.max_parallel)
+      throw new DispatchBusy("local job slots full");
     if (spec.vendor) this.ensureVendor(spec.vendor);
     const logs = join(this.ctx.home, "logs");
     mkdirSync(logs, { recursive: true });
     const out = createWriteStream(join(logs, `${spec.key.replace(/[^a-z0-9-]/gi, "_")}.log`), { flags: "a" });
     out.write(`\n=== ${new Date().toISOString()} ${spec.cmd} ${spec.args.join(" ")}\n`);
     const child = this.spawner(spec.cmd, spec.args, {
-      env: { ...process.env, ...spec.env },
+      env: { ...childEnv(process.env), ...spec.env },
       stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout?.pipe(out);

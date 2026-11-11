@@ -8,6 +8,7 @@ import "@fontsource/ibm-plex-mono/600.css";
 import "./styles.css";
 import { mountChain } from "./chain.ts";
 import { mountDemo } from "./demo.ts";
+import { loadSeats } from "./seats.ts";
 import { mountSizer } from "./sizer.ts";
 
 // Everything on the page works and reads fully without motion. The motion layer is loaded after first paint, and
@@ -49,3 +50,4 @@ function requestIdleCallbackish(fn: () => void) {
   if ("requestIdleCallback" in window) window.requestIdleCallback(fn, { timeout: 600 });
   else setTimeout(fn, 60);
 }
+void loadSeats();

@@ -1,5 +1,5 @@
 /**
- * ADR-102: the operator's side of the impact pledge. Savant (the company) makes each month's gifts itself, then
+ * ADR-102: the operator's side of the impact pledge. EdenCORP (the company behind Savant) makes each month's gifts itself, then
  * records them here so getsavant.pro/impact shows the receipt next to the pledged amount. Nothing here moves money.
  *
  *   pnpm impact months                                   the published months and their allocations

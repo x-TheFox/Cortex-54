@@ -10,6 +10,7 @@ export const OPERATOR_COMMANDS = [
   "resume",
   "dial",
   "unlock",
+  "promote",
   "flatten",
   "court",
   "why",
@@ -34,6 +35,8 @@ export interface OperatorBrain {
   resume(account: AccountId, by: string): Promise<string> | string;
   setDial(account: AccountId, stop: number, by: string, ratified: boolean): Promise<string> | string;
   unlock(account: AccountId, postmortem: string, by: string): Promise<string> | string;
+  /** ADR-119: move up one size tier once its gate passes (needs RATIFY) */
+  promoteRung(account: AccountId, by: string, ratified: boolean): Promise<string> | string;
   flatten(account: AccountId, by: string): Promise<string>;
   court(symbol: string, by: string): Promise<string>;
   /** MLP0-011: the decision trail for a symbol (deterministic). */
@@ -70,6 +73,9 @@ export async function runCommand(
       return account
         ? { ok: true, message: await b.unlock(account, String(args.postmortem ?? ""), by) }
         : needAccount;
+    case "promote":
+      if (!account) return needAccount;
+      return { ok: true, message: await b.promoteRung(account, by, args.confirm === "RATIFY") };
     case "flatten":
       return account ? { ok: true, message: await b.flatten(account, by) } : needAccount;
     case "court":

@@ -1,0 +1,30 @@
+// Savant site (getsavant.pro) on Cloudflare Workers static assets (ADR-121). Replaces the Vercel Hobby project, whose
+// terms forbid commercial use. The built site (landing-dist/) is served as static assets; this Worker only runs first
+// to keep the old vercel.json behaviour: www → apex, /download and /buy redirects, the /api, /updates and /hub proxies,
+// security headers, and a cookieless page counter. Deploy: pnpm deploy:site (builds the site first).
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "savant-site",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "routes": [
+    { "pattern": "getsavant.pro", "custom_domain": true },
+    { "pattern": "www.getsavant.pro", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "../../landing-dist",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": true
+  },
+  "services": [
+    { "binding": "LICENSE", "service": "savant-license" },
+    { "binding": "HUB", "service": "savant-hub" },
+    { "binding": "DOWNLOADS", "service": "savant-downloads" }
+  ],
+  // BLINDSPOTS: where buyers drop off, with no cookies, no IP and no third-party script (Workers Analytics Engine)
+  "analytics_engine_datasets": [{ "binding": "VIEWS", "dataset": "savant_site_views" }]
+}

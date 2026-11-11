@@ -1,10 +1,17 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { type HubDb, handleHub, LIMITS } from "../hub/src/handler.ts";
-import { applyPack, exportPack, loadLocalScar, stagePack } from "../local/memory.ts";
+import {
+  applyPack,
+  exportPack,
+  loadLocalScar,
+  MemoryContent,
+  packPreview,
+  stagePack,
+} from "../local/memory.ts";
 import { Brain } from "../src/cortex/Brain.ts";
 import { HOT_SCHEMA } from "../src/cortex/hot-schema.ts";
 import { NullNotifier } from "../src/discord/notifier.ts";
@@ -26,9 +33,11 @@ import { memoryD1, memorySql } from "./sim/sqlite.ts";
 
 function hubDb(): HubDb & { db: DatabaseSync } {
   const db = new DatabaseSync(":memory:");
-  db.exec(readFileSync("hub/migrations/0001_hub.sql", "utf8"));
-  db.exec(readFileSync("hub/migrations/0002_quotas.sql", "utf8"));
-  db.exec(readFileSync("hub/migrations/0003_moderation.sql", "utf8"));
+  // every hub migration, in order, so a new one is always exercised
+  for (const f of readdirSync("hub/migrations")
+    .filter((x) => x.endsWith(".sql"))
+    .sort())
+    db.exec(readFileSync(`hub/migrations/${f}`, "utf8"));
   return {
     db,
     all: async <T>(q: string, ...b: unknown[]) => db.prepare(q).all(...(b as never[])) as T[],
@@ -275,6 +284,61 @@ describe("hub API (ADR-068)", () => {
       ((await (await h("/v1/packs")).json()) as { packs: { downloads: number }[] }).packs[0]?.downloads,
     ).toBe(1);
   });
+
+  it("SAV-HUB-009: the review shows a pack's rules and flags one that would block most trades", () => {
+    const rule = (id: string, text: string, all: unknown[]) => ({
+      id,
+      kind: "hard_filter",
+      rule: text,
+      expression: { all, action: "reject" },
+      evidence: ["a", "b", "c"],
+      added: "2026-11-01",
+    });
+    const c = MemoryContent.parse({
+      scar_rules: [
+        rule("SCAR-900", "Never trade anything that is not ZZZ (blocks everything)", [
+          { field: "symbol", op: "!=", value: "ZZZ" },
+        ]),
+        rule("SCAR-901", "No SOL breakouts in the Asian night", [
+          { field: "symbol", op: "==", value: "SOL/USD" },
+          { field: "utc_hour", op: "<", value: 4 },
+        ]),
+      ],
+      beliefs: [{ subject: "BTC/USD", statement: "Weekend breakouts fade", c0: 0.6, half_life_days: 30 }],
+    });
+    const pv = packPreview(c);
+    expect(pv.broad).toEqual(["Never trade anything that is not ZZZ (blocks everything)"]);
+    expect(pv.lines).toHaveLength(3);
+    expect(pv.lines[2]).toMatch(/^Belief \(BTC\/USD\): Weekend/);
+  });
+
+  it("SAV-HUB-008: packs are capped per network address (fresh keys don't help) and in size", async () => {
+    const db = hubDb();
+    const h = call(db, 1);
+    const sign = async (
+      title: string,
+      content: Record<string, unknown> = { scar_rules: [], beliefs: [] },
+    ) => {
+      const k = await generateAgentKey();
+      const body = {
+        v: 1 as const,
+        kind: "memory" as const,
+        title,
+        description: "",
+        public_key: k.publicKey,
+        created_at: 1,
+        content,
+      };
+      return JSON.stringify({ ...body, sig: await signPayload(k.privateKey, body) });
+    };
+    const codes: number[] = [];
+    for (let i = 0; i < LIMITS.packsPerIpPerDay + 2; i++)
+      codes.push((await h("/v1/packs", { method: "POST", body: await sign(`Spam pack ${i}`) })).status);
+    expect(codes.filter((c) => c === 200)).toHaveLength(LIMITS.packsPerIpPerDay);
+    expect(codes.at(-1)).toBe(429);
+    const big = await sign("Big pack", { junk: "x".repeat(LIMITS.maxPackBytes) });
+    expect((await call(hubDb(), 1)("/v1/packs", { method: "POST", body: big })).status).toBe(413);
+  });
 });
 
 function brain(
@@ -401,5 +465,59 @@ describe("memory packs (ADR-068)", () => {
     expect(loadLocalScar(home).rules[0]?.id).toBe("SCAR-9000");
     expect(other.exec<{ c0: number }>("SELECT c0 FROM beliefs")[0]?.c0).toBeCloseTo(0.4, 6);
     expect(applyPack(home, other, st.id, 3).rules).toBe(0); // idempotent
+  });
+});
+
+describe("private fields never reach the hub (BS-H4)", () => {
+  it("matches balance-like keys in any case and with _cents/_usd suffixes", async () => {
+    const { PRIVATE_FIELDS } = await import("../src/hub/protocol.ts");
+    for (const k of [
+      "equity_cents",
+      "Equity",
+      "CASH_USD",
+      "buyingPower",
+      "buying_power",
+      "Balance",
+      "portfolio_value",
+      "account_number",
+      "accountId",
+    ])
+      expect(PRIVATE_FIELDS.test(`{"${k}": 1}`)).toBe(true);
+    for (const k of ["symbol", "pnl_cents", "ret_pct", "reason", "entry_cash_note_text"])
+      expect(PRIVATE_FIELDS.test(`{"${k}": 1}`)).toBe(false);
+  });
+});
+
+describe("a robot's owner removes its record (R1:HUB-01)", () => {
+  it("only the robot's own key can hide it; a stale request or another key is refused", async () => {
+    const db = hubDb();
+    const k = await generateAgentKey();
+    const other = await generateAgentKey();
+    const now = 1_800_000_000_000;
+    db.db
+      .prepare(
+        "INSERT INTO agents (agent_id, public_key, name, first_seen, head_seq, head_sha, head_at) VALUES (?, ?, 'Bot', ?, 0, '', ?)",
+      )
+      .run(k.agentId, k.publicKey, now, now);
+    const post = (body: unknown, at = now) =>
+      handleHub(
+        new Request("https://hub.test/v1/agents/remove", { method: "POST", body: JSON.stringify(body) }),
+        db,
+        at,
+      );
+    const signed = async (key: string, at: number, agent = k.agentId) => ({
+      public_key: k.publicKey,
+      at,
+      sig: await signPayload(key, { purpose: "savant-hub-remove-v1", agent_id: agent, at }),
+    });
+    expect((await post(await signed(other.privateKey, now))).status).toBe(401);
+    expect((await post(await signed(k.privateKey, now - 60 * 60_000))).status).toBe(400);
+    expect(await (await post(await signed(k.privateKey, now))).json()).toEqual({ ok: true, removed: true });
+    expect(db.db.prepare("SELECT hidden FROM agents WHERE agent_id = ?").get(k.agentId)).toEqual({
+      hidden: 1,
+    });
+    expect((await handleHub(new Request(`https://hub.test/v1/agents/${k.agentId}`), db, now)).status).toBe(
+      404,
+    );
   });
 });

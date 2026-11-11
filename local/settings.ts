@@ -1,7 +1,10 @@
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { AlpacaClient } from "../src/broker/AlpacaClient.ts";
 import { CloudflareRestAi } from "../src/clef/portable.ts";
+import { presetAllowed, STANDARD } from "../src/contracts/presets.ts";
+import { engineCard } from "../src/cortex/engine-card.ts";
 import type { SqlLike } from "../src/cortex/store.ts";
 import { type ApiFormat, listModels, normalizeUrl, PRESETS, presetForKey } from "../src/court/models.ts";
 import {
@@ -12,9 +15,9 @@ import {
   type PoolReport,
 } from "../src/court/pool.ts";
 import { discordSetup } from "../src/discord/setup.ts";
-import { DOCTRINE, SCAR_TISSUE } from "../src/generated/config.ts";
+import { DOCTRINE, ENGINE_SUMMARY, SCAR_TISSUE } from "../src/generated/config.ts";
 import { DEFAULT_HUB_URL } from "../src/hub/client.ts";
-import { agentIdOf, canonical, generateAgentKey, publicKeyOf } from "../src/hub/protocol.ts";
+import { agentIdOf, canonical, generateAgentKey, publicKeyOf, signPayload } from "../src/hub/protocol.ts";
 import { TERMS_VERSION } from "../src/legal/version.ts";
 import { ntfyUrl } from "../src/notify/push.ts";
 import type { HubAction, ModelsAction, WebSettings } from "../src/web/api.ts";
@@ -30,18 +33,28 @@ import {
 import { catalogPage, loadBench, loadCatalog } from "./catalog.ts";
 import { KEY_NAMES, type KeyName, type LocalConfig, LocalConfigSchema, saveConfig } from "./config.ts";
 import { configChecks, runtimeChecks } from "./health.ts";
+import { readEffectiveLicense } from "./integrity.ts";
 import { secretBackend } from "./keychain.ts";
 import {
   activateKey,
   installLicense,
+  licensedTier,
   pollDeviceSignIn,
-  readLicense,
   releaseKey,
   STORE_URL,
   startDeviceSignIn,
 } from "./license.ts";
-import { applyPack, exportPack, loadLocalScar, mergeScar, stagePack } from "./memory.ts";
+import {
+  applyPack,
+  exportPack,
+  loadLocalScar,
+  MemoryContent,
+  mergeScar,
+  packPreview,
+  stagePack,
+} from "./memory.ts";
 import { decideProposal, readProposals } from "./proposals.ts";
+import { buildReport, type ReportState, type SendResult, SUPPORT_EMAIL, sendReport } from "./report.ts";
 
 /**
  * Settings for local mode (ADR-071/072/073): the web app's Settings page and first-run onboarding, and the CLI's
@@ -124,6 +137,8 @@ function num(
 
 export interface SettingsDeps {
   home: string;
+  /** ADR-122: what a bug report says about the running robot (versions, rung, breaker, journal head) */
+  reportState?: () => Omit<ReportState, "checks">;
   /** ADR-095: the brain's hot store (memory packs read beliefs from it and merge into it) */
   sql?: () => SqlLike;
   cfg: () => LocalConfig;
@@ -183,6 +198,21 @@ export class LocalSettings implements WebSettings {
       managed: "local",
       mode: c.mode,
       onboarded: c.onboarded,
+      preset: c.preset,
+      // ADR-123: the KEEL engine card for this account's size and profile (shown at the end of setup, from the first
+      // losing trade, and in Settings → Trading)
+      engineCard: engineCard(
+        DOCTRINE,
+        c.preset?.accepted_at ? (c.preset.name ?? STANDARD) : STANDARD,
+        this.d.account?.()?.equityUsd ?? null,
+        ENGINE_SUMMARY,
+      ),
+      doctrinePresets: Object.entries(DOCTRINE.presets ?? {}).map(([name, p]) => ({
+        name,
+        label: p.label,
+        summary: p.summary,
+        warning: p.warning,
+      })),
       clefMode: c.clef,
       keys,
       llm: {
@@ -217,7 +247,8 @@ export class LocalSettings implements WebSettings {
         accepted: c.terms?.version === TERMS_VERSION,
         acceptedAt: c.terms?.accepted_at ?? null,
       },
-      license: readLicense(this.d.home),
+      license: readEffectiveLicense(this.d.home),
+      planTier: licensedTier(readEffectiveLicense(this.d.home)),
       licenseKey: { set: Boolean(c.keys.SAVANT_LICENSE_KEY), hint: hint(c.keys.SAVANT_LICENSE_KEY) },
       storeUrl: STORE_URL,
       account: this.d.account?.() ?? null,
@@ -399,6 +430,32 @@ export class LocalSettings implements WebSettings {
       )
         c = { ...c, clef: patch.clef };
       if (typeof patch.onboarded === "boolean") c = { ...c, onboarded: patch.onboarded };
+      // ADR-113: a preset other than Standard needs its warning confirmed by typing its name (e.g. GROWTH)
+      if (patch.preset && typeof patch.preset === "object") {
+        const want = patch.preset as { name?: unknown; confirm?: unknown };
+        const name = String(want.name ?? STANDARD);
+        if (name === STANDARD) c = { ...c, preset: { name: STANDARD, accepted_at: null } };
+        else {
+          const p = DOCTRINE.presets?.[name];
+          if (!p) return { ok: false, message: `There's no "${name}" preset.` };
+          // ADR-126: Growth is its own plan (demo mode can try it on simulated money)
+          if (c.mode !== "demo" && !presetAllowed(name, licensedTier(readEffectiveLicense(this.d.home))))
+            return {
+              ok: false,
+              message: `${p.label} is a separate plan. Switch to Savant ${p.label} at getsavant.pro/#pricing, then sign in again from Settings → Licence.`,
+            };
+          if (
+            String(want.confirm ?? "")
+              .trim()
+              .toUpperCase() !== p.label.toUpperCase()
+          )
+            return {
+              ok: false,
+              message: `Type ${p.label.toUpperCase()} to confirm you've read the warning.`,
+            };
+          c = { ...c, preset: { name, accepted_at: Date.now() } };
+        }
+      }
       if (patch.terms && typeof patch.terms === "object") {
         const t = patch.terms as { version?: unknown; accepted_at?: unknown };
         if (t.version === TERMS_VERSION && typeof t.accepted_at === "number")
@@ -639,6 +696,79 @@ export class LocalSettings implements WebSettings {
   /** ADR-076: a one-time login link for a phone on this Wi-Fi. */
   // ------------------------------------------------------------------ community hub (ADR-095)
 
+  // ------------------------------------------------------------------ support (ADR-122)
+
+  /** The bug report as it will be sent (scrubbed). */
+  async reportBundle(q: { metadataOnly: boolean; note: string; replyTo: string }) {
+    const st = this.d.reportState?.();
+    const checks = ((await this.checks()) as { checks: ReportState["checks"] }).checks;
+    return buildReport(
+      {
+        appVersion: st?.appVersion ?? "unknown",
+        mode: st?.mode ?? this.d.cfg().mode,
+        hotSchemaVersion: st?.hotSchemaVersion ?? "unknown",
+        constitutionSha: st?.constitutionSha ?? "",
+        accounts: st?.accounts ?? [],
+        journalHead: st?.journalHead ?? null,
+        lastPulseAt: st?.lastPulseAt ?? null,
+        licence: st?.licence ?? null,
+        checks,
+      },
+      { ...q, logDir: join(this.d.home, "logs"), savantHome: this.d.home },
+    );
+  }
+
+  async report(q: {
+    send: boolean;
+    metadataOnly: boolean;
+    note: string;
+    replyTo: string;
+  }): Promise<{ ok: boolean; message: string; [k: string]: unknown }> {
+    const bundle = await this.reportBundle(q);
+    if (!q.send) return { ok: true, message: "This is exactly what will be sent.", bundle };
+    const r = await sendReport(bundle, this.hubUrl(), this.d.home, this.f);
+    return { ...(r as SendResult & Record<string, unknown>) };
+  }
+
+  async contact(q: { topic: string; email: string; message: string }) {
+    const key = this.d.cfg().keys.SAVANT_LICENSE_KEY;
+    try {
+      const r = await this.f(`${this.hubUrl()}/v1/support/contact`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        // the licence key never leaves as itself: its hash marks a paying customer (priority)
+        body: JSON.stringify({
+          topic: q.topic,
+          email: q.email,
+          message: q.message,
+          source: "app",
+          ...(key ? { licence_hash: createHash("sha256").update(key.trim()).digest("hex") } : {}),
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const j = (await r.json().catch(() => ({}))) as {
+        ref?: string;
+        received_at?: string;
+        message?: string;
+      };
+      if (r.ok && j.ref)
+        return {
+          ok: true,
+          ref: j.ref,
+          receivedAt: j.received_at,
+          message: `Sent. Your reference is ${j.ref}. We reply to ${q.email}.`,
+        };
+      return { ok: false, message: j.message ?? `That didn't go through. Email ${SUPPORT_EMAIL} instead.` };
+    } catch {
+      return {
+        ok: false,
+        offline: true,
+        mailto: `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Savant: ${q.topic}`)}&body=${encodeURIComponent(q.message)}`,
+        message: `Our server couldn't be reached. Email ${SUPPORT_EMAIL} instead; your message is filled in.`,
+      };
+    }
+  }
+
   private hubUrl(): string {
     return (this.d.cfg().keys.HUB_URL ?? DEFAULT_HUB_URL).replace(/\/$/, "");
   }
@@ -661,7 +791,15 @@ export class LocalSettings implements WebSettings {
     };
   }
 
-  private stagedPacks(): { id: string; title: string; author: string; rules: number; beliefs: number }[] {
+  private stagedPacks(): {
+    id: string;
+    title: string;
+    author: string;
+    rules: number;
+    beliefs: number;
+    lines: string[];
+    broad: string[];
+  }[] {
     const dir = join(this.d.home, "proposals");
     if (!existsSync(dir)) return [];
     return readdirSync(dir)
@@ -670,15 +808,20 @@ export class LocalSettings implements WebSettings {
         try {
           const { pack, content } = JSON.parse(readFileSync(join(dir, f), "utf8")) as {
             pack: { title: string; public_key: string };
-            content: { scar_rules: unknown[]; beliefs: unknown[] };
+            content: unknown;
           };
+          const c = MemoryContent.parse(content);
+          // audit SAV-HUB-009: show what the pack says, and flag rules that would block most trades
+          const pv = packPreview(c);
           return [
             {
               id: f.slice(0, 16),
               title: pack.title,
               author: agentIdOf(pack.public_key),
-              rules: content.scar_rules.length,
-              beliefs: content.beliefs.length,
+              rules: c.scar_rules.length,
+              beliefs: c.beliefs.length,
+              lines: pv.lines.slice(0, 60),
+              broad: pv.broad,
             },
           ];
         } catch {
@@ -843,9 +986,28 @@ export class LocalSettings implements WebSettings {
       }
       if (q.leave !== undefined) {
         if (q.leave !== "LEAVE") return { ok: false, message: "Type LEAVE to confirm." };
+        // R1:HUB-01: leaving also takes this robot's record off the hub (signed with its own key, so only it can)
+        let removed = false;
+        if (keys.HUB_AGENT_KEY) {
+          const pub = await publicKeyOf(keys.HUB_AGENT_KEY);
+          const at = Date.now();
+          const sig = await signPayload(keys.HUB_AGENT_KEY, {
+            purpose: "savant-hub-remove-v1",
+            agent_id: agentIdOf(pub).toString(),
+            at,
+          });
+          const r = await this.f(`${this.hubUrl()}/v1/agents/remove`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ public_key: pub, at, sig }),
+          }).catch(() => null);
+          removed = Boolean(r?.ok);
+        }
         return setKeys(
           { HUB_AGENT_KEY: null, HUB_AGENT_NAME: null, HUB_PUBLISH: null, HUB_FOLLOW: null },
-          "Left the community. What was already published stays on the hub (published records can't be edited); nothing new is sent.",
+          removed
+            ? "Left the community and took your robot's record off the hub. Nothing new is sent."
+            : "Left the community. The hub couldn't be reached to take your record down: write to us at getsavant.pro/contact and we'll remove it. Nothing new is sent.",
         );
       }
       if (!keys.HUB_AGENT_KEY) return { ok: false, message: "Join the community first." };
@@ -914,13 +1076,18 @@ export class LocalSettings implements WebSettings {
         const id = q.importPack.trim().toLowerCase();
         if (!/^[0-9a-f]{16}$/.test(id))
           return { ok: false, message: "A pack id is 16 characters (0-9, a-f)." };
-        const r = await this.f(`${this.hubUrl()}/v1/packs/${id}`);
+        // audit 2026-11-05 (hub session): a hub that never answers must not hang the import
+        const r = await this.f(`${this.hubUrl()}/v1/packs/${id}`, { signal: AbortSignal.timeout(15_000) });
         if (!r.ok)
           return {
             ok: false,
             message: r.status === 404 ? "No pack with that id." : `Hub error ${r.status}.`,
           };
-        const st = await stagePack(this.d.home, await r.json());
+        const body = (await r.json()) as { pack_id?: unknown };
+        // audit 2026-11-05: stage only the pack that was asked for (a hub could answer with a different one)
+        if (typeof body.pack_id === "string" && body.pack_id !== id)
+          return { ok: false, message: "The hub answered with a different pack. Nothing was imported." };
+        const st = await stagePack(this.d.home, body);
         return {
           ok: true,
           message: `Pack ready to review: ${st.rules} rule(s) and ${st.beliefs} belief(s) from agent ${st.author}. Nothing changed yet.`,

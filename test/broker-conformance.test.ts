@@ -87,6 +87,40 @@ describe.each(cases)("broker conformance: $name", ({ make }) => {
     expect(await b.positions()).toHaveLength(0);
   });
 
+  it("a marketable limit fills at the touch, never worse than its limit", async () => {
+    const { b } = make();
+    await b.submitOrder(buy("c54-P-aaaa0006-E-1", "100100"));
+    const o = await b.orderByClientId("c54-P-aaaa0006-E-1");
+    expect(o?.status).toBe("filled");
+    expect(Number(o?.filled_avg_price)).toBe(100_010);
+  });
+
+  // SAV-ENG-002: a resting limit is the passive side. When the market later trades through it, it fills at its
+  // limit, not at the better quote the market jumped to (that flattered every strategy that rests orders).
+  it("a resting buy limit fills at its limit when the market gaps through it", async () => {
+    const { b, m } = make();
+    await b.submitOrder(buy("c54-P-aaaa0007-E-1", "99000"));
+    expect((await b.orderByClientId("c54-P-aaaa0007-E-1"))?.status).toBe("new");
+    m.set("BTC/USD", 94_990, 95_000);
+    tickIfPublic(b);
+    await b.positions(); // the demo broker matches open orders on every read
+    const o = await b.orderByClientId("c54-P-aaaa0007-E-1");
+    expect(o?.status).toBe("filled");
+    expect(Number(o?.filled_avg_price)).toBe(99_000);
+  });
+
+  it("a resting sell limit fills at its limit when the market gaps through it", async () => {
+    const { b, m } = make();
+    await b.submitOrder(buy("c54-P-aaaa0008-E-1", "100100"));
+    await b.submitOrder({ ...buy("c54-P-aaaa0008-X-1", "101000"), side: "sell" });
+    m.set("BTC/USD", 105_000, 105_010);
+    tickIfPublic(b);
+    await b.positions(); // the demo broker matches open orders on every read
+    const o = await b.orderByClientId("c54-P-aaaa0008-X-1");
+    expect(o?.status).toBe("filled");
+    expect(Number(o?.filled_avg_price)).toBe(101_000);
+  });
+
   it("cancels a resting order", async () => {
     const { b } = make();
     const o = await b.submitOrder(buy("c54-P-aaaa0005-E-1", "50000"));
@@ -95,6 +129,12 @@ describe.each(cases)("broker conformance: $name", ({ make }) => {
     expect((await b.orderByClientId("c54-P-aaaa0005-E-1"))?.status).toBe("canceled");
   });
 });
+
+/** The test FakeBroker matches on tick(); the demo SimBroker has a private tick(book) and matches on every read. */
+function tickIfPublic(b: unknown): void {
+  const t = (b as { tick?: (...a: unknown[]) => unknown }).tick;
+  if (typeof t === "function" && t.length === 0) t.call(b);
+}
 
 describe("broker registry", () => {
   it("lists only venues with a paper mode, each with its verification date", () => {

@@ -5,7 +5,7 @@ import { NullNotifier } from "../src/discord/notifier.ts";
 import { bounceParams, bounceSignal, inverseParams, inverseSignal } from "../src/strategy/BearAndBounce.ts";
 import { rsi2Params, rsi2Signal, tomWindow, trendParams, trendSignal } from "../src/strategy/Classics.ts";
 import { baselineParams, baselineSignal, regimeProxyRiskOn } from "../src/strategy/CryptoBreakoutBaseline.ts";
-import { atr, type Bar, ema, priorHigh } from "../src/strategy/indicators.ts";
+import { atr, atrClose, type Bar, ema, priorHigh } from "../src/strategy/indicators.ts";
 import { kronosParams, kronosSignal } from "../src/strategy/KronosForecast.ts";
 import { doctrine } from "./helpers.ts";
 
@@ -23,6 +23,21 @@ describe("indicators", () => {
   it("ATR of constant-range bars equals the range", () => {
     expect(atr(flatBars(30), 14)).toBeCloseTo(2, 9);
     expect(atr(flatBars(10), 14)).toBeNull();
+  });
+
+  it("ADR-125: the close-based ATR ignores a bar's off-market high and low", () => {
+    // closes alternate ±1 → mean |Δclose| = 1 → 2 × 1 = 2, whatever the wicks do
+    const bars: Bar[] = Array.from({ length: 30 }, (_, i) => ({
+      t: i * 86_400_000,
+      o: 100,
+      h: i === 20 ? 500 : 101,
+      l: i === 21 ? 1 : 99,
+      c: 100 + (i % 2),
+      v: 1,
+    }));
+    expect(atrClose(bars, 14)).toBeCloseTo(2, 9);
+    expect(atr(bars, 14) ?? 0).toBeGreaterThan(20);
+    expect(atrClose(bars.slice(0, 10), 14)).toBeNull();
   });
   it("EMA of a constant series is the constant", () => {
     expect(ema(Array(30).fill(5), 20)).toBeCloseTo(5, 9);

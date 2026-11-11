@@ -188,7 +188,7 @@ describe("keyless sandbox broker (ADR-064)", () => {
     m.set("BTC/USD", 105.5, 105.6);
     const reopened = new SimBroker(sql, new FakeMarketData(m), 54);
     expect(await reopened.positions()).toEqual([]);
-    expect(Number((await reopened.account()).cash)).toBeCloseTo(54 - 10.01 + 10.55, 2);
+    expect(Number((await reopened.account()).cash)).toBeCloseTo(54 - 10.01 + 10.5, 2); // the resting sell fills at its 105 limit, not the 105.5 gap (SAV-ENG-002);
     await expect(
       b.submitOrder({
         symbol: "AAPL",
@@ -232,6 +232,42 @@ describe("cortexd runtime (ADR-064)", () => {
     };
     expect(h.mode).toBe("demo");
     expect(h.last_pulse_at).toBeGreaterThan(0);
+  });
+
+  it("refuses a DNS-rebinding Host (a web page that points its own domain at 127.0.0.1) (SAV-SEC-003)", async () => {
+    const { c } = make();
+    await c.pulse();
+    const viaRebind = await c.route(
+      new Request("http://evil.example:8754/health", { headers: { host: "evil.example:8754" } }),
+      new URL("http://evil.example:8754/health"),
+    );
+    expect(viaRebind.status).toBe(421);
+    for (const host of ["127.0.0.1:8754", "localhost:8754", "[::1]:8754", "192.168.1.20:8754"]) {
+      const ok = await c.route(
+        new Request(`http://${host}/health`, { headers: { host } }),
+        new URL(`http://${host}/health`),
+      );
+      expect(ok.status, host).toBe(200);
+    }
+  });
+
+  it("refuses a state change from another local page's origin (SAV-SEC-004)", async () => {
+    const { c } = make();
+    await c.pulse();
+    const post = (origin: string | null) =>
+      c.route(
+        new Request("http://127.0.0.1:8754/api/kill", {
+          method: "POST",
+          headers: { host: "127.0.0.1:8754", ...(origin ? { origin } : {}) },
+          body: "{}",
+        }),
+        new URL("http://127.0.0.1:8754/api/kill"),
+      );
+    for (const evil of ["http://127.0.0.1:3000", "http://localhost:8754", "null", "https://evil.example"])
+      expect((await post(evil)).status, evil).toBe(403);
+    // its own page, and clients that send no Origin, reach the API (which then asks for a session as before)
+    expect((await post("http://127.0.0.1:8754")).status).not.toBe(403);
+    expect((await post(null)).status).not.toBe(403);
   });
 
   it("ingest needs the local HMAC; the static server can't leave public/", async () => {

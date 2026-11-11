@@ -71,6 +71,19 @@ export interface WebSettings {
   checks(): Promise<unknown>;
   /** a redacted support file (no secrets) the user can send for help */
   support(): Promise<Record<string, unknown>>;
+  /** ADR-122: Help → Report a problem — preview the scrubbed bundle, or send it (reference back, or an email fallback) */
+  report?(q: {
+    send: boolean;
+    metadataOnly: boolean;
+    note: string;
+    replyTo: string;
+  }): Promise<{ ok: boolean; message: string; [k: string]: unknown }>;
+  /** ADR-122: Help → Contact us (five topics, same queue as getsavant.pro/contact) */
+  contact?(q: {
+    topic: string;
+    email: string;
+    message: string;
+  }): Promise<{ ok: boolean; message: string; [k: string]: unknown }>;
   /** try an Alpaca key, Cloudflare AI, or one model for real */
   test(q: Record<string, unknown>): Promise<{ ok: boolean; message: string }>;
   /** ADR-076: an encrypted backup (settings, journal, hot state; keys only when asked) */
@@ -133,7 +146,16 @@ export interface WebBrain extends OperatorBrain {
 /** LIVE ratification from the app needs a session this young */
 export const FRESH_LOGIN_MS = 10 * 60_000;
 /** Commands a Wi-Fi device may send only on a fresh sign-in (audit F-A6-02). Pause stays one tap: it only stops entries. */
-const LAN_FRESH_COMMANDS = new Set(["flatten", "kill", "rearm", "resume", "dial", "unlock", "ratify"]);
+const LAN_FRESH_COMMANDS = new Set([
+  "flatten",
+  "kill",
+  "rearm",
+  "resume",
+  "dial",
+  "unlock",
+  "ratify",
+  "promote",
+]);
 
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
@@ -433,6 +455,27 @@ export async function handleWeb(request: Request, env: WebEnv, b: WebBrain): Pro
             ? await b.settings.reset({ confirm: str("confirm") })
             : { ok: false, message: "Not available here." },
         );
+      case "/api/settings/report":
+        return json(
+          b.settings.report
+            ? await b.settings.report({
+                send: body.send === true,
+                metadataOnly: body.metadataOnly === true,
+                note: str("note").slice(0, 2000),
+                replyTo: str("replyTo").slice(0, 254),
+              })
+            : { ok: false, message: "Not available here." },
+        );
+      case "/api/settings/contact":
+        return json(
+          b.settings.contact
+            ? await b.settings.contact({
+                topic: str("topic"),
+                email: str("email").slice(0, 254),
+                message: str("message").slice(0, 5000),
+              })
+            : { ok: false, message: "Not available here." },
+        );
       case "/api/settings/support":
         return json(await b.settings.support(), 200, {
           "content-disposition": `attachment; filename="cortex-support-${new Date().toISOString().slice(0, 10)}.json"`,
@@ -453,7 +496,9 @@ export async function handleWeb(request: Request, env: WebEnv, b: WebBrain): Pro
     // within the last 10 minutes, so a copied long-lived cookie can't give real money autonomy.
     if (
       body.account === "LIVE" &&
-      ((body.name === "dial" && Number(body.stop) > 0) || body.name === "unlock") &&
+      ((body.name === "dial" && Number(body.stop) > 0) ||
+        body.name === "unlock" ||
+        body.name === "promote") &&
       sess.exp - ttl < Date.now() - FRESH_LOGIN_MS
     )
       return json(

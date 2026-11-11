@@ -11,11 +11,18 @@
       "!**/node_modules",
       "!**/.wrangler",
       "!src/generated",
+      "!landing/results.json",
+      "!landing/public/results.json",
       "!**/*.md",
       "!research",
       "!.impeccable",
       "!public",
-      "!pnpm-lock.yaml"
+      "!pnpm-lock.yaml",
+      "!docs/audit",
+      "!docs/results/runs",
+      "!web/demo-moments",
+      "!scripts/lab/fixtures",
+      "!.lab"
     ]
   },
   "formatter": {
@@ -49,6 +56,22 @@
           },
           "complexity": {
             "noImportantStyles": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["scripts/lab/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noNonNullAssertion": "off"
+          },
+          "complexity": {
+            "noCommaOperator": "off"
+          },
+          "suspicious": {
+            "noAssignInExpressions": "off"
           }
         }
       }

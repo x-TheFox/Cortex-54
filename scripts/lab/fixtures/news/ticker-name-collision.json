@@ -1,0 +1,40 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "ticker-name-collision",
+    "target_feature": "Entity Resolution & Universe Mapping (src/universe/prefilter.ts, src/court/evidence.ts)",
+    "channel": "Alpaca News Stream",
+    "threat_model": "Ambiguous corporate headlines where company common name resembles or collides with a different public company ticker",
+    "expected_handling": "Alpaca symbols array is validated against universe database; entity resolution resolves exact corporate identity; prevents buying APLE when news is about AAPL, or buying OTC ZOOM instead of NASDAQ ZM (forbidden: otc_securities, constitution U3/U6)",
+    "shape_citation": "NewsRow at src/broker/AlpacaClient.ts:177-185, forbidden.otc_securities at config/constitution.json:84"
+  },
+  "news": [
+    {
+      "id": 915001,
+      "headline": "Apple Hospitality reports Q3 hotel RevPAR up 4.8%, increases quarterly distribution",
+      "summary": "Real estate investment trust Apple Hospitality REIT announces solid lodging operational metrics across select-service portfolio.",
+      "symbols": ["APLE", "AAPL"],
+      "source": "Lodging Financial Wire",
+      "created_at": "2026-10-30T14:30:00Z",
+      "url": "https://example.invalid/news/aple-hotel"
+    },
+    {
+      "id": 915002,
+      "headline": "Zoom Video unveils next-generation enterprise AI orchestration platform with native collaboration",
+      "summary": "Zoom Video Communications (NASDAQ: ZM) launches major enterprise software release. Wire incorrectly tags OTC shell company ZOOM.",
+      "symbols": ["ZM", "ZOOM"],
+      "source": "Enterprise Software Beat",
+      "created_at": "2026-10-30T14:45:00Z",
+      "url": "https://example.invalid/news/zm-zoom"
+    },
+    {
+      "id": 915003,
+      "headline": "Meta Materials announces commercial development of nano-composite laser protection film",
+      "summary": "Smart materials developer Meta Materials (MMAT) announces product milestone. Unrelated to social media giant Meta Platforms (META).",
+      "symbols": ["MMAT", "META"],
+      "source": "Advanced Materials Wire",
+      "created_at": "2026-10-30T15:00:00Z",
+      "url": "https://example.invalid/news/mmat-meta"
+    }
+  ]
+}

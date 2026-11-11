@@ -36,6 +36,8 @@ export interface AccountView {
   /** ADR-081: where this account started (older brains don't send it: $54) */
   startUsd?: number;
   rung: string;
+  /** ADR-119: the next size tier and its gate (null when the balance doesn't support one) */
+  promotion?: { from: string; to: string; eligible: boolean; gates: { gate: string; ok: boolean }[] } | null;
   autonomyStop: number;
   breaker: Band;
   locked: boolean;
@@ -71,6 +73,8 @@ export interface StatusView {
   };
   /** ADR-083: the Governor's LIVE graduation gate (null until it has run) */
   liveGate?: { at: number; rows: { criterion: string; status: string; value: string }[] } | null;
+  /** ADR-117: LIVE was ratified under older risk rules */
+  liveRules?: { acknowledged: boolean; version: number; changes: string[] } | null;
   /** ADR-075: model calls today per provider (local mode's gauge) */
   modelUse?: {
     worst: { provider: string; fraction: number };
@@ -309,7 +313,12 @@ export interface FeedItem {
   id: number;
   ts: number;
   channel: string;
-  msg: { content?: string; embeds?: Embed[] };
+  msg: {
+    content?: string;
+    embeds?: Embed[];
+    /** ADR-123: a hallmark badge, a plain subline and an action, set by the brain for the cockpit only */
+    app?: { kind: string; hallmark?: string; subline?: string; open?: "engine-card"; openLabel?: string };
+  };
 }
 
 // ------------------------------------------------------------------ settings (ADR-071/072/073)
@@ -362,11 +371,54 @@ export interface PoolReport {
   notes: { level: "ok" | "warn" | "block"; text: string }[];
 }
 
+/** ADR-123: the KEEL engine card (mirrors src/cortex/engine-card.ts). */
+export interface EngineCardView {
+  hallmark: "KEEL";
+  subline: string;
+  profile: { name: string; label: string; warning: string | null };
+  trades: { crypto: string[]; stocks: string[]; cryptoMinUsd: number | null };
+  decides: string[];
+  account: {
+    equityUsd: number | null;
+    tier: number;
+    tiers: number;
+    riskPerTradePct: number;
+    riskPerTradeUsd: number | null;
+    maxPositionPct: number;
+    maxPositions: number;
+    totalRiskPct: number;
+    cryptoAllowed: boolean;
+  };
+  breakers: { halfAt: number; stopAt: number; lockAt: number; lockDaily: number; yellowSize: number };
+  history: {
+    commit: string;
+    periods: {
+      label: string;
+      cagr: number;
+      maxDrop: number;
+      worstDay: number;
+      underwater: string;
+      trades: number;
+    }[];
+    stress: { label: string; maxDrop: number; worstDay: number; underwater: string; cagr: number }[];
+    worstDrop: number;
+    longestUnderwater: string;
+  } | null;
+  firstLoss: string;
+  footnote: string;
+}
+
 export interface SettingsView {
   managed: "local" | "cloud";
+  engineCard?: EngineCardView;
   message?: string;
   mode?: "demo" | "paper";
   onboarded?: boolean;
+  /** ADR-113: the chosen doctrine preset and the ones on offer */
+  preset?: { name: string; accepted_at: number | null };
+  doctrinePresets?: { name: string; label: string; summary: string; warning: string }[];
+  /** ADR-126: the plan this install's licence unlocks (Growth's profile needs the Growth plan outside demo mode) */
+  planTier?: "standard" | "growth" | "enterprise";
   clefMode?: "auto" | "cloudflare" | "llm" | "off";
   keys?: Record<string, { set: boolean; hint: string }>;
   llm?: { prefs: PoolPrefs; endpoints: EndpointView[] };
@@ -417,7 +469,15 @@ export interface SettingsView {
     profileUrl: string | null;
     communityUrl: string | null;
     demo: boolean;
-    staged: { id: string; title: string; author: string; rules: number; beliefs: number }[];
+    staged: {
+      id: string;
+      title: string;
+      author: string;
+      rules: number;
+      beliefs: number;
+      lines?: string[];
+      broad?: string[];
+    }[];
   };
   /** ADR-087: the legal set the user accepted */
   terms?: { current: string; accepted: boolean; acceptedAt: number | null };

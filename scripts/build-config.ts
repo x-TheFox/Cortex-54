@@ -9,6 +9,8 @@ import { parse } from "yaml";
 import { CalibrationSchema } from "../src/contracts/calibration.ts";
 import { ConstitutionSchema } from "../src/contracts/constitution.ts";
 import { DoctrineSchema, doctrineViolations } from "../src/contracts/doctrine.ts";
+import { EngineSummarySchema, fillTokens } from "../src/contracts/engine-summary.ts";
+import { applyPreset } from "../src/contracts/presets.ts";
 import { ScarTissueSchema } from "../src/risk/scar.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -25,7 +27,30 @@ const doctrine = DoctrineSchema.parse(parse(doctrineRaw));
 const scarTissue = ScarTissueSchema.parse(parse(scarRaw));
 const calibration = CalibrationSchema.parse(JSON.parse(calibrationRaw));
 
+// ADR-123: the numbers in the risk profiles' summaries and warnings come from the replays on the shipped commit
+// (docs/results/engine-summary.json, built by scripts/build-results.py from run records), never from a keyboard.
+const engineSummary = EngineSummarySchema.parse(JSON.parse(read("docs/results/engine-summary.json")));
+const cfgValue = (preset: string, path: string): number => {
+  let o: unknown = applyPreset(doctrine, preset);
+  for (const k of path.split(".")) o = (o as Record<string, unknown>)?.[k];
+  if (typeof o !== "number") throw new Error(`token cfg:${preset}:${path} is not a number`);
+  return o;
+};
+for (const p of Object.values(doctrine.presets ?? {})) {
+  p.summary = fillTokens(p.summary, engineSummary, cfgValue);
+  p.warning = fillTokens(p.warning, engineSummary, cfgValue);
+}
+
 const violations = doctrineViolations(doctrine, constitution);
+// ADR-113: every preset, applied, must pass the same check (a preset can never reach past the constitution)
+for (const name of Object.keys(doctrine.presets ?? {})) {
+  try {
+    for (const x of doctrineViolations(applyPreset(doctrine, name), constitution))
+      violations.push(`preset ${name}: ${x}`);
+  } catch (e) {
+    violations.push(`preset ${name}: ${(e as Error).message}`);
+  }
+}
 if (violations.length > 0) {
   console.error(`Doctrine violates the constitution:\n - ${violations.join("\n - ")}`);
   process.exit(1);
@@ -36,12 +61,14 @@ import type { Constitution } from "../contracts/constitution.ts";
 import type { Doctrine } from "../contracts/doctrine.ts";
 import type { Calibration } from "../contracts/calibration.ts";
 import type { ScarTissue } from "../risk/scar.ts";
+import type { EngineSummary } from "../contracts/engine-summary.ts";
 export const CONSTITUTION_SHA256 = ${JSON.stringify(sha256(constitutionRaw))};
 export const DOCTRINE_SHA256 = ${JSON.stringify(sha256(doctrineRaw))};
 export const CONSTITUTION: Constitution = ${JSON.stringify(constitution)};
 export const DOCTRINE: Doctrine = ${JSON.stringify(doctrine)};
 export const SCAR_TISSUE: ScarTissue = ${JSON.stringify(scarTissue)};
 export const CALIBRATION: Calibration = ${JSON.stringify(calibration)};
+export const ENGINE_SUMMARY: EngineSummary = ${JSON.stringify(engineSummary)};
 `;
 
 const target = join(root, "src/generated/config.ts");

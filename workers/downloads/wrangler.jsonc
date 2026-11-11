@@ -12,7 +12,8 @@
   "observability": { "enabled": true },
   "vars": {
     // the repository whose releases hold the installers; switch to the public binary repo when the source goes private
-    "RELEASES_REPO": "x-TheFox/Cortex-54",
+    // SAV-SEC-001: the public, binary-only releases repository (the source repository is private)
+    "RELEASES_REPO": "x-TheFox/savant-releases",
     "SITE_ORIGIN": "https://getsavant.pro"
   }
 }

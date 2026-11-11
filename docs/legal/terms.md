@@ -1,14 +1,14 @@
 ---
 title: Savant — Terms of Service
-version: 1
-effective: 2026-10-27
+version: 3
+effective: 2026-11-10
 ---
 
 # Terms of Service
 
-**Version 1 · effective 27 October 2026**
+**Version 3 · effective 10 November 2026**
 
-These terms are an agreement between you and the publisher of Savant ("we", "us"). They cover the Savant desktop
+These terms are an agreement between you and EdenCORP (edencorp.org), which makes and sells Savant ("we", "us"). They cover the Savant desktop
 app, the Cortex agent inside it, the licence server, the website and any updates (together, "Savant"). By
 downloading, installing or using Savant, or by buying a plan, you agree to them. If you don't agree, don't use
 Savant.
@@ -23,6 +23,12 @@ Savant is **not** a broker, an investment adviser, a portfolio manager, a fund o
 hold your money, your broker credentials or your positions, and we do not trade on your behalf: the software does,
 on your computer, under your control. Nothing in Savant, on the website or in our communications is investment,
 financial, tax or legal advice, or a recommendation to buy or sell anything.
+
+**Where Savant is offered.** Savant is the same general-purpose software for everyone; it is not tailored to your
+finances and we have no access to your accounts. Laws on automated trading software and on financial promotions differ
+by country. You may use Savant only where doing so is lawful for you, and you are responsible for checking that. Results
+shown on our website are **simulated** (see the results method page on the website), describe the past, and are not a
+forecast or an offer of any investment service.
 
 ## 2. Risk
 
@@ -52,16 +58,24 @@ plan is active. Demo mode can be used free of charge.
 
 ## 5. Plans, trials, billing and cancellation
 
+- There are two paid plans, **Standard** and **Growth**, each monthly or yearly, and custom **Enterprise** terms agreed
+  in writing. Growth is a separate plan: it adds the Growth risk profile (more risk per trade, larger possible
+  losses) and priority support. Changing plan is a new subscription on Whop; your licence key follows the plan you
+  hold.
 - Plans are sold and billed through **Whop** (whop.com), which is the merchant of record and processes payment. Its
   terms and privacy policy also apply to your purchase.
 - Paid plans renew automatically (monthly or yearly) until you cancel. Each paid plan starts with a **7-day free
   trial** (one per customer); you are charged when the trial ends unless you cancel before.
-- You can cancel any time from your Whop orders. Cancellation stops future renewals; access continues to the end of
-  the period you paid for.
+- You can cancel any time from your account at getsavant.pro/account (or your Whop orders). Cancellation stops future
+  renewals; access continues to the end of the period you paid for.
+- If you are a consumer in the EU or UK you can withdraw from the contract with the **Withdraw from contract here**
+  button on your account page or at getsavant.pro/contact; you get a reference and a timestamped receipt at once (see
+  the Refund Policy).
 - Refunds are described in the [Refund Policy](refunds.html).
 - We may change prices for future periods with at least 14 days' notice; you can cancel before the change applies.
-- **Founder edition.** A subscription started at Founder edition (launch) pricing keeps that price for as long as it
-  stays active without a break, including after prices rise for new customers. If it is cancelled or lapses, a new
+- **Founder edition.** The first 50 subscriptions of each paid plan are sold at Founder edition (launch) prices. A
+  subscription started at a Founder edition price keeps that price for as long as it stays active without a break,
+  including after prices rise for new customers. If it is cancelled or lapses, a new
   subscription is at the prices of that time.
 - When a licence ends, demo mode keeps working. Paper and live trading **stop opening new positions** but keep
   managing the open ones (their stops and exits stay active) so a lapsed licence never leaves a position without
@@ -125,4 +139,5 @@ rights you can't waive.
 
 ## 15. Contact
 
-Questions or notices: message the Savant support chat on Whop (from your Whop orders page).
+Questions or notices: email **sam@getsavant.pro**, or use the form at getsavant.pro/contact (or **Help → Contact us**
+in the app).

@@ -55,14 +55,18 @@ export function AccountPanel({
   run,
   busy,
   gate = null,
+  rules = null,
 }: {
   a: AccountView;
   run: Run;
   busy: boolean;
   gate?: Gate;
+  /** ADR-117: LIVE was ratified under older risk rules */
+  rules?: { acknowledged: boolean; version: number; changes: string[] } | null;
 }) {
   const [pending, setPending] = useState<number | null>(null);
   const [ratify, setRatify] = useState("");
+  const [promo, setPromo] = useState("");
   const [pm, setPm] = useState("");
   const paused = a.mode === "PAUSED";
   const stops = STOPS[a.account] ?? [];
@@ -139,6 +143,70 @@ export function AccountPanel({
             }}
           />
         )}
+        {a.account === "LIVE" && rules && !rules.acknowledged && pending === null && a.autonomyStop > 0 && (
+          <div className="live-rules" role="status">
+            <p className="sub red">
+              🔒 New real-money trades are on hold: this update changes how Savant trades, and your LIVE
+              account was approved under the old rules. Open positions keep their stops and exits.
+            </p>
+            <ul className="ratify-gate">
+              {rules.changes.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+            <RatifyBox
+              stop={a.autonomyStop}
+              gate={gate}
+              value={ratify}
+              onChange={setRatify}
+              busy={busy}
+              onConfirm={() => {
+                void run("dial", { account: "LIVE", stop: a.autonomyStop, confirm: "RATIFY" });
+                setRatify("");
+              }}
+            />
+          </div>
+        )}
+        {a.configured && a.promotion && pending === null && (
+          <fieldset className="ratify" aria-label={`${a.account}: next size tier`}>
+            <p className="sub">
+              {a.promotion.eligible
+                ? `${a.account} can move up to size tier ${a.promotion.to}: more positions at once, smaller risk on each. It never moves up without you.`
+                : `Next size tier (${a.promotion.to}) opens when all of these hold:`}
+            </p>
+            <ul className="ratify-gate">
+              {a.promotion.gates.map((g) => (
+                <li key={g.gate}>
+                  {g.ok ? "✓" : "·"} {g.gate}
+                </li>
+              ))}
+            </ul>
+            {a.promotion.eligible && (
+              <>
+                <input
+                  className="field"
+                  aria-label="Type RATIFY to move up a size tier"
+                  value={promo}
+                  onChange={(e) => setPromo(e.target.value)}
+                  autoComplete="off"
+                  placeholder="RATIFY"
+                />
+                <button
+                  type="button"
+                  className="pb"
+                  disabled={busy || promo !== "RATIFY"}
+                  onClick={() => {
+                    void run("promote", { account: a.account, confirm: "RATIFY" });
+                    setPromo("");
+                  }}
+                >
+                  <span className="on-amber">RATIFY</span>
+                  <span className="on-white">{a.promotion.to}</span>
+                </button>
+              </>
+            )}
+          </fieldset>
+        )}
         {pending !== null && !needsRatify && (
           <div className="ctl">
             <button
@@ -164,12 +232,17 @@ export function AccountPanel({
         />
       </div>
 
-      {a.locked && (
+      {(a.locked ||
+        (a.breaker === "ORANGE" && a.positions.length === 0 && (a.openOrders?.length ?? 0) === 0)) && (
         <div className="ovh-row" style={{ alignItems: "stretch" }}>
           <textarea
             className="field"
             aria-label={`${a.account} postmortem`}
-            placeholder="In your own words: what caused the big-loss lock, and why it is safe to trade again"
+            placeholder={
+              a.locked
+                ? "In your own words: what caused the big-loss lock, and why it is safe to trade again"
+                : "In your own words: what caused the drawdown, and why it is safe to start fresh from today's balance"
+            }
             value={pm}
             onChange={(e) => setPm(e.target.value)}
           />

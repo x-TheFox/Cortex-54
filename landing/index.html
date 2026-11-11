@@ -45,7 +45,8 @@
         <a href="/impact/">Impact</a>
         <a href="/account/">Sign in</a>
       </nav>
-      <button class="btn btn-ink btn-sm" type="button" data-demo-open>Live demo</button>
+      <a class="btn btn-line btn-sm mast-price" href="#pricing">Pricing</a>
+      <button class="btn btn-ink btn-sm" type="button" data-demo-open>Try the demo</button>
     </header>
 
     <main id="main">
@@ -58,7 +59,7 @@
             <span class="line"><span><em>Let code decide.</em></span></span>
           </h1>
           <p class="lede hero-lede">
-            Savant trades on its own, on an account of any size — ten dollars or ten figures. Language models find ideas and fight over them — an
+            Savant trades on its own, on an account of the size you choose: stocks from a few dollars, crypto from %%CRYPTO_MIN%%. Language models find ideas and fight over them — an
             advocate, a prosecutor from a different model family, a panel and a judge. Then plain code sizes the trade,
             eight rules no model can change decide what is allowed, and a kill switch sits outside all of it.
           </p>
@@ -106,7 +107,7 @@
           </div>
           <div class="docket-cell">
             <dt>Real money</dt>
-            <dd><strong>Stop 0</strong> off until you ratify it; the paper record is shown first</dd>
+            <dd><strong>Off</strong> until you ratify it; the paper record is shown first</dd>
           </div>
           <div class="docket-cell">
             <dt>Running cost</dt>
@@ -340,19 +341,19 @@
             </div>
             <label class="range">
               <span class="range-l">Conviction <output data-out="conviction">7</output><small>/10</small></span>
-              <input type="range" name="conviction" min="1" max="10" step="1" value="7" />
+              <input type="range" aria-label="Conviction, 1 to 10" name="conviction" min="1" max="10" step="1" value="7" />
             </label>
             <label class="range">
               <span class="range-l">Calibrated win probability <output data-out="pWin">0.66</output></span>
-              <input type="range" name="pWin" min="0.5" max="0.8" step="0.01" value="0.66" />
+              <input type="range" aria-label="Calibrated win probability" name="pWin" min="0.5" max="0.8" step="0.01" value="0.66" />
             </label>
             <label class="range">
               <span class="range-l">Bear lethality <output data-out="bear">0.40</output></span>
-              <input type="range" name="bear" min="0" max="1" step="0.01" value="0.4" />
+              <input type="range" aria-label="Bear lethality" name="bear" min="0" max="1" step="0.01" value="0.4" />
             </label>
             <label class="range">
               <span class="range-l">Stop distance <output data-out="stop">4.0%</output></span>
-              <input type="range" name="stop" min="1.5" max="8" step="0.1" value="4" />
+              <input type="range" aria-label="Stop distance, percent" name="stop" min="1.5" max="8" step="0.1" value="4" />
             </label>
             <div class="seg">
               <span class="range-l">Circuit breaker</span>
@@ -386,10 +387,12 @@
 
         <div class="rungs" data-reveal>
           <div class="rungs-head">
-            <h3>Ten dollars or ten figures. <em>Same rules.</em></h3>
+            <h3>Small account or large. <em>Same rules.</em></h3>
             <p>
               Every limit is a share of the account, and the share shrinks as the account grows. The top rung has no
-              ceiling: at very large sizes, market liquidity — not the software — is what sets the limit.
+              ceiling: at very large sizes, market liquidity — not the software — is what sets the limit. Crypto needs at
+              least %%CRYPTO_MIN%%: below that, the exchange's smallest order would force trades bigger than these rules
+              allow, so a smaller account trades stocks only.
             </p>
           </div>
           <div class="table-wrap rungs-table">
@@ -415,8 +418,8 @@
           <p class="kicker"><span>IV</span> The constitution</p>
           <h2 id="rules-title">Eight rules <em>no model can change.</em></h2>
           <p class="lede">
-            Enforced in code and covered by tests. They change only by a git commit from the operator, and a tunable
-            value looser than the constitution fails the build. Printed here straight from the
+            Enforced in code and covered by tests. Nothing in the app can change them, not a model, not a setting, not
+            an update you haven't seen: a looser value fails our build before it can ship. Printed here straight from the
             constitution the engine loads (sha256 <code>%%CONST_SHA%%…</code>).
           </p>
         </header>
@@ -517,10 +520,10 @@
             </p>
           </article>
           <article class="twin twin-live" data-reveal>
-            <p class="twin-tag"><span class="dot" aria-hidden="true"></span>LIVE · dormant at Stop 0</p>
+            <p class="twin-tag"><span class="dot" aria-hidden="true"></span>LIVE · dormant until you ratify it</p>
             <p class="twin-num">Live</p>
             <p>
-              Real money. It joins at Stop 0 and places nothing until a person ratifies it. The gate below is what the
+              Real money. It joins switched off and places nothing until a person ratifies it. The gate below is what the
               app checks for you first.
             </p>
           </article>
@@ -545,7 +548,7 @@
             sign-in.
           </p>
           <p class="note">
-            On your own install you decide: you can connect a live account at any time. It joins dormant at Stop 0,
+            On your own install you decide: you can connect a live account at any time. It joins dormant,
             and the ratify screen shows this gate's verdict as a warning, not a block: you decide. Everything else still
             binds it.
           </p>
@@ -576,39 +579,52 @@
         <div class="exhibit tests" data-reveal>
           <p class="exhibit-tag">Exhibit B · the tests</p>
           <ul class="stats">
-            <li><b>350+</b><span>test cases, deterministic, no network</span></li>
+            <li><b>%%TEST_COUNT%%</b><span>test cases, deterministic, no network</span></li>
             <li><b>300 × 4</b><span>simulated pulses × seeds of random broker failures, state still agrees</span></li>
             <li><b>54</b><span>the seed for every property test that proves the caps hold</span></li>
             <li><b>14</b><span>SQL triggers that refuse to edit or delete a journal row</span></li>
           </ul>
         </div>
 
-        <div class="exhibit lab" data-reveal>
-          <p class="exhibit-tag">Exhibit C · the graduation lab</p>
-          <h3>Nothing trades until it earns it.</h3>
+        <!-- results:start -->
+        <div class="exhibit lab results" data-reveal>
+          <p class="exhibit-tag">Exhibit C · the replays</p>
+          <h3>Measured, not promised.</h3>
           <p>
-            Every strategy is replayed over three years of history with fees and slippage charged and a multiple-testing
-            correction applied. Only a strategy that clears the bar may trade on paper; the rest stay in a separate lab
-            account, still measured, never trading your money. This is our own research, not live performance.
+            We replayed the engine exactly as it ships, hour by hour, on real prices, with fees, spreads and slippage
+            charged. It was tuned on 2018–2022 only; the periods below came after, and use Alpaca's own prices, the
+            broker it trades through. The drop always sits next to the return, and holding the market sits beside both.
           </p>
           <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable table must be reachable by keyboard -->
-          <section class="table-wrap" tabindex="0" aria-label="Backtest results">
+          <section class="table-wrap" tabindex="0" aria-label="Simulated results">
             <table>
+              <caption class="sr-only">Simulated results of the shipped engine against buying and holding</caption>
               <thead>
-                <tr><th scope="col">Strategy</th><th scope="col">Trades</th><th scope="col">Win</th><th scope="col">Expectancy</th><th scope="col">Profit factor</th><th scope="col">Verdict</th></tr>
+                <tr><th scope="col">Period</th><th scope="col">Savant, Standard profile <small>(simulated $1,000)</small></th><th scope="col">Bitcoin, held</th><th scope="col">S&amp;P 500, held</th></tr>
               </thead>
               <tbody>
-                <tr class="v-pass"><th scope="row">RSI(2) pullback · equities</th><td>104</td><td>78%</td><td>+0.27R</td><td>2.51</td><td>Graduated → trades on paper</td></tr>
-                <tr><th scope="row">Breakout baseline · crypto</th><td>545</td><td>47%</td><td>+0.05R</td><td>1.17</td><td>Trades at small size while it proves itself</td></tr>
-                <tr class="v-lose"><th scope="row">Inverse-ETF breakout</th><td>109</td><td>46%</td><td>−0.06R</td><td>0.85</td><td>Below the bar → held in the lab</td></tr>
-                <tr class="v-lose"><th scope="row">Oversold bounce · crypto</th><td>184</td><td>44%</td><td>−0.08R</td><td>0.68</td><td>Below the bar → held in the lab</td></tr>
-                <tr class="v-lose"><th scope="row">Trend · crypto</th><td>174</td><td>43%</td><td>−0.08R</td><td>0.83</td><td>Below the bar → held in the lab</td></tr>
-                <tr class="v-lose"><th scope="row">Turn of month · crypto</th><td>70</td><td>46%</td><td>−0.14R</td><td>0.59</td><td>Below the bar → held in the lab</td></tr>
+                %%RESULT_ROWS%%
               </tbody>
             </table>
           </section>
-          <p class="note">Hypothetical backtest, run 2026-10-24 on historical data with modelled costs. Backtests and paper results are simulations and do not predict future results.</p>
+          <p class="note">
+            <b>Simulated (hypothetical) results, not live trading and not a forecast.</b> Standard profile, one cash
+            account starting at $1,000; the rule-based trades are crypto trend following, and stocks are traded only
+            when the AI court makes a case, which these replays leave out. %%RESULT_EDGE%% Rule-based strategies switched on:
+            %%STRATS_ACTIVE%%; %%STRATS_LAB%% more stay in the research lab until they pass the same test. <a href="#hypothetical">How to read these
+            numbers</a>.
+          </p>
+          <p class="note disclosure" id="hypothetical">
+            Hypothetical or simulated performance results have inherent limitations. Unlike an actual record, they do not
+            represent actual trading, and they may under- or over-state the effect of factors such as lack of liquidity,
+            fills, gaps and outages. They are prepared with the benefit of hindsight: the engine's settings were chosen
+            after seeing earlier data. No representation is made that any account will or is likely to achieve results
+            similar to those shown; real results will differ and you can lose money. Savant is software you run on your
+            own computer and your own broker account; it is not investment advice, and we never hold or manage your money.
+            Method, run records and every assumption: <a href="/docs/results/">results method</a>.
+          </p>
         </div>
+        <!-- results:end -->
       </section>
 
       <!-- ─────────────────────────── VIII · YOURS ─────────────────────────── -->
@@ -647,7 +663,7 @@
           </li>
           <li data-reveal>
             <h3>Watch it first</h3>
-            <p>First launch opens a working cockpit in a keyless demo: a simulated $54 on live crypto prices. No accounts,
+            <p>First launch opens a working cockpit in a keyless demo: a simulated $1,000 on live crypto prices. No accounts,
               nothing to set up.</p>
           </li>
           <li data-reveal>
@@ -663,42 +679,31 @@
         </ol>
 
         <div class="plans" id="pricing">
-          <p class="plans-edition">%%EDITION%% · launch pricing, for a limited time</p>
-          <h3 class="plans-title">One app, every platform. <em>Start with %%TRIAL_DAYS%% days free.</em></h3>
+          <p class="plans-edition">%%EDITION%% · launch pricing</p>
+          <h3 class="plans-title">Three plans, every platform. <em>Start with %%TRIAL_DAYS%% days free.</em></h3>
           <p class="plans-lede">
             You're early. This is the %%EDITION%%: Savant has just launched, and there will be rough edges while we
             smooth them out. Founders get a direct line to us and fixes shipped fast.
           </p>
           <p class="plans-lock">
-            <b>Founder pricing is yours for good.</b> Once Savant is settled and stable, the %%EDITION%% closes and
-            prices go up for new customers. Founders keep the price they joined at, permanently, for as long as their
-            subscription stays active, as thanks for backing us first.
+            <b>Founder pricing is for the first %%FOUNDER_SEATS%% seats of each plan, and then it's yours for good.</b> When a
+            plan's founder seats are gone, new customers pay the general-release price shown on its card; founders keep the
+            price they joined at for as long as their subscription stays active.
           </p>
           <div class="plans-grid" id="get">
             <article class="plan" data-reveal>
               <p class="plan-name">Demo</p>
               <p class="plan-price">Free</p>
-              <p>The full app on simulated money and live crypto prices. No broker account, no card.</p>
-              <a class="btn btn-line" href="%%CHECKOUT_DEMO%%" rel="noopener">Download the demo</a>
+              <p>The full app on simulated money and live crypto prices. No broker account, no card, no sign-up.</p>
+              <a class="btn btn-line" href="/docs/install/">Download the demo</a>
             </article>
-            <article class="plan plan-main" data-reveal>
-              <p class="plan-name">Yearly · %%EDITION%%</p>
-              <p class="plan-price">%%PRICE_YEARLY%%<span> a year</span></p>
-              <p>Paper and live trading, every update, every platform. About 29% less than paying monthly.</p>
-              <a class="btn btn-ink" href="%%CHECKOUT_YEARLY%%" data-checkout-plan rel="noopener">Start %%TRIAL_DAYS%% days free <span aria-hidden="true">→</span></a>
-            </article>
-            <article class="plan" data-reveal>
-              <p class="plan-name">Monthly · %%EDITION%%</p>
-              <p class="plan-price">%%PRICE_MONTHLY%%<span> a month</span></p>
-              <p>Everything in yearly, month to month. Cancel any time from your Whop account.</p>
-              <a class="btn btn-line" href="%%CHECKOUT_MONTHLY%%" data-checkout-plan rel="noopener">Start %%TRIAL_DAYS%% days free</a>
-            </article>
+            %%PLAN_CARDS%%
           </div>
           <p class="fine get-fine">
             Checkout and payments are handled by Whop; your plan, computers and downloads live in
-            <a href="/account/">your account</a> here. You aren't charged during the trial;
-            cancel before it ends and you pay nothing. A full refund within 14 days of your first payment, no questions
-            (<a href="./legal/refunds.html">refund policy</a>). Prices in USD; tax may apply.
+            <a href="/account/">your account</a> here. You aren't charged during the trial
+            (one trial per customer); cancel before it ends and you pay nothing. A full refund of any charge within 14 days of that charge, no questions asked
+            (<a href="./legal/refunds.html">refund policy</a>). Prices in USD. Sales tax, VAT or GST is added at checkout where your country requires it.
           </p>
           <p class="fine get-fine">
             <a href="%%CHECKOUT_HREF%%" data-checkout>All plans on Whop</a> ·
@@ -761,18 +766,18 @@
       </div>
       <div class="foot-row foot-small">
         <p>
-          <button class="linklike" type="button" data-demo-open>Live demo</button> ·
+          <button class="linklike" type="button" data-demo-open>Try the demo</button> ·
           <a href="%%CHECKOUT_HREF%%" data-checkout>Get Savant</a> ·
           <a href="#pricing">Pricing</a> ·
           <a href="/account/">Your account</a> · <a href="/community/">Community</a> · <a href="/impact/">Impact</a> · <a href="/docs/">Docs</a> ·
-          <a href="#risk">Risks</a>
+          <a href="#risk">Risks</a> · <a href="/contact/">Contact</a> · <a href="mailto:sam@getsavant.pro">sam@getsavant.pro</a>
         </p>
         <p>
           <a href="./legal/terms.html">Terms</a> · <a href="./legal/eula.html">Licence (EULA)</a> ·
           <a href="./legal/privacy.html">Privacy</a> · <a href="./legal/refunds.html">Refunds</a> ·
           <a href="./legal/risk.html">Risk disclosure</a> · <a href="./legal/third-party.html">Third-party notices</a>
         </p>
-        <p>© 2026 Savant. Cortex is the agent inside Savant. Set in Newsreader and IBM Plex (SIL Open Font License). Alpaca is a trademark of its owner; Savant is not
+        <p>© 2026 EdenCORP. Savant is made by <a href="https://edencorp.org">EdenCORP</a>. Set in Newsreader and IBM Plex (SIL Open Font License). Alpaca is a trademark of its owner; Savant is not
           affiliated with or endorsed by Alpaca or any model provider.</p>
       </div>
     </footer>

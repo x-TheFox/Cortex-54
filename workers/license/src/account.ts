@@ -1,4 +1,5 @@
 import {
+  boundMachine,
   deviceCredential,
   type Env,
   type Fetch,
@@ -28,6 +29,7 @@ import {
  *   POST /v1/account/deactivate   {membership}                    → free the licence from its computer
  *   GET  /v1/account/payments                                     → the user's charges, receipts and refund status
  *   POST /v1/account/refund        {payment, reason}               → self-serve refund under the 14-day policy
+ *   POST /v1/account/receipt       {payment}                       → a short-lived link to the payment's receipt PDF
  *   POST /v1/device/start  {machine, name}  (the app)            → {user_code, verify_url, device_secret}
  *   GET  /v1/device/info?code=              (signed in)           → which computer is asking
  *   POST /v1/device/approve {code, move?}   (signed in)           → binds the licence to that computer
@@ -130,14 +132,13 @@ function view(env: Env, m: Membership) {
     cancel_at_period_end: Boolean(m.cancel_at_period_end),
     manage_url: m.manage_url ?? null,
     license_key: paid ? (m.license_key ?? null) : null,
-    device:
-      typeof md.hwid === "string" && md.hwid
-        ? {
-            name: typeof md.device_name === "string" ? md.device_name : "A computer",
-            activated_at: typeof md.activated_at === "string" ? md.activated_at : null,
-            last_seen: typeof md.last_seen === "string" ? md.last_seen : null,
-          }
-        : null,
+    device: boundMachine(m)
+      ? {
+          name: typeof md.device_name === "string" ? md.device_name : "A computer",
+          activated_at: typeof md.activated_at === "string" ? md.activated_at : null,
+          last_seen: typeof md.last_seen === "string" ? md.last_seen : null,
+        }
+      : null,
     plan_id: planOf(m),
   };
 }
@@ -303,6 +304,24 @@ export async function accountRoutes(request: Request, env: Env, f: Fetch, url: U
     out.sort((a, b) => (b.paid_at ?? "").localeCompare(a.paid_at ?? ""));
     return json({ ok: true, payments: out, refund_days: REFUND_DAYS });
   }
+  // SAV-PAY-004: Whop stopped putting a receipt link on payments (API 2026-10-09); a receipt is generated on request
+  if (p === "/v1/account/receipt" && request.method === "POST") {
+    const id = str(body, "payment", 60);
+    if (!/^pay_[A-Za-z0-9]+$/.test(id)) return fail("bad_request", "Which payment?");
+    const r = await whop(env, f, "GET", `/payments/${encodeURIComponent(id)}`);
+    if (!r.ok) return fail("not_found", "That payment wasn't found.", 404);
+    const pay = (await r.json()) as WhopPayment;
+    const list = await memberships(env, f, user);
+    if (list instanceof Response) return list;
+    // only the caller's own payment, for a Savant plan
+    if (!list.some((x) => x.id === pay.membership_id) || (pay.user_id && pay.user_id !== user.id))
+      return fail("not_found", "That payment isn't on your account.", 404);
+    const g = await whop(env, f, "POST", `/payments/${encodeURIComponent(id)}/generate_pdf`, {});
+    const d = (await g.json().catch(() => ({}))) as { url?: string; expires_at?: string };
+    if (!g.ok || !d.url || !/^https:\/\//.test(d.url))
+      return fail("unavailable", "The receipt couldn't be made right now. Try again in a minute.", 502);
+    return json({ ok: true, url: d.url, expires_at: d.expires_at ?? null });
+  }
   if (p === "/v1/account/refund" && request.method === "POST") {
     const id = str(body, "payment", 60);
     if (!/^pay_[A-Za-z0-9]+$/.test(id)) return fail("bad_request", "Which payment?");
@@ -322,7 +341,7 @@ export async function accountRoutes(request: Request, env: Env, f: Fetch, url: U
         "outside_window",
         v.status !== "paid"
           ? "This payment wasn't collected, so there's nothing to refund."
-          : `Refunds are automatic within ${REFUND_DAYS} days of a charge. For this one, write to support from the help page and we'll look at it.`,
+          : `Refunds are automatic within ${REFUND_DAYS} days of a charge. For this one, email sam@getsavant.pro (or message Savant support from your Whop orders) and we'll look at it.`,
         409,
       );
     const reason = str(body, "reason", 500).replace(/[\r\n]+/g, " ");
@@ -340,15 +359,36 @@ export async function accountRoutes(request: Request, env: Env, f: Fetch, url: U
         }),
       },
     );
-    if (!res.ok)
+    if (!res.ok) {
+      // audit SAV-PAY-005: Whop refunds from the seller's settled balance, so a charge from the last few days can be
+      // refused with not_enough_balance. Say so plainly; the request is still inside the window.
+      const err = ((await res.json().catch(() => null)) as { error?: { code?: string } } | null)?.error;
+      console.warn(`refund refused by Whop: ${res.status} ${err?.code ?? "unknown"} (${id})`);
+      if (err?.code === "not_enough_balance")
+        return fail(
+          "refund_pending",
+          `This charge is still settling with the payment processor, so it can't be refunded automatically yet. You asked within the ${REFUND_DAYS}-day window, so it will be refunded: email sam@getsavant.pro (include this date), or press Request refund again in two or three days.`,
+          409,
+        );
       return fail(
         "upstream",
-        "The refund couldn't be issued right now. Try again in a minute, or write to support.",
+        "The refund couldn't be issued right now. Try again in a minute, or email sam@getsavant.pro.",
         502,
       );
+    }
+    // REVERIFY 2026-11-09: a full refund leaves the Whop membership active (its key kept activating), so end the
+    // membership now; the licence then stops at the app's next check.
+    const c = await whop(env, f, "POST", `/memberships/${m.id}/cancel`, { cancellation_mode: "immediate" });
+    if (!c.ok) {
+      console.warn(`refunded ${id} but couldn't end ${m.id}: ${c.status}`);
+      return json({
+        ok: true,
+        message: `Refunded ${v.amount} ${v.currency.toUpperCase()} to your original payment method. It usually shows within 5–10 business days. Your plan couldn't be closed automatically; we'll close it by hand.`,
+      });
+    }
     return json({
       ok: true,
-      message: `Refunded ${v.amount} ${v.currency.toUpperCase()} to your original payment method. It usually shows within 5–10 business days. The licence ends within a few hours; demo mode keeps working.`,
+      message: `Refunded ${v.amount} ${v.currency.toUpperCase()} to your original payment method. It usually shows within 5–10 business days. Your plan has ended: the licence stops within a few hours; demo mode keeps working.`,
     });
   }
   if (p === "/v1/device/info" || p === "/v1/device/approve") {
@@ -367,8 +407,7 @@ export async function accountRoutes(request: Request, env: Env, f: Fetch, url: U
         "Your Whop account has no Savant plan yet. Start the 7-day free trial, then come back to this page.",
         402,
       );
-    const bound =
-      typeof m.metadata?.hwid === "string" && m.metadata.hwid ? (m.metadata.hwid as string) : null;
+    const bound = boundMachine(m);
     const elsewhere =
       bound && bound !== rec.machine ? String(m.metadata?.device_name ?? "another computer") : null;
     const cfNow = (request as { cf?: { country?: string } }).cf;

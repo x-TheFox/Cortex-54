@@ -10,5 +10,13 @@ title: Uninstall
    - **macOS**: quit Savant from the tray, then drag Savant from Applications to the Trash.
    - **Windows**: Settings → Apps → Installed apps → Savant → Uninstall.
    - **Linux**: delete the AppImage, or `sudo apt remove savant` / `sudo dnf remove savant`.
+5. Optional: the app window keeps a small web cache of its own. To remove it too:
+   - **macOS**: delete `~/Library/WebKit/com.savant.desktop`, `~/Library/Caches/com.savant.desktop` and
+     `~/Library/Application Support/com.savant.desktop` if they exist.
+   - **Windows**: delete `%LOCALAPPDATA%\com.savant.desktop` if it exists.
+   - **Linux**: delete `~/.local/share/com.savant.desktop` and `~/.cache/com.savant.desktop` if they exist.
+
+Reset also removes the background service (macOS `com.savant.daemon`, Linux `savant.service`, Windows logon task)
+and the keychain item. Your broker account and your subscription are not touched.
 
 Uninstalling doesn't cancel your subscription: do that on [your account](/account/).

@@ -304,8 +304,8 @@ def gate_status(journal: list[dict], trades: list[dict], rejections: list[dict],
         p = jload(r["payload_json"], {}) or {}
         k = r["kind"]
         if k in ("KILL_SEEN", "COURT_REQUEST", "RESET") or (k == "UNLOCK" and p.get("by") != "auto") or (k == "DIAL") or (
-            k == "MODE" and ("discord:" in str(p.get("reason", "")) or "web:" in str(p.get("reason", "")))
-        ) or (k == "FLATTEN" and "operator" in str(p.get("why", ""))):
+            k == "MODE" and any(t in str(p.get("reason", "")) for t in ("discord:", "web:", "requested by you"))
+        ) or (k == "FLATTEN" and any(t in str(p.get("why", "")) for t in ("operator", "requested by you"))):
             interventions.append(r["ts"])
     since = max([min(boots)] + interventions) if boots else now
     days = (now - since) / 86_400_000
@@ -315,7 +315,10 @@ def gate_status(journal: list[dict], trades: list[dict], rejections: list[dict],
     rail = sum(1 for rj in rejections if any(str(c).startswith("U3") for c in (jload(rj.get("reason_codes"), []) or [])))
     rolls = [jload(r["payload_json"], {}) or {} for r in journal if r["kind"] == "DAY_ROLL"]
     gaps = [p["max_gap_s"] for p in rolls if isinstance(p.get("max_gap_s"), (int, float))]
+    # CLAUDE.md §2 rule 5 / audit SAV-ENG-012: a PAPER RED trip counts against graduation. Any RED lock in the last
+    # 30 days fails the row; older ones are history (the account recovered and kept trading).
     reds = sum(1 for r in journal if r["kind"] == "RED_LOCK" and r["account"] == "PAPER")
+    recent_reds = sum(1 for r in journal if r["kind"] == "RED_LOCK" and r["account"] == "PAPER" and r["ts"] >= now - 30 * 86_400_000)
     return [
         {"criterion": "(a) Phases 0–6 complete", **{"status": "MANUAL", "value": "see docs/ROADMAP.md"}},
         {"criterion": "(b) ≥30 days fully autonomous", **ok(days >= 30, f"{days:.1f} days since last operator intervention")},
@@ -325,7 +328,7 @@ def gate_status(journal: list[dict], trades: list[dict], rejections: list[dict],
         {"criterion": "(b) zero rail violations", **ok(rail == 0, rail)},
         {"criterion": "(b) heartbeat (max daily gap ≤ 10 min)", **(ok(max(gaps) <= 600, f"worst {max(gaps):.0f}s over {len(gaps)} day(s)") if gaps else {"status": "WAIT", "value": "no full day yet"})},
         {"criterion": "(b) calibrated Brier < 0.25 (≥20 pairs)", **(ok(brier_value < 0.25, round(brier_value, 4) if calibrated else f"{round(brier_value, 4)} (raw: no calibration map yet)") if brier_value is not None and n_pairs >= 20 else {"status": "WAIT", "value": f"{n_pairs} pairs"})},
-        {"criterion": "(b) RED trips self-recovered", **{"status": "INFO", "value": reds}},
+        {"criterion": "(b) no PAPER RED trip in the last 30 days", **ok(recent_reds == 0, f"{recent_reds} in 30 days, {reds} in all")},
         {"criterion": "(c) live kill drill", **{"status": "MANUAL", "value": "after LIVE keys exist"}},
         {"criterion": "(d) operator RATIFY", **{"status": "MANUAL", "value": "/dial account:LIVE stop:3 confirm:RATIFY"}},
     ]

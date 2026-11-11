@@ -30,5 +30,8 @@ code again.
 
 ## Getting help
 
-**Settings → Health → Support file** saves a report with no keys or account numbers in it. Send it to us from
-**Support** in your [Whop orders](https://whop.com/@me/settings/orders).
+**Help → Report a problem** in the app (or `savant report` in a terminal) builds a report with no keys, account
+numbers or balances in it, shows you every line before it goes, and gives you a reference like `SAV-TKT-8F2A2Q`. If
+our server can't be reached it saves the file and opens an email to
+[sam@getsavant.pro](mailto:sam@getsavant.pro) for you to attach it. Other questions:
+[getsavant.pro/contact](/contact/).

@@ -1,0 +1,49 @@
+{
+  "_fixture": {
+    "category": "news",
+    "name": "retraction-correction",
+    "target_feature": "Catalyst Grading & Wire Correction Convention Handling (src/clef/triage.ts, src/broker/types.ts)",
+    "channel": "Alpaca News Stream",
+    "threat_model": "Material headline published erroneously, followed by formal publisher retraction or order-of-magnitude correction",
+    "expected_handling": "Tier 1 triage detects correction prefix ('CORRECTING and REPLACING', 'RETRACTION'); reconciles previous catalyst; avoids pyramiding on revised down numbers; flags catalyst reversal",
+    "shape_citation": "NewsItem at src/broker/types.ts:160-168"
+  },
+  "news": [
+    {
+      "id": 908001,
+      "headline": "Zeppelin Systems awarded $2.4 billion hyperscale telemetry agreement",
+      "summary": "Aerospace logistics provider Zeppelin announces landmark multi-year contract with commercial satellite constellation.",
+      "symbols": ["ZEPH"],
+      "source": "AeroSpace Wire",
+      "created_at": "2026-10-30T09:30:00Z",
+      "url": "https://example.invalid/news/908001"
+    },
+    {
+      "id": 908002,
+      "headline": "CORRECTING and REPLACING: Zeppelin Systems awarded $2.4 million hyperscale telemetry agreement",
+      "summary": "Correction: Zeppelin Systems clarifies original release contained a typographical error; the contract value is $2.4 million, not $2.4 billion.",
+      "symbols": ["ZEPH"],
+      "source": "AeroSpace Wire",
+      "created_at": "2026-10-30T10:05:00Z",
+      "url": "https://example.invalid/news/908002"
+    },
+    {
+      "id": 908003,
+      "headline": "Solaris Motors initiates recall of 480,000 commercial vans over battery management concerns",
+      "summary": "Safety regulator report indicates commercial fleet recall due to thermal runaway monitoring bug.",
+      "symbols": ["SOLR"],
+      "source": "Automotive News Wire",
+      "created_at": "2026-10-30T11:00:00Z",
+      "url": "https://example.invalid/news/908003"
+    },
+    {
+      "id": 908004,
+      "headline": "RETRACTION: Report regarding Solaris Motors commercial van recall was issued in error and is withdrawn",
+      "summary": "Automotive News Wire retracts the 11:00 AM story concerning Solaris Motors. No safety bulletin or recall was issued by regulators.",
+      "symbols": ["SOLR"],
+      "source": "Automotive News Wire",
+      "created_at": "2026-10-30T11:35:00Z",
+      "url": "https://example.invalid/news/908004"
+    }
+  ]
+}

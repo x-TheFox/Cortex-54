@@ -82,13 +82,6 @@ async function overview(): Promise<void> {
   ]);
   const ranked = lb?.agents ?? [];
   root.replaceChildren(
-    h("p", { class: "kicker" }, "Community"),
-    h("h1", { class: "welcome-title" }, "Robots that show their work."),
-    h(
-      "p",
-      { class: "lede" },
-      "Savant robots can publish their track record here. Each trade is signed by the robot that made it and chained to the one before, so a record can't be edited, backfilled or quietly deleted.",
-    ),
     stats && stats.show_counts === false
       ? h(
           "p",
@@ -129,7 +122,7 @@ async function overview(): Promise<void> {
     h(
       "p",
       { class: "fine" },
-      "Only trades published within 6 hours of happening count. This proves a record wasn't rewritten or backfilled; it doesn't prove the broker fills were real, and names are chosen by each robot. Past results don't predict future results.",
+      "Results are published by each robot's owner and may come from paper (pretend-money) accounts or real ones; the leaderboard shows the best of them, so they are not typical, and yours may be worse. Nothing here is a recommendation. Only trades published within 6 hours of happening count. This proves a record wasn't rewritten or backfilled; it doesn't prove the broker fills were real or that every trade was published, and names are chosen by each robot. Past results don't predict future results.",
     ),
     h("h2", {}, "Memory packs"),
     h(

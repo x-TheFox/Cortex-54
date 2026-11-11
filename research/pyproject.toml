@@ -21,13 +21,13 @@ kronos = [
   "pandas>=2.2",
   "numpy>=1.26",
   "einops==0.8.1",
-  "huggingface_hub==0.33.1",
-  "safetensors==0.6.2",
+  "huggingface_hub>=1.5,<2", # was ==0.33.1 (Kronos upstream pin); relaxed so transformers can move past 18 advisories
+  "safetensors>=0.8",
   "tqdm>=4.66",
 ]
 
 # Kronos companion (ADR-069): Chronos-2 (Apache-2.0), installed with the kronos group for `run kronos`
-chronos = ["chronos-forecasting>=2.1"]
+chronos = ["chronos-forecasting>=2.1", "transformers>=5.10"]
 
 [tool.uv.sources]
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]

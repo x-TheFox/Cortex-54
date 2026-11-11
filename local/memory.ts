@@ -12,7 +12,14 @@ import {
   verifyPayload,
 } from "../src/hub/protocol.ts";
 import { sha256Hex } from "../src/lib/sha256.ts";
-import { ScarRuleSchema, type ScarTissue, ScarTissueSchema } from "../src/risk/scar.ts";
+import {
+  type Facts,
+  type ScarRule,
+  ScarRuleSchema,
+  type ScarTissue,
+  ScarTissueSchema,
+  scarVetoes,
+} from "../src/risk/scar.ts";
 
 /**
  * Memory packs (ADR-068; operator ask "memory uploading", dossier MLP3-010 / MLP4-023). An agent's learned memory —
@@ -73,6 +80,62 @@ export async function exportPack(
 }
 
 /** Verify a pack and stage it under proposals/. Returns the proposal id and a summary. */
+/**
+ * Audit SAV-HUB-009: what the operator sees before approving a pack. Each hard rule is tried on a spread of typical
+ * trades (both arenas, rule and court entries, every hour, calm and stressed regimes); a rule that blocks at least
+ * half of them would quietly stop the robot trading, so it is flagged.
+ */
+const SAMPLE: Facts[] = (() => {
+  const out: Facts[] = [];
+  const legs: [string, string, string][] = [
+    ["BTC/USD", "CRYPTO", "CRYPTO_BREAKOUT_BASELINE_V1"],
+    ["ETH/USD", "CRYPTO", "CRYPTO_TREND_CORE_V1"],
+    ["SOL/USD", "CRYPTO", "CRYPTO_OVERSOLD_BOUNCE_V1"],
+    ["SPY", "EQUITIES", "EQUITY_RSI2_PULLBACK_V1"],
+    ["AAPL", "EQUITIES", "EQUITY_RSI2_PULLBACK_V1"],
+  ];
+  for (const [symbol, arena, strategy_id] of legs)
+    for (const origin of ["RULE", "COURT"])
+      for (const [posture, regime_score] of [
+        ["RISK_ON", 0.7],
+        ["NEUTRAL", 0.5],
+        ["RISK_OFF", 0.25],
+      ] as const)
+        for (let utc_hour = 0; utc_hour < 24; utc_hour += 3)
+          out.push({
+            symbol,
+            arena,
+            strategy_id,
+            origin,
+            posture,
+            regime_score,
+            utc_hour,
+            utc_dow: 2,
+            catalyst_source: null,
+          });
+  return out;
+})();
+
+export function packPreview(content: z.infer<typeof MemoryContent>): {
+  lines: string[];
+  broad: string[];
+} {
+  const broad = content.scar_rules
+    .filter((r: ScarRule) => r.kind === "hard_filter")
+    .filter((r) => {
+      const live = { ...r, expires: undefined };
+      return SAMPLE.filter((f) => scarVetoes([live], f, r.added).length > 0).length >= SAMPLE.length / 2;
+    })
+    .map((r) => r.rule);
+  return {
+    lines: [
+      ...content.scar_rules.map((r) => `${r.kind === "hard_filter" ? "Blocks" : "Lesson"}: ${r.rule}`),
+      ...content.beliefs.map((b) => `Belief (${b.subject}): ${b.statement}`),
+    ],
+    broad,
+  };
+}
+
 export async function stagePack(
   home: string,
   raw: unknown,

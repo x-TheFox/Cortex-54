@@ -14,6 +14,7 @@ const ORDER = [
   "live-trading",
   "community",
   "troubleshooting",
+  "results",
   "uninstall",
 ];
 const esc = (s: string) =>
@@ -97,6 +98,7 @@ blockquote { margin: 1.4rem 0; padding: 12px 16px; border-left: 3px solid var(--
 blockquote p { margin: 0; }
 footer { margin-top:3rem; color:var(--dim); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; }
 @media (max-width: 800px) { .wrap { grid-template-columns: 1fr; gap: 20px; } nav.side { position: static; flex-direction:row; flex-wrap:wrap; } }
+@media (pointer: coarse), (max-width: 640px) { nav.side a { padding:12px 12px; } nav.top a { display:inline-block; padding-block:12px; margin-block:-12px; } }
 </style>
 </head>
 <body>
@@ -108,7 +110,7 @@ footer { margin-top:3rem; color:var(--dim); font: 14px/1.5 ui-sans-serif, system
 <nav class="side" aria-label="Docs">${nav}</nav>
 <main>
 ${body}
-<footer>Savant docs · <a href="/legal/terms.html">Terms</a> · <a href="/legal/privacy.html">Privacy</a> · <a href="/legal/risk.html">Risk disclosure</a></footer>
+<footer>Savant docs · <a href="/contact/">Contact</a> · <a href="/legal/terms.html">Terms</a> · <a href="/legal/privacy.html">Privacy</a> · <a href="/legal/risk.html">Risk disclosure</a><br>© 2026 EdenCORP. Savant is made by <a href="https://edencorp.org">EdenCORP</a>.</footer>
 </main>
 </div>
 </body>
@@ -116,12 +118,26 @@ ${body}
 `;
 }
 
-export function buildDocs(src: string, out: string): string[] {
+/** `%%TOKEN%%` → value; an unknown token fails the build so the docs can't print a hole. */
+export function fillDocVars(md: string, vars: Record<string, string>, page = ""): string {
+  const out = md.replace(/%%([A-Z0-9_]+)%%/g, (m, k: string) => vars[k] ?? m);
+  const left = out.match(/%%[A-Z0-9_]+%%/g);
+  if (left) throw new Error(`docs ${page}: unknown tokens ${left.join(", ")}`);
+  return out;
+}
+
+export function buildDocs(
+  src: string,
+  out: string,
+  skip: string[] = [],
+  vars: Record<string, string> = {},
+): string[] {
   const pages = readdirSync(src)
     .filter((f) => f.endsWith(".md"))
-    .map((f) => f.replace(/\.md$/, ""));
+    .map((f) => f.replace(/\.md$/, ""))
+    .filter((p) => !skip.includes(p));
   const rendered = Object.fromEntries(
-    pages.map((p) => [p, render(readFileSync(join(src, `${p}.md`), "utf8"))]),
+    pages.map((p) => [p, render(fillDocVars(readFileSync(join(src, `${p}.md`), "utf8"), vars, p))]),
   );
   const titles = Object.fromEntries(pages.map((p) => [p, rendered[p]?.title ?? p]));
   for (const p of pages) {
@@ -134,4 +150,11 @@ export function buildDocs(src: string, out: string): string[] {
 }
 
 if (process.argv[1]?.endsWith("build-docs.ts"))
-  console.log(buildDocs("landing/docs", process.argv[2] ?? "landing-dist/docs"));
+  console.log(
+    buildDocs(
+      "landing/docs",
+      process.argv[2] ?? "landing-dist/docs",
+      [],
+      (await import("./docs-vars.ts")).docsVars(),
+    ),
+  );

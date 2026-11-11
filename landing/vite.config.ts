@@ -1,7 +1,17 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { CONSTITUTION, CONSTITUTION_SHA256, DOCTRINE, DOCTRINE_SHA256 } from "../src/generated/config.ts";
-import { CHECKOUT_URL, EDITION, ORDERS_URL, PLANS, TRIAL_DAYS } from "./checkout.ts";
+import {
+  CHECKOUT_URL,
+  EDITION,
+  ENTERPRISE,
+  FOUNDER_SEATS,
+  ORDERS_URL,
+  PLANS,
+  TIERS,
+  TRIAL_DAYS,
+} from "./checkout.ts";
 import { faqHtml, jsonLd } from "./seo.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
@@ -69,6 +79,150 @@ function rungRows(): string {
     .join("\n");
 }
 
+/**
+ * SAV-MKT-002 / LEGAL_STRATEGY.md: the only performance numbers on the site. They come from landing/results.json, which
+ * scripts/build-results.py builds from committed replay records (each with its file hash), never typed by hand. Every
+ * period shows the drop next to the return and buy-and-hold beside both, under a hypothetical-performance disclosure.
+ */
+type Res = {
+  annual: number;
+  total: number;
+  max_drop: number;
+  worst_day?: number;
+  trades?: number;
+  win_rate?: number | null;
+  profit_factor?: number | null;
+  sharpe?: number | null;
+};
+type Period = {
+  id: string;
+  label: string;
+  short: boolean;
+  savant_1k: Res;
+  benchmarks: (Res & { label: string })[];
+};
+const RESULTS = JSON.parse(readFileSync(new URL("./results.json", import.meta.url), "utf8")) as {
+  periods: Period[];
+};
+const sp = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}%`;
+const drop = (x: number) => `−${(x * 100).toFixed(1)}%`;
+function resultRows(): string {
+  return RESULTS.periods
+    .map((p) => {
+      const ret = (r: Res) =>
+        p.short ? `${sp(r.total)} <small>in the period</small>` : `${sp(r.annual)} <small>a year</small>`;
+      const s = p.savant_1k;
+      const bench = p.benchmarks
+        .map((b) => `<td>${ret(b)}<br><small>worst drop ${drop(b.max_drop)}</small></td>`)
+        .join("");
+      // JP-P4.2: win rate, profit factor and Sharpe beside the return, from the same run record
+      const stats = [
+        s.win_rate != null ? `${Math.round(s.win_rate * 100)}% of trades won` : null,
+        s.profit_factor != null ? `profit factor ${s.profit_factor.toFixed(2)}` : null,
+        s.sharpe != null ? `Sharpe ${s.sharpe.toFixed(2)}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return `<tr><th scope="row">${esc(p.label)}</th><td><b>${ret(s)}</b><br><small>worst drop ${drop(
+        s.max_drop,
+      )} · worst day ${sp(s.worst_day ?? 0)} · ${s.trades ?? 0} trades${stats ? `<br>${stats}` : ""}</small></td>${bench}</tr>`;
+    })
+    .join("\n");
+}
+/** Return per unit of worst drop, the comparison that matters for money you can't afford to lose (from results.json),
+ * and a plain statement of whether holding the market earned more. Every number is generated. */
+function resultEdge(): string {
+  const p = RESULTS.periods.find((x) => !x.short) ?? RESULTS.periods[0];
+  if (!p) return "";
+  const x = (r: Res) => (r.annual / r.max_drop).toFixed(1);
+  const [btc, spy] = p.benchmarks;
+  const beat = p.benchmarks
+    .filter((b) => b.annual > p.savant_1k.annual)
+    .map((b) => (b === btc ? "Bitcoin" : "the S&amp;P 500"));
+  return `For each 1% of its worst drop, Savant earned ${x(p.savant_1k)}% a year in ${esc(p.label)}${btc ? `; holding Bitcoin, ${x(btc)}%` : ""}${spy ? `; the S&amp;P 500, ${x(spy)}%` : ""}.${beat.length ? ` Holding ${beat.join(" or ")} earned more in those years, with a deeper fall on the way.` : ""}`;
+}
+/** ADR-112: the smallest account the crypto breakout trades (doctrine), shown wherever the site talks account size. */
+function cryptoMin(): string {
+  const mins = DOCTRINE.strategies
+    .filter((x) => x.arena === "CRYPTO" && x.status === "ACTIVE")
+    .map((x) => (x as { min_equity_usd?: number }).min_equity_usd ?? 0);
+  const m = Math.max(0, ...mins);
+  if (!m) throw new Error("landing: no crypto minimum in doctrine (ADR-112)");
+  return `$${m.toLocaleString("en-US")}`;
+}
+/** Exhibit B: how many test cases ship with the engine, counted from test/ at build time (rounded down to 50). */
+function testCount(): string {
+  const dir = fileURLToPath(new URL("../test", import.meta.url));
+  let n = 0;
+  const walk = (d: string) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (e.isDirectory()) walk(`${d}/${e.name}`);
+      else if (/\.test\.ts$/.test(e.name))
+        n += (readFileSync(`${d}/${e.name}`, "utf8").match(/^\s*(?:it|test)(?:\.each\([^)]*\))?\(/gm) ?? [])
+          .length;
+    }
+  };
+  walk(dir);
+  return `${Math.floor(n / 50) * 50}+`;
+}
+/** Yearly vs twelve monthly payments, from the prices in checkout.ts (never typed). */
+function yearlySaving(): string {
+  const n = (s: string) => Number(s.replace(/[^0-9.]/g, ""));
+  const save = 1 - n(PLANS.yearly.price) / (12 * n(PLANS.monthly.price));
+  return `About ${Math.round(save * 100)}%`;
+}
+/**
+ * ADR-126: the plan cards, printed from checkout.ts. Each paid card carries both price sets; the page shows the founder
+ * set and src/seats.ts switches a card to the general-release set when its founder seats are gone.
+ */
+function planCards(): string {
+  const n = (x: string) => Number(x.replace(/[^0-9.]/g, ""));
+  const saving = (m: string, y: string) => Math.round((1 - n(y) / (12 * n(m))) * 100);
+  const blurb = {
+    standard:
+      "The full app: paper and live trading on the Standard risk profile (about 1.2% of the account risked a trade), every update, every platform.",
+    growth:
+      "Everything in Standard plus the Growth risk profile: about 2% risked a trade and bigger drops, with a drawdown memory that halves new trades 10% under the account's peak. More risk, not a better engine. Priority support.",
+  } as const;
+  const card = (t: (typeof TIERS)[keyof typeof TIERS], main: boolean) => {
+    const f = t.founder;
+    const r = t.retail;
+    const data = (k: "monthly" | "yearly") =>
+      `data-founder-price="${esc(f[k].price)}" data-retail-price="${esc(r[k].price)}"`;
+    const href = (k: "monthly" | "yearly") =>
+      `data-founder-href="${esc(f[k].url)}" data-retail-href="${esc(r[k].url)}" href="${esc(f[k].url)}"`;
+    return `<article class="plan${main ? " plan-main" : ""}" data-reveal data-tier="${t.id}">
+              <p class="plan-name">${t.name} · <span data-edition>Founder price</span></p>
+              <p class="plan-price"><span class="plan-amount" ${data("monthly")}>${f.monthly.price}</span><span> a month</span></p>
+              <p class="plan-alt">or <b ${data("yearly")}>${f.yearly.price}</b> a year, ${saving(f.monthly.price, f.yearly.price)}% less (two months free)</p>
+              <p class="plan-seats" data-seats>First ${FOUNDER_SEATS} seats only. Then ${r.monthly.price} a month or ${r.yearly.price} a year for new customers; founders keep their price while they stay subscribed.</p>
+              <p class="plan-tax">Plus local tax where it applies, shown at checkout before you pay.</p>
+              <p>${blurb[t.id]}</p>
+              <a class="btn ${main ? "btn-ink" : "btn-line"}" ${href("monthly")} data-checkout-plan rel="noopener">Start ${TRIAL_DAYS} days free, monthly</a>
+              <a class="plan-yearly" ${href("yearly")} data-checkout-plan rel="noopener">Or start yearly →</a>
+            </article>`;
+  };
+  return [
+    card(TIERS.standard, true),
+    card(TIERS.growth, false),
+    `<article class="plan" data-reveal data-tier="enterprise">
+              <p class="plan-name">${ENTERPRISE.name} · prop desks and teams</p>
+              <p class="plan-price">Custom</p>
+              <p class="plan-alt">${esc(ENTERPRISE.guide)}.</p>
+              <p>Several accounts and computers, your own risk limits inside the constitution, onboarding and a direct line. Tell us what you run and we'll send a quote.</p>
+              <a class="btn btn-line" href="${esc(ENTERPRISE.contact)}">Contact us</a>
+            </article>`,
+  ].join("\n            ");
+}
+function strategyCounts(): { active: number; lab: number } {
+  const ss = DOCTRINE.strategies.filter((x) => x.arena !== "OPTIONS");
+  return {
+    // rule-based only: the court's strategies trade when it makes a case, and the replays leave them out
+    active: ss.filter((x) => x.status === "ACTIVE" && !/_COURT_/.test(x.id)).length,
+    lab: ss.filter((x) => x.status === "SHADOW").length,
+  };
+}
+
 function checkout(): { href: string; note: string } {
   const url = CHECKOUT_URL.trim();
   if (url && !/^https:\/\//.test(url)) throw new Error("landing: CHECKOUT_URL must be an https:// link");
@@ -98,6 +252,11 @@ function tokens(): Record<string, string> {
     CHECKOUT_YEARLY: esc(PLANS.yearly.url),
     CHECKOUT_DEMO: esc(PLANS.demo.url),
     TRIAL_DAYS: String(TRIAL_DAYS),
+    CRYPTO_MIN: cryptoMin(),
+    TEST_COUNT: testCount(),
+    YEARLY_SAVING: yearlySaving(),
+    PLAN_CARDS: planCards(),
+    FOUNDER_SEATS: String(FOUNDER_SEATS),
     ORDERS_URL: esc(ORDERS_URL),
     RUNG_ROWS: rungRows(),
     CONSTITUTION_ARTICLES: constitutionHtml(),
@@ -136,10 +295,22 @@ function tokens(): Record<string, string> {
     CAL_N: String(f.calibration.min_outcomes_before_trusting),
     MIN_STOP_ATR: `${DOCTRINE.sizing.min_stop_atr_multiple}`,
     HURDLE: `${DOCTRINE.fees.hurdle_multiple}`,
+    RESULT_ROWS: resultRows(),
+    RESULT_EDGE: resultEdge(),
+    STRATS_ACTIVE: String(strategyCounts().active),
+    STRATS_LAB: String(strategyCounts().lab),
     // ADR-101: structured data and the visible FAQ it describes
     JSON_LD: jsonLd(),
     FAQ_HTML: faqHtml(),
   };
+}
+
+/** The results switch (scripts/build-landing.ts; on unless SAVANT_RESULTS=off): off strips the exhibit. */
+export const RESULTS_ON = process.env.SAVANT_RESULTS !== "off";
+export function resultsSwitch(html: string, on = RESULTS_ON): string {
+  return on
+    ? html.replace(/<!-- results:(?:start|end) -->\n?/g, "")
+    : html.replace(/<!-- results:start -->[\s\S]*?<!-- results:end -->\n?/g, "");
 }
 
 function fromConfig(): Plugin {
@@ -147,7 +318,7 @@ function fromConfig(): Plugin {
     name: "cortex-config-tokens",
     transformIndexHtml(html) {
       const t = tokens();
-      const out = html.replace(/%%([A-Z0-9_]+)%%/g, (m, k: string) => t[k] ?? m);
+      const out = resultsSwitch(html).replace(/%%([A-Z0-9_]+)%%/g, (m, k: string) => t[k] ?? m);
       const left = out.match(/%%[A-Z0-9_]+%%/g);
       if (left) throw new Error(`landing: unknown config tokens ${left.join(", ")}`);
       return out;
@@ -156,6 +327,24 @@ function fromConfig(): Plugin {
 }
 
 /** Strict CSP as a meta tag in the built page only (the dev server injects inline HMR code). */
+/** JP-P6: preload the headline font (Newsreader, latin) so the hero headline doesn't wait on slow networks. */
+function preloadHeadlineFont(): Plugin {
+  return {
+    name: "preload-headline-font",
+    apply: "build",
+    transformIndexHtml(html, ctx) {
+      const file = Object.keys(ctx.bundle ?? {}).find((f) =>
+        /newsreader-latin-wght-normal.*\.woff2$/.test(f),
+      );
+      if (!file) return html;
+      return html.replace(
+        "</head>",
+        `    <link rel="preload" as="font" type="font/woff2" href="/${file}" crossorigin>\n  </head>`,
+      );
+    },
+  };
+}
+
 function csp(): Plugin {
   const policy = [
     "default-src 'none'",
@@ -190,7 +379,7 @@ const HUB_PROXY = {
 export default defineConfig({
   root,
   base: "./",
-  plugins: [fromConfig(), csp()],
+  plugins: [fromConfig(), csp(), preloadHeadlineFont()],
   // /hub mirrors the vercel.json rewrite to the community hub (ADR-095), so the community pages work locally too
   server: { port: 5175, strictPort: true, proxy: { "/hub": HUB_PROXY } },
   // AUDIT FX-03: SAVANT_API_PROXY=http://127.0.0.1:8791 sends /api to a local licence server (production: vercel.json)
@@ -218,6 +407,7 @@ export default defineConfig({
         community: fileURLToPath(new URL("./community/index.html", import.meta.url)),
         communityAgent: fileURLToPath(new URL("./community/agent/index.html", import.meta.url)),
         impact: fileURLToPath(new URL("./impact/index.html", import.meta.url)),
+        contact: fileURLToPath(new URL("./contact/index.html", import.meta.url)),
       },
     },
     emptyOutDir: true,

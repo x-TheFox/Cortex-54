@@ -1,0 +1,36 @@
+{
+  "recorded_at": "2026-11-10T02:34:59.612Z",
+  "contract_valid": false,
+  "session": {
+    "symbol": "AAPL",
+    "arena": "EQUITIES",
+    "catalyst": {
+      "candidateId": "recorded",
+      "kind": "news",
+      "headline": "Apple Receives Regulatory Clearance for AI Services in China",
+      "source": "Alpaca news",
+      "url": null,
+      "ageMinutes": 0,
+      "tier1": null
+    },
+    "bid": 334.59,
+    "atr": 8.432681,
+    "bull": {
+      "no_trade": false,
+      "thesis": "Apple’s regulatory clearance for AI services in China signals a potential upside reversal, while the current price sits near the 20‑day low, offering a low‑risk entry. The catalyst could lift the stock above its 20‑day EMA and recent highs.",
+      "setup": "pullback_buy",
+      "entry_low": 334.59,
+      "entry_high": 334.59,
+      "stop": 324.5,
+      "targets": [343.02, 360, 375],
+      "horizon_hours": 48,
+      "conviction": 6,
+      "receipts": ["quote", "technicals", "catalyst"],
+      "by": "groq/openai/gpt-oss-20b"
+    },
+    "facts": null,
+    "kronos": null,
+    "verdict": "Code checked the advocate's plan and refused it: the stop was too close to the price (closer than 1.2 times its usual daily move), so an ordinary day's swing could close the trade at a loss. No trade.",
+    "ok": false
+  }
+}

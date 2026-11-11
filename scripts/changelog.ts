@@ -62,7 +62,6 @@ if (process.argv[1]?.endsWith("changelog.ts")) {
   const subjects = git("log", "--no-merges", "--format=%s", range).split("\n").filter(Boolean);
   // the first release would list the whole history: keep it to the latest 40
   const g = group(subjects.slice(0, previous ? 200 : 40));
-  const repo = process.env.GITHUB_REPOSITORY ?? "x-TheFox/Cortex-54";
   const sections = Object.entries(g)
     .filter(([, l]) => l.length)
     .map(([k, l]) => `### ${k}\n${l.map((s) => `- ${s}`).join("\n")}`)
@@ -82,9 +81,8 @@ if (process.argv[1]?.endsWith("changelog.ts")) {
     "",
     "Installed apps update themselves from here: the tray menu offers each new version (signed, checked before install).",
     "",
-    previous
-      ? `Full list of changes: https://github.com/${repo}/compare/${previous}...v${version}`
-      : "First release.",
+    // SAV-SEC-001: the source repository is private, so notes never link to it
+    previous ? `Previous version: ${previous}.` : "First release.",
   ].join("\n");
   writeFileSync(opt("out") ?? "release-notes.md", `${notes}\n`);
   console.log(JSON.stringify({ version, tag: `v${version}`, previous }));

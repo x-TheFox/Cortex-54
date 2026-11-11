@@ -19,35 +19,41 @@ export interface ReplayStep {
 
 export const ELI5_PROMPT_VERSION = "eli5@1";
 
+const money = (x: number) =>
+  `$${x.toLocaleString("en-US", { minimumFractionDigits: x < 1 ? 4 : 2, maximumFractionDigits: x < 1 ? 4 : 2 })}`;
+
 export function replaySteps(s: CourtSession): ReplayStep[] {
   const out: ReplayStep[] = [];
   const push = (x: Omit<ReplayStep, "id">) => out.push({ ...x, id: out.length });
   push({
-    who: "The case",
+    who: "The matter",
     emoji: "⚖️",
     kind: "case",
-    text: `${s.symbol} (${s.arena}): ${s.catalyst.headline}`,
-    detail: `price ${s.bid}, typical daily move (ATR) ${s.atr}`,
+    text: `${s.symbol}: ${s.catalyst.headline}`,
+    detail: `price ${money(s.bid)}; it typically moves about ${money(s.atr)} a day`,
   });
   if (s.bull)
     push({
-      who: "Bull Advocate",
+      who: "Advocate · argues for buying",
       emoji: "🐂",
       kind: "statement",
       text: s.bull.thesis,
-      detail: `buy ${s.bull.entry_low}–${s.bull.entry_high}, stop ${s.bull.stop}, target ${s.bull.targets.join(" / ")}, conviction ${s.bull.conviction}/10`,
+      detail:
+        (s.bull as { no_trade?: boolean }).no_trade === true
+          ? `declined to argue a trade · ${s.bull.by}`
+          : `buy at ${money(s.bull.entry_low)}${s.bull.entry_high !== s.bull.entry_low ? `–${money(s.bull.entry_high)}` : ""}, stop at ${money(s.bull.stop)}, targets ${s.bull.targets.map(money).join(" / ")}, confidence ${s.bull.conviction}/10 · ${s.bull.by}`,
     });
   if (s.bear)
     push({
-      who: "Bear Prosecutor",
+      who: "Contrarian · argues against",
       emoji: "🐻",
       kind: "statement",
       text: s.bear.fatal_flaws.join(" "),
-      detail: `chance the bull is wrong: ${Math.round(s.bear.lethality * 100)}%`,
+      detail: `how likely the case for buying is wrong: ${Math.round(s.bear.lethality * 100)}% · ${s.bear.by}`,
     });
   if (s.rebuttal)
     push({
-      who: "Bull Advocate",
+      who: "Advocate · rebuttal",
       emoji: "🐂",
       kind: "statement",
       text: s.rebuttal.rebuttal,
@@ -81,12 +87,12 @@ export function replaySteps(s: CourtSession): ReplayStep[] {
   }
   if (s.synth)
     push({
-      who: "Jury (Clef)",
+      who: "Arbiter · weighs both sides",
       emoji: "🧑‍⚖️",
       kind: "jury",
-      text: `Chance the trade works: ${Math.round(s.synth.calibrated * 100)}% (after calibration). Chance the bear is right: ${Math.round(s.synth.bearLethality * 100)}%.`,
+      text: `Chance the trade works: ${Math.round(s.synth.calibrated * 100)}% (after calibration against past results). Chance the contrarian is right: ${Math.round(s.synth.bearLethality * 100)}%.`,
     });
-  if (s.verdict) push({ who: "Ruling", emoji: "🔨", kind: "verdict", text: s.verdict });
+  if (s.verdict) push({ who: "Writ · the ruling", emoji: "🔨", kind: "verdict", text: s.verdict });
   return out;
 }
 

@@ -1,0 +1,14 @@
+{
+  "kind": "cortex-54-license",
+  "v": 3,
+  "id": "mem_test123",
+  "licensee": "user_x",
+  "plan": "Savant Growth",
+  "issued_at": "2026-11-10T00:00:00.000Z",
+  "expires_at": "2026-11-24T00:00:00.000Z",
+  "machine": "abababababababababababababababababababab",
+  "source": "whop",
+  "refresh_after": "2026-11-11T00:00:00.000Z",
+  "tier": "growth",
+  "sig": "D0TLh+ijsmy9Ap/+vTYkahxGAIGDtef1xo7jgjEDDCwVoHLQPOJlFwG5ZdEYJi/LRcOHc6MJ0hEO2da56C8+AA=="
+}

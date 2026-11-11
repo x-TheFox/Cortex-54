@@ -1,0 +1,125 @@
+{
+ "teardown": "08-deepseek-nvda-jan-2025",
+ "title": "DeepSeek day, Jan 27 2025: the rule bought NVDA's dip and the stop took the loss",
+ "claims_register_row": "T8",
+ "label": "Historical replay (simulated). Not live trading, not a forecast, not typical results.",
+ "episode_id": "08-deepseek-nvda-jan-2025",
+ "run_id": "moments:08-deepseek-nvda-jan-2025:2025-01-10..2025-02-10:earnings-off:doctrine-d224fcae3985",
+ "run_command": "pnpm -s exec tsx scripts/audit/moments.ts --episode 08-deepseek-nvda-jan-2025 --from 2025-01-10 --to 2025-02-10 --asset NVDA,SPY,BTC/USD --arena all --equity 1000 --earnings off --out docs/audit/fintwit-teardowns/08-deepseek-nvda-jan-2025",
+ "window": {
+  "from": "2025-01-10",
+  "to": "2025-02-10"
+ },
+ "arena": "all",
+ "preset": "standard",
+ "strategies": "shipped (rule strategies; no court, no models)",
+ "equity0": 1000,
+ "doctrine_sha256": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "doctrine_sha256_in_journal": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "earnings_calendar": "off: the replay's earnings stand-in (largest overnight gap per stock and quarter) marks market-wide crash days as earnings in this window, which is hindsight; this run uses no earnings calendar, so single stocks may be held through real reports. (NVDA's real report was 2025-02-26, outside the hold; with the stand-in, the DeepSeek gap day itself is marked as NVDA earnings and the trade is refused, which is hindsight.)",
+ "cassette_hash": null,
+ "cassette_note": "Deterministic replay: no model calls, so no cassette. Rerunning run_command reproduces every price, size, time, P&L and the journal chain head; only the random bits of UUIDv7 contract ids differ between runs.",
+ "journal_sha256": "bc434d996eed305d2ccebe09e9fa6b762c9c37a8cc0bd4bca7eedf1365b5477b",
+ "journal_chain": {
+  "ok": true,
+  "rows": 468,
+  "head": "619bfc1610045db76f643843b13da9274fb18fec3582b6cbb28b22ff686ed273"
+ },
+ "simulated_T": "2025-02-03T17:00:00Z",
+ "decision": "On 2025-01-27 the stock dip rule bought NVDA at $122.26 (RSI(2) 5.5 in a 200-day up-trend; stop $112.96, target $137.85). It never reached the target; the broker stop sold it on 2025-02-03 at $112.70 for −$6.74 (−7.8% of the position).",
+ "rule_that_fired": "EQUITY_RSI2_PULLBACK_V1 entry; position sized by the risk engine; broker-side stop",
+ "metrics": [
+  {
+   "name": "NVDA contract",
+   "value": "NVDA pulled back (RSI(2) 5.5) inside an up-trend above its 200-day average; target the 3-day average 137.85. Invalid below 112.96.",
+   "path": "rows[seq=299].payload.thesis"
+  },
+  {
+   "name": "NVDA entry price",
+   "value": 122.259447,
+   "path": "rows[seq=314].payload.price"
+  },
+  {
+   "name": "NVDA qty",
+   "value": 0.704,
+   "path": "rows[seq=314].payload.qty"
+  },
+  {
+   "name": "NVDA exit price",
+   "value": 112.697456,
+   "path": "rows[seq=399].payload.price"
+  },
+  {
+   "name": "NVDA P&L (cents)",
+   "value": -674,
+   "path": "rows[seq=401].payload.pnl_cents"
+  },
+  {
+   "name": "NVDA return",
+   "value": -7.83,
+   "path": "rows[seq=401].payload.ret_pct"
+  },
+  {
+   "name": "account at entry",
+   "value": 1016.46,
+   "path": "curve[t=2025-01-27T17:00:00Z].eq"
+  },
+  {
+   "name": "window return",
+   "value": 0.02544000000000013,
+   "path": "summary.periodReturn"
+  },
+  {
+   "name": "window max drawdown",
+   "value": 0.01692459282443642,
+   "path": "summary.maxDrawdown"
+  },
+  {
+   "name": "stop exits",
+   "value": 8,
+   "path": "summary.exitsByReason.STOP_BROKER"
+  },
+  {
+   "name": "NVDA buy-and-hold return",
+   "value": -0.07328000000000001,
+   "path": "summary.hold.NVDA.periodReturn"
+  },
+  {
+   "name": "NVDA buy-and-hold max drawdown",
+   "value": 0.20757320543199997,
+   "path": "summary.hold.NVDA.maxDrawdown"
+  },
+  {
+   "name": "SPY buy-and-hold return",
+   "value": 0.01913000000000009,
+   "path": "summary.hold.SPY.periodReturn"
+  }
+ ],
+ "media": [
+  "media/08-acct-16x9.png",
+  "media/08-feed-16x9.png",
+  "media/08-funnel-16x9.png",
+  "media/08-acct-4x5.png",
+  "media/08-feed-4x5.png",
+  "media/08-funnel-4x5.png"
+ ],
+ "media_feed_filter": "TRADES",
+ "media_render": "web/mock-api.ts ?moment=NN (pnpm web:dev), Playwright Chromium 1600x900 and 1080x1350, browser clock fixed at simulated_T",
+ "limitations": [
+  "Simulated broker (test/sim/FakeBroker) on cached hourly crypto and daily stock bars; stocks follow an hourly path inside each session built from the daily bar, so intraday timing is approximate.",
+  "Rule strategies only: the replay runs no court and no models.",
+  "Today's 16-stock list and 13 coins, chosen in 2026 (survivorship / hindsight in the universe)."
+ ],
+ "derived_figures": [
+  {
+   "name": "NVDA position size (dollars)",
+   "value": 86.07065068799999,
+   "formula": "NVDA qty × NVDA entry price"
+  },
+  {
+   "name": "NVDA loss as share of the account",
+   "value": 0.006630856108454834,
+   "formula": "-NVDA P&L (cents) / 100 / account at entry"
+  }
+ ]
+}

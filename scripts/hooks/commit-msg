@@ -1,0 +1,8 @@
+#!/bin/bash
+# CLAUDE.md §10: no AI attribution of any kind in commit messages (mentioning the file CLAUDE.md is fine).
+python3 -I - "$1" <<'PY' || { echo "commit-msg: AI attribution / co-author trailer found; remove it (CLAUDE.md §10)" >&2; exit 1; }
+import re,sys
+m=open(sys.argv[1]).read()
+m=re.sub(r'(?i)\b(landing/)?claude\.md\b','',m)
+sys.exit(1 if re.search(r'(?i)co-authored-by|generated with|\bclaude\b|anthropic|\bai-generated\b',m) else 0)
+PY

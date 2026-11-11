@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AccountView, StatusView } from "../web/src/api.ts";
-import { drawdown, ecam } from "../web/src/ecam.ts";
+import { drawdown, ecam, rungPlain } from "../web/src/ecam.ts";
 
 const NOW = 1_800_000_000_000;
 const acct = (over: Partial<AccountView> = {}): AccountView => ({
@@ -52,8 +52,8 @@ describe("ECAM (dark cockpit)", () => {
     const e = ecam(status(), NOW);
     expect(e.warnings).toEqual([]);
     expect(e.cautions).toEqual([]);
-    expect(e.memos).toContain("LIVE DORMANT");
-    expect(e.memos).toContain("PAPER AUTO · STOP 2 · R1");
+    expect(e.memos).toContain("LIVE (REAL MONEY) OFF");
+    expect(e.memos).toContain("PAPER TRADING BY ITSELF · SIZE TIER 1 OF 5");
   });
   it("lights a warning for RED and a lost pulse, cautions for stale regime and pauses", () => {
     const e = ecam(
@@ -80,5 +80,13 @@ describe("ECAM (dark cockpit)", () => {
   it("drawdown is measured from the high-water mark", () => {
     expect(drawdown(acct({ equityUsd: 50, hwmUsd: 55 }))).toBeCloseTo(5 / 55, 9);
     expect(drawdown(acct({ equityUsd: null }))).toBe(0);
+  });
+});
+
+describe("SAV-UX-003 plain labels", () => {
+  it("names rungs as size tiers and leaves unknown values alone", () => {
+    expect(rungPlain("R1")).toBe("Size tier 1 of 5");
+    expect(rungPlain("R5")).toBe("Size tier 5 of 5");
+    expect(rungPlain("X")).toBe("X");
   });
 });

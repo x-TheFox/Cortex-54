@@ -151,19 +151,28 @@ jobs:
       - run: pnpm cortexd:build
       - name: Bundled Node runtime
         run: pnpm exec tsx scripts/fetch-node-runtime.ts ${{ matrix.target }}
+      - name: Desktop shell tests (bundle tamper check, outside links, updater rules)
+        working-directory: desktop/src-tauri
+        run: cargo test --lib --target ${{ matrix.target }}
       - name: Release config (version, updater artifacts only when the signing key exists)
         shell: bash
         run: |
           node -e '
-            const signed = Boolean(process.env.TAURI_SIGNING_PRIVATE_KEY);
+            const e = process.env;
+            const signed = Boolean(e.TAURI_SIGNING_PRIVATE_KEY);
+            const bundle = { createUpdaterArtifacts: signed };
             require("fs").writeFileSync("desktop/src-tauri/tauri.release.conf.json", JSON.stringify({
-              version: process.env.CORTEX_VERSION,
-              bundle: { createUpdaterArtifacts: signed },
+              version: e.CORTEX_VERSION,
+              bundle,
             }));
             console.log(signed ? "signed updater bundles" : "no TAURI_SIGNING_PRIVATE_KEY: installers only");
           '
       - name: Build the app
         shell: bash
+        env:
+          # Tauri skips the Finder layout of the DMG on CI unless told otherwise; without it the installer window has no
+          # background, no arrow and no first-open hint (SAV-INS-002).
+          TAURI_BUNDLER_DMG_IGNORE_CI: "true"
         run: |
           pnpm exec tauri build --target ${{ matrix.target }} \
             --config desktop/src-tauri/tauri.conf.json --config desktop/src-tauri/tauri.release.conf.json
@@ -190,6 +199,56 @@ jobs:
           name: updater-${{ matrix.platform }}
           path: out/updater-*.json
           if-no-files-found: ignore
+      # BR-25: the Windows installer for the smoke job below (no Windows machine is available for a hand test)
+      - if: startsWith(matrix.os, 'windows')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-installer
+          path: out/*-setup.exe
+          if-no-files-found: error
+
+  windows-smoke:
+    needs: [plan, build]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: windows-installer
+          path: inst
+      - name: Silent install, first launch, /health, quit, uninstall, residue
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = Get-ChildItem inst -Filter *-setup.exe | Select-Object -First 1
+          Write-Host "installer: $($setup.Name)"
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles" -Recurse -Filter "Savant.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $exe) { throw "Savant.exe not found after a silent install" }
+          Write-Host "installed: $($exe.FullName)"
+          $app = Start-Process $exe.FullName -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 3
+            try {
+              $h = Invoke-RestMethod -Uri "http://127.0.0.1:8754/health" -TimeoutSec 3
+              Write-Host "health: $($h | ConvertTo-Json -Compress -Depth 3)"
+              $ok = $true; break
+            } catch { }
+          }
+          Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
+          Start-Sleep -Seconds 5
+          $left = Get-Process | Where-Object { $_.Path -like "*Savant*" }
+          if ($left) { Write-Host "still running after quit:"; $left | Format-Table Id, Path }
+          $un = Get-ChildItem (Split-Path $exe.FullName) -Filter "uninstall*.exe" | Select-Object -First 1
+          if ($un) { Start-Process $un.FullName -ArgumentList "/S" -Wait; Start-Sleep -Seconds 5 }
+          Write-Host "--- residue after uninstall ---"
+          foreach ($d in @("$env:LOCALAPPDATA\Programs\Savant", "$env:LOCALAPPDATA\com.savant.desktop", "$env:APPDATA\com.savant.desktop", "$env:USERPROFILE\.savant", "$env:USERPROFILE\.cortex54")) {
+            if (Test-Path $d) { Write-Host "left: $d"; Get-ChildItem $d -Recurse -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { Write-Host "  $($_.FullName)" } }
+          }
+          $task = schtasks /Query /TN Savant 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "left: scheduled task Savant" }
+          if (-not $ok) { throw "the app never answered /health on 127.0.0.1:8754" }
 
   demo:
     # ADR-077: the public demo cockpit (the real panel on synthetic data) as a static zip on every release
@@ -213,10 +272,10 @@ jobs:
           gh release upload "${{ needs.plan.outputs.tag }}" cortex54-demo-cockpit.zip --clobber
 
   publish:
-    needs: [plan, build, demo]
+    needs: [plan, build, demo, windows-smoke]
     # audit F-A5-12: paying customers update from this release, so it goes live only when every platform built and
     # the demo built; otherwise the draft stays a draft for a look
-    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && needs.demo.result == 'success' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success' && needs.demo.result == 'success' && needs['windows-smoke'].result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

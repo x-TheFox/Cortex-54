@@ -191,7 +191,15 @@ function payments(note: (m: string, ok: boolean) => void): HTMLElement {
     const list = (r.ok ? (r.payments as Payment[]) : []) ?? [];
     const days = Number(r.refund_days ?? 14);
     const rows = list.map((x) => {
-      const status = x.refunded ? "Refunded" : x.status === "paid" ? "Paid" : x.status.replace(/_/g, " ");
+      // a trial start is a $0 "payment" on Whop: show it as no charge, with nothing to refund (audit SAV-PAY-003)
+      const free = Number(x.amount) === 0;
+      const status = x.refunded
+        ? "Refunded"
+        : free
+          ? "No charge"
+          : x.status === "paid"
+            ? "Paid"
+            : x.status.replace(/_/g, " ");
       const action = x.refundable
         ? btn("Request refund", "btn-line btn-sm", async () => {
             const why = prompt(
@@ -205,7 +213,11 @@ function payments(note: (m: string, ok: boolean) => void): HTMLElement {
             );
             if (res.ok) await load();
           })
-        : h("span", { class: "fine" }, x.refunded ? "" : `Refunds after ${days} days: write to support`);
+        : h(
+            "span",
+            { class: "fine" },
+            x.refunded || free || x.status !== "paid" ? "" : `Refunds after ${days} days: write to support`,
+          );
       return h(
         "tr",
         {},
@@ -213,7 +225,7 @@ function payments(note: (m: string, ok: boolean) => void): HTMLElement {
         h("td", {}, x.plan),
         h("td", {}, `${x.amount} ${x.currency.toUpperCase()}`),
         h("td", {}, status),
-        h("td", {}, x.receipt_url ? h("a", { href: x.receipt_url, rel: "noopener" }, "Receipt") : ""),
+        h("td", {}, x.status === "paid" || x.refunded ? receiptButton(x.id) : ""),
         h("td", {}, action),
       );
     });
@@ -249,10 +261,45 @@ function payments(note: (m: string, ok: boolean) => void): HTMLElement {
         `Any charge in the last ${days} days can be refunded right here, in full, no questions asked. `,
         h("a", { href: "/legal/refunds.html" }, "Refund policy"),
       ),
+      // Directive (EU) 2023/2673: a clearly labelled withdrawal function, always on the account page
+      h(
+        "p",
+        { class: "fine" },
+        "EU or UK consumer? ",
+        h(
+          "a",
+          { class: "btn btn-line btn-sm", href: "/contact/?topic=withdrawal#main" },
+          "Withdraw from contract here",
+        ),
+        " You get a reference and a timestamped receipt at once.",
+      ),
     );
   };
   void load();
   return box;
+}
+
+/** SAV-PAY-004: a fresh receipt link from Whop, opened in a new tab (the link only lives for a short while). */
+function receiptButton(id: string): HTMLElement {
+  const b = h("button", { type: "button", class: "linklike" }, "Receipt") as HTMLButtonElement;
+  b.addEventListener("click", async () => {
+    b.disabled = true;
+    b.textContent = "Opening…";
+    // open the tab inside the click (popup blockers), then point it at the receipt once the link arrives
+    const w = window.open("about:blank", "_blank");
+    if (w) w.opener = null;
+    const r = await api("/v1/account/receipt", { payment: id });
+    b.disabled = false;
+    b.textContent = "Receipt";
+    if (r.ok && typeof r.url === "string") {
+      if (w) w.location.href = r.url;
+      else location.href = r.url;
+    } else {
+      w?.close();
+      b.textContent = "Receipt unavailable, try again";
+    }
+  });
+  return b;
 }
 
 async function show(): Promise<void> {
@@ -285,6 +332,16 @@ async function show(): Promise<void> {
             { class: "acct-note" },
             "No Savant plan on this Whop account yet. The demo works without one; paper and live trading need a plan. ",
             h("a", { href: "/#pricing" }, "Start the 7-day free trial →"),
+          ),
+        ]
+      : []),
+    // audit SAV-PAY-002: Whop lets one account buy the same product twice, and both renew
+    ...(paid.filter((p) => !p.cancel_at_period_end).length > 1
+      ? [
+          h(
+            "p",
+            { class: "acct-note acct-warn" },
+            "You have more than one Savant plan that renews, so you'd be charged for each. One plan covers one computer: cancel the one you don't need below. A charge in the last 14 days can be refunded from the table further down.",
           ),
         ]
       : []),

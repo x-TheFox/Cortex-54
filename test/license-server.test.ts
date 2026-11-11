@@ -14,6 +14,12 @@ import {
 import { machineId } from "../local/machine.ts";
 import { handle } from "../workers/license/src/index.ts";
 
+/** Whop's metadata PATCH, as measured on the sandbox (audit SAV-LIC-006): it merges, and a null value is ignored. */
+const whopMerge = (old: unknown, patch: object) => ({
+  ...((old as object) ?? {}),
+  ...Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== null)),
+});
+
 /**
  * ADR-086: the licence server against a fake Whop API, and the app's activation against the server. Real Ed25519 on
  * both sides (WebCrypto signs in the Worker, node:crypto verifies in the app), so a format drift fails here.
@@ -30,10 +36,7 @@ function fakeWhop(m: Record<string, unknown> | null) {
     calls.push({ method, path, body });
     if (!state.m) return new Response("{}", { status: 404 });
     if (method === "PATCH") {
-      state.m.metadata = {
-        ...((state.m.metadata as object) ?? {}),
-        ...(body as { metadata: object }).metadata,
-      };
+      state.m.metadata = whopMerge(state.m.metadata, (body as { metadata: object }).metadata);
       return Response.json(state.m);
     }
     return Response.json(state.m);
@@ -89,6 +92,16 @@ describe("licence server (ADR-086)", () => {
     expect(
       (await handle(post("/v1/activate", { key: "KEY-1234-5678", machine: M2 }), env(), w.f)).status,
     ).toBe(200);
+  });
+
+  it("SAV-LIC-006: a computer removed before the fix (hwid left set, on the removed list) is removed, and frees the key", async () => {
+    const w = fakeWhop(member("active", { hwid: M1, device_name: "Old Mac", revoked_hwids: [M1] }));
+    const again = await handle(post("/v1/activate", { key: "KEY-1234-5678", machine: M1 }), env(), w.f);
+    expect(again.status).toBe(403);
+    expect(((await again.json()) as { code: string }).code).toBe("removed_from_account");
+    const moved = await handle(post("/v1/activate", { key: "KEY-1234-5678", machine: M2 }), env(), w.f);
+    expect(moved.status).toBe(200);
+    expect((w.state.m?.metadata as { hwid?: string } | undefined)?.hwid).toBe(M2);
   });
 
   it("refuses inactive, unknown and other-product keys; a trial says so; tokens never outlive the paid period", async () => {
@@ -237,7 +250,7 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
       const m = ms.find((x) => path === `/memberships/${x.id}` || path === `/memberships/${x.license_key}`);
       if (!m) return new Response("{}", { status: 404 });
       if (method === "PATCH") {
-        if (body.metadata) m.metadata = { ...((m.metadata as object) ?? {}), ...body.metadata };
+        if (body.metadata) m.metadata = whopMerge(m.metadata, body.metadata);
         if (typeof body.cancel_at_period_end === "boolean")
           m.cancel_at_period_end = body.cancel_at_period_end;
       }
@@ -422,6 +435,7 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
       },
     };
     const refunds: { id: string; key: string | null }[] = [];
+    const cancels: { id: string; mode: string }[] = [];
     const base = whopWithUsers([
       alice,
       { ...alice, id: "mem_bob", user_id: "user_bob", license_key: "KEY-BOB" },
@@ -432,6 +446,17 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
       if (path === "/payments")
         return Response.json({
           data: Object.values(pays).filter((x) => x.membership_id === url.searchParams.get("membership_id")),
+        });
+      const cm = /^\/memberships\/(mem_\w+)\/cancel$/.exec(path);
+      if (cm && i?.method === "POST") {
+        cancels.push({ id: cm[1] as string, mode: JSON.parse(String(i.body)).cancellation_mode });
+        return Response.json({ id: cm[1], status: "canceled" });
+      }
+      const g = /^\/payments\/(pay_\w+)\/generate_pdf$/.exec(path);
+      if (g && i?.method === "POST")
+        return Response.json({
+          url: `https://files.whop.test/${g[1]}.pdf?sig=x`,
+          expires_at: "2026-11-09T13:00:00Z",
         });
       const m = /^\/payments\/(pay_\w+)(\/refund)?$/.exec(path);
       if (m) {
@@ -463,11 +488,72 @@ describe("Savant accounts and device sign-in (ADR-093)", () => {
     );
     expect(ok.status).toBe(200);
     expect(refunds).toEqual([{ id: "pay_new", key: "savant-refund-pay_new" }]);
+    // REVERIFY 2026-11-09: Whop leaves the membership active after a refund, so the server ends it at once
+    expect(cancels).toEqual([{ id: "mem_alice", mode: "immediate" }]);
+    expect(((await ok.json()) as { message: string }).message).toMatch(/plan has ended/);
     expect(
       await (await handle(as("alice", "/v1/account/refund", { payment: "pay_new" }), e, f)).json(),
     ).toMatchObject({
       message: "This payment was already refunded.",
     });
     expect(refunds).toHaveLength(1);
+    // SAV-PAY-004: a receipt is generated on request, for the caller's own payments only
+    const rc = await handle(as("alice", "/v1/account/receipt", { payment: "pay_old" }), e, f);
+    expect(await rc.json()).toMatchObject({ ok: true, url: "https://files.whop.test/pay_old.pdf?sig=x" });
+    expect((await handle(as("alice", "/v1/account/receipt", { payment: "pay_bob" }), e, f)).status).toBe(404);
+    expect((await handle(as("alice", "/v1/account/receipt", { payment: "nope" }), e, f)).status).toBe(400);
+  });
+
+  it("SAV-PAY-005: a charge Whop can't refund yet (unsettled balance) gets a plain answer, not 'try again in a minute'", async () => {
+    const day = 86_400_000;
+    const pay = {
+      id: "pay_fresh",
+      status: "paid",
+      membership_id: "mem_alice",
+      user_id: "user_alice",
+      paid_at: new Date(Date.now() - day / 2).toISOString(),
+      total: { amount: "41.30" },
+      currency: "usd",
+    };
+    const base = whopWithUsers([alice]);
+    const f = async (u: string, i?: RequestInit) => {
+      const path = new URL(u).pathname.replace(/^\/api\/v1/, "");
+      if (path === "/payments/pay_fresh") return Response.json(pay);
+      if (path === "/payments/pay_fresh/refund")
+        return Response.json(
+          { error: { type: "bad_request", code: "not_enough_balance", message: "not enough funds" } },
+          { status: 400 },
+        );
+      return base.f(u, i);
+    };
+    const e = { ...accEnv(), DEVICES: kv() };
+    const r = await handle(as("alice", "/v1/account/refund", { payment: "pay_fresh" }), e, f);
+    expect(r.status).toBe(409);
+    const body = (await r.json()) as { code: string; message: string };
+    expect(body.code).toBe("refund_pending");
+    expect(body.message).toMatch(/still settling/);
+    expect(body.message).not.toMatch(/in a minute/);
+  });
+});
+
+describe("browser access (W3-X-005)", () => {
+  it("answers CORS only for the site and local development, never '*'", async () => {
+    const { handle } = await import("../workers/license/src/index.ts");
+    const env = {} as Parameters<typeof handle>[1];
+    const ask = (origin?: string) =>
+      handle(
+        new Request("https://api.getsavant.pro/v1/health", origin ? { headers: { origin } } : {}),
+        env,
+        async () => new Response("{}"),
+      );
+    expect((await ask("https://getsavant.pro")).headers.get("access-control-allow-origin")).toBe(
+      "https://getsavant.pro",
+    );
+    expect((await ask("http://localhost:5175")).headers.get("access-control-allow-origin")).toBe(
+      "http://localhost:5175",
+    );
+    expect((await ask("https://evil.example")).headers.get("access-control-allow-origin")).toBeNull();
+    expect((await ask()).headers.get("access-control-allow-origin")).toBeNull();
+    expect((await ask()).status).toBe(200);
   });
 });

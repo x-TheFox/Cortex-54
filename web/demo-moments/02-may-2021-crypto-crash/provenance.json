@@ -1,0 +1,160 @@
+{
+ "teardown": "02-may-2021-crypto-crash",
+ "title": "May 2021 crypto crash: stopped out six days early",
+ "claims_register_row": "T2",
+ "label": "Historical replay (simulated). Not live trading, not a forecast, not typical results.",
+ "episode_id": "02-may-2021-crypto-crash",
+ "run_id": "moments:02-may-2021-crypto-crash:2021-04-20..2021-06-10:earnings-off:doctrine-d224fcae3985",
+ "run_command": "pnpm -s exec tsx scripts/audit/moments.ts --episode 02-may-2021-crypto-crash --from 2021-04-20 --to 2021-06-10 --asset BTC/USD,ETH/USD,SPY --arena all --equity 1000 --earnings off --out docs/audit/fintwit-teardowns/02-may-2021-crypto-crash",
+ "window": {
+  "from": "2021-04-20",
+  "to": "2021-06-10"
+ },
+ "arena": "all",
+ "preset": "standard",
+ "strategies": "shipped (rule strategies; no court, no models)",
+ "equity0": 1000,
+ "doctrine_sha256": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "doctrine_sha256_in_journal": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "earnings_calendar": "off: the replay's earnings stand-in (largest overnight gap per stock and quarter) marks market-wide crash days as earnings in this window, which is hindsight; this run uses no earnings calendar, so single stocks may be held through real reports.",
+ "cassette_hash": null,
+ "cassette_note": "Deterministic replay: no model calls, so no cassette. Rerunning run_command reproduces every price, size, time, P&L and the journal chain head; only the random bits of UUIDv7 contract ids differ between runs.",
+ "journal_sha256": "2bbb413ceac257b551001955a26c717c6789197251e9e600dfa583e75bb36c46",
+ "journal_chain": {
+  "ok": true,
+  "rows": 686,
+  "head": "d224793682e26db107555b03bc298118b1c570a87560d5d519c705555e896f51"
+ },
+ "simulated_T": "2021-05-19T16:00:00Z",
+ "decision": "ETH and AAVE hit their broker stops at 01:00 UTC on 2021-05-13 for small losses. With the BTC trend gate off afterwards, the breakout rule wrote no new crypto contracts, so on 2021-05-19 the account held no coins.",
+ "rule_that_fired": "Broker-side stop on every crypto position; BTC trend gate (CRYPTO_PROXY not NEW_ENTRY_ALLOWED → no breakout entries)",
+ "metrics": [
+  {
+   "name": "ETH stop P&L (cents)",
+   "value": -176,
+   "path": "rows[seq=513].payload.pnl_cents"
+  },
+  {
+   "name": "ETH stop return",
+   "value": -3.64,
+   "path": "rows[seq=513].payload.ret_pct"
+  },
+  {
+   "name": "AAVE stop P&L (cents)",
+   "value": -159,
+   "path": "rows[seq=516].payload.pnl_cents"
+  },
+  {
+   "name": "AAVE stop return",
+   "value": -4.41,
+   "path": "rows[seq=516].payload.ret_pct"
+  },
+  {
+   "name": "stop time",
+   "value": "2021-05-13T01:00:00.000Z",
+   "path": "rows[seq=513].iso"
+  },
+  {
+   "name": "crypto gate on 2021-05-19",
+   "value": "REDUCE_ONLY",
+   "path": "snapshots[t=2021-05-19T00:00:00Z].regimes[0].posture"
+  },
+  {
+   "name": "positions on 2021-05-19",
+   "value": "TSLA",
+   "path": "snapshots[t=2021-05-19T00:00:00Z].positions[0].symbol"
+  },
+  {
+   "name": "account at the stops",
+   "value": 1032.5,
+   "path": "curve[t=2021-05-13T01:00:00Z].eq"
+  },
+  {
+   "name": "account 2021-05-23 17:00",
+   "value": 1048.04,
+   "path": "curve[t=2021-05-23T17:00:00Z].eq"
+  },
+  {
+   "name": "ETH held, value at the stops",
+   "value": 1802.94,
+   "path": "curve[t=2021-05-13T01:00:00Z].hold.ETH/USD"
+  },
+  {
+   "name": "ETH held, value 2021-05-23 17:00",
+   "value": 855.16,
+   "path": "curve[t=2021-05-23T17:00:00Z].hold.ETH/USD"
+  },
+  {
+   "name": "BTC held, value at the stops",
+   "value": 892.76,
+   "path": "curve[t=2021-05-13T01:00:00Z].hold.BTC/USD"
+  },
+  {
+   "name": "BTC held, value 2021-05-23 17:00",
+   "value": 579.46,
+   "path": "curve[t=2021-05-23T17:00:00Z].hold.BTC/USD"
+  },
+  {
+   "name": "window return",
+   "value": 0.056789999999999896,
+   "path": "summary.periodReturn"
+  },
+  {
+   "name": "window max drawdown",
+   "value": 0.01637498330057072,
+   "path": "summary.maxDrawdown"
+  },
+  {
+   "name": "BTC buy-and-hold return",
+   "value": -0.3279500000000001,
+   "path": "summary.hold.BTC/USD.periodReturn"
+  },
+  {
+   "name": "BTC buy-and-hold max drawdown",
+   "value": 0.46585061812864953,
+   "path": "summary.hold.BTC/USD.maxDrawdown"
+  },
+  {
+   "name": "ETH buy-and-hold return",
+   "value": 0.20778999999999992,
+   "path": "summary.hold.ETH/USD.periodReturn"
+  },
+  {
+   "name": "ETH buy-and-hold max drawdown",
+   "value": 0.5734628832504526,
+   "path": "summary.hold.ETH/USD.maxDrawdown"
+  }
+ ],
+ "media": [
+  "media/02-acct-16x9.png",
+  "media/02-feed-16x9.png",
+  "media/02-funnel-16x9.png",
+  "media/02-acct-4x5.png",
+  "media/02-feed-4x5.png",
+  "media/02-funnel-4x5.png"
+ ],
+ "media_feed_filter": "TRADES",
+ "media_render": "web/mock-api.ts ?moment=NN (pnpm web:dev), Playwright Chromium 1600x900 and 1080x1350, browser clock fixed at simulated_T",
+ "limitations": [
+  "Simulated broker (test/sim/FakeBroker) on cached hourly crypto and daily stock bars; stocks follow an hourly path inside each session built from the daily bar, so intraday timing is approximate.",
+  "Rule strategies only: the replay runs no court and no models.",
+  "Today's 16-stock list and 13 coins, chosen in 2026 (survivorship / hindsight in the universe)."
+ ],
+ "derived_figures": [
+  {
+   "name": "ETH held, 13→23 May",
+   "value": -0.5256858242648119,
+   "formula": "ETH held, value 2021-05-23 17:00 / ETH held, value at the stops − 1"
+  },
+  {
+   "name": "BTC held, 13→23 May",
+   "value": -0.3509341816389623,
+   "formula": "BTC held, value 2021-05-23 17:00 / BTC held, value at the stops − 1"
+  },
+  {
+   "name": "account, 13→23 May",
+   "value": 0.015050847457627192,
+   "formula": "account 2021-05-23 17:00 / account at the stops − 1"
+  }
+ ]
+}

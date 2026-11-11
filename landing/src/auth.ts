@@ -3,7 +3,7 @@
  * The code exchange and every account call go through /api (Vercel proxies it to the Savant licence Worker), so the
  * page's CSP stays 'self'. Tokens live in this browser only (localStorage); signing out revokes the refresh token.
  */
-// AUDIT (docs/audit/FIX_LOG.md FX-03): build-time overrides so the site can sign in against the Whop sandbox or a local
+// AUDIT (docs/LAB.md, build-time switches): build-time overrides so the site can sign in against the Whop sandbox or a local
 // stand-in. Unset in production builds → the shipped values below.
 const ENV = (import.meta as { env?: Record<string, string | undefined> }).env ?? {};
 export const CLIENT_ID = ENV.VITE_WHOP_CLIENT_ID || "app_ge1Rv8QkJmsDdh";

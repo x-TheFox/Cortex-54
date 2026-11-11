@@ -41,6 +41,8 @@ await build({
   // ADR-077: the publisher's licence key is baked in at build time (empty = a build that doesn't check licences)
   define: {
     "process.env.CORTEX_LICENSE_PUBKEY_BUILTIN": JSON.stringify(process.env.CORTEX_LICENSE_PUBKEY ?? ""),
+    // ADR-122: the release version, for bug reports and the first-update message
+    "process.env.SAVANT_VERSION_BUILTIN": JSON.stringify(process.env.CORTEX_VERSION ?? "dev"),
     // ADR-086: where the app activates Whop licence keys, and the store it links to
     "process.env.SAVANT_LICENSE_URL_BUILTIN": JSON.stringify(process.env.SAVANT_LICENSE_URL ?? ""),
     "process.env.SAVANT_STORE_URL_BUILTIN": JSON.stringify(process.env.SAVANT_STORE_URL ?? ""),

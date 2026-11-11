@@ -1,0 +1,109 @@
+{
+ "teardown": "04-luna-may-2022",
+ "title": "LUNA collapse, May 2022: zero crypto trades",
+ "claims_register_row": "T4",
+ "label": "Historical replay (simulated). Not live trading, not a forecast, not typical results.",
+ "episode_id": "04-luna-may-2022",
+ "run_id": "moments:04-luna-may-2022:2022-04-25..2022-05-31:earnings-off:doctrine-d224fcae3985",
+ "run_command": "pnpm -s exec tsx scripts/audit/moments.ts --episode 04-luna-may-2022 --from 2022-04-25 --to 2022-05-31 --asset BTC/USD,SPY --arena all --equity 1000 --earnings off --out docs/audit/fintwit-teardowns/04-luna-may-2022",
+ "window": {
+  "from": "2022-04-25",
+  "to": "2022-05-31"
+ },
+ "arena": "all",
+ "preset": "standard",
+ "strategies": "shipped (rule strategies; no court, no models)",
+ "equity0": 1000,
+ "doctrine_sha256": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "doctrine_sha256_in_journal": "d224fcae398575ebcfd3e46df5195e92a2deb95def70317efbcaf213fa292976",
+ "earnings_calendar": "off: the replay's earnings stand-in (largest overnight gap per stock and quarter) marks market-wide crash days as earnings in this window, which is hindsight; this run uses no earnings calendar, so single stocks may be held through real reports.",
+ "cassette_hash": null,
+ "cassette_note": "Deterministic replay: no model calls, so no cassette. Rerunning run_command reproduces every price, size, time, P&L and the journal chain head; only the random bits of UUIDv7 contract ids differ between runs.",
+ "journal_sha256": "f544f5a2a2f8aa77b77d9a81e659f03906c6dd4db685a521341c96701011ebbe",
+ "journal_chain": {
+  "ok": true,
+  "rows": 132,
+  "head": "957a53f46657c74f7c0a69cf5486a714bac832a7e598c6669579dab0062e0cf2"
+ },
+ "simulated_T": "2022-05-12T14:00:00Z",
+ "decision": "Through the Terra/LUNA collapse the BTC trend gate stayed closed (CRYPTO_PROXY REDUCE_ONLY in 48 of 50 recorded states), so the crypto breakout rule wrote no contracts at all. The only trades were 5 small stock dip-buys in late April.",
+ "rule_that_fired": "BTC trend gate (CRYPTO_PROXY) blocks crypto breakout entries when Bitcoin's trend is down",
+ "metrics": [
+  {
+   "name": "crypto contracts in the window",
+   "value": 0,
+   "path": "count:rows|kind=CONTRACT|payload.arena=CRYPTO"
+  },
+  {
+   "name": "stock contracts in the window",
+   "value": 9,
+   "path": "count:rows|kind=CONTRACT|payload.arena=EQUITIES"
+  },
+  {
+   "name": "states with the crypto gate closed",
+   "value": 48,
+   "path": "count:snapshots|regimes.0.posture=REDUCE_ONLY"
+  },
+  {
+   "name": "trades",
+   "value": 5,
+   "path": "summary.trades"
+  },
+  {
+   "name": "wins",
+   "value": 4,
+   "path": "summary.wins"
+  },
+  {
+   "name": "crypto gate 2022-05-12",
+   "value": "REDUCE_ONLY",
+   "path": "snapshots[t=2022-05-12T00:00:00Z].regimes[0].posture"
+  },
+  {
+   "name": "window return",
+   "value": 0.018799999999999928,
+   "path": "summary.periodReturn"
+  },
+  {
+   "name": "window max drawdown",
+   "value": 0.009485041299450681,
+   "path": "summary.maxDrawdown"
+  },
+  {
+   "name": "BTC buy-and-hold return",
+   "value": -0.19559000000000004,
+   "path": "summary.hold.BTC/USD.periodReturn"
+  },
+  {
+   "name": "BTC buy-and-hold max drawdown",
+   "value": 0.33197263043309233,
+   "path": "summary.hold.BTC/USD.maxDrawdown"
+  },
+  {
+   "name": "SPY buy-and-hold return",
+   "value": -0.025309999999999944,
+   "path": "summary.hold.SPY.periodReturn"
+  },
+  {
+   "name": "SPY buy-and-hold max drawdown",
+   "value": 0.09228661079556744,
+   "path": "summary.hold.SPY.maxDrawdown"
+  }
+ ],
+ "media": [
+  "media/04-acct-16x9.png",
+  "media/04-feed-16x9.png",
+  "media/04-funnel-16x9.png",
+  "media/04-acct-4x5.png",
+  "media/04-feed-4x5.png",
+  "media/04-funnel-4x5.png"
+ ],
+ "media_feed_filter": "ALL",
+ "media_render": "web/mock-api.ts ?moment=NN (pnpm web:dev), Playwright Chromium 1600x900 and 1080x1350, browser clock fixed at simulated_T",
+ "limitations": [
+  "Simulated broker (test/sim/FakeBroker) on cached hourly crypto and daily stock bars; stocks follow an hourly path inside each session built from the daily bar, so intraday timing is approximate.",
+  "Rule strategies only: the replay runs no court and no models.",
+  "Today's 16-stock list and 13 coins, chosen in 2026 (survivorship / hindsight in the universe).",
+  "LUNA itself is not in the replay's coin list; the episode is measured on BTC and the 13 coins."
+ ]
+}

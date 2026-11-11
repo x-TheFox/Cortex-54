@@ -9,15 +9,18 @@ import {
   useResource,
 } from "./api.ts";
 import { AskPage } from "./ask.tsx";
-import { drawdown, ecam } from "./ecam.ts";
+import { drawdown, ecam, rungPlain } from "./ecam.ts";
+import { EngineCardDialog } from "./engine.tsx";
 import { FeedPage } from "./feed.tsx";
 import { FcstPage } from "./forecast.tsx";
 import { GUIDE_SEEN_KEY, Guide } from "./guide.tsx";
 import { ago, Dial, heat, pct, Trend, usd, utc } from "./instruments.tsx";
 import { Onboarding } from "./onboarding.tsx";
+import { Opening } from "./opening.tsx";
 import { AccountPanel, CourtPanel } from "./overhead.tsx";
 import { AcctPage, FunnelPage, GovPage, MemPage, OptPage, StsPage } from "./pages.tsx";
 import { SettingsPage } from "./settings.tsx";
+import { HelpDialog } from "./support.tsx";
 import { TermsGate } from "./terms.tsx";
 import { Today } from "./today.tsx";
 
@@ -46,7 +49,17 @@ function readPage(): PageId {
   return "ACCT";
 }
 
-function AccountColumn({ a, s, local = false }: { a: AccountView; s: StatusView; local?: boolean }) {
+function AccountColumn({
+  a,
+  s,
+  local = false,
+  demo = false,
+}: {
+  a: AccountView;
+  s: StatusView;
+  local?: boolean;
+  demo?: boolean;
+}) {
   if (!a.configured || a.equityUsd === null) {
     const live = a.account === "LIVE";
     return (
@@ -74,10 +87,12 @@ function AccountColumn({ a, s, local = false }: { a: AccountView; s: StatusView;
   return (
     <div className="acct">
       <div className="acct-head">
-        <span className="label">
-          {a.account} · {a.rung}
+        <span className="label" title={`${a.account} · ${a.rung}`}>
+          {demo ? <span className="demo-chip">DEMO · simulated money</span> : a.account} · {rungPlain(a.rung)}
         </span>
-        <span className="label dim">STOP {a.autonomyStop}</span>
+        <span className="label dim" title={`Autonomy STOP ${a.autonomyStop}`}>
+          {a.autonomyStop === 0 ? "Switched off" : "Trades by itself"}
+        </span>
       </div>
       <div data-guide="equity">
         <div className={`equity ${a.breaker === "RED" ? "red" : ""}`}>
@@ -145,6 +160,14 @@ export function App() {
     else if (settings.error) setOnb(false);
   }, [settings.data, settings.error, onb]);
   const now = useNow(1000);
+  const [help, setHelp] = useState(false);
+  const [openingDone, setOpeningDone] = useState(false);
+  const firstLaunch =
+    settings.data?.managed === "local" &&
+    !!settings.data.terms &&
+    !settings.data.terms.accepted &&
+    settings.data.terms.acceptedAt === null;
+  const [engineOpen, setEngineOpen] = useState(false);
   const [page, setPageState] = useState<PageId>(readPage);
   const [ackCaut, setAckCaut] = useState<string>("");
   const [ackWarn, setAckWarn] = useState<string>("");
@@ -287,8 +310,8 @@ export function App() {
             <span>
               UTC <b>{utc(now)}</b>
             </span>
-            <span>
-              PULSE{" "}
+            <span title="When the robot last checked the markets and its accounts">
+              LAST CHECK{" "}
               <b
                 className={
                   pulseAge === null || pulseAge > 480_000 ? "red" : pulseAge > 360_000 ? "amber" : ""
@@ -330,11 +353,20 @@ export function App() {
         </div>
       )}
 
+      <h1 className="sr-only">Savant cockpit</h1>
       <section className="display" aria-label="Engine and warning display">
         <div className="glass ewd">
           <div className="ewd-acct">
             {s ? (
-              s.accounts.map((a) => <AccountColumn key={a.account} a={a} s={s} local={local} />)
+              s.accounts.map((a) => (
+                <AccountColumn
+                  key={a.account}
+                  a={a}
+                  s={s}
+                  local={local}
+                  demo={settings.data?.mode === "demo"}
+                />
+              ))
             ) : (
               <div className="acct">
                 <div className="skeleton" style={{ width: 120 }} />
@@ -380,7 +412,7 @@ export function App() {
               </ul>
             )}
             {e && e.warnings.length === 0 && e.cautions.length === 0 && (
-              <span className="normal">NOTHING LIT · LEAVE IT ALONE</span>
+              <span className="normal">All clear · nothing needs you</span>
             )}
           </div>
         </div>
@@ -410,7 +442,7 @@ export function App() {
           ) : page === "FCST" ? (
             <FcstPage now={now} />
           ) : page === "FEED" ? (
-            <FeedPage now={now} />
+            <FeedPage now={now} openEngine={() => setEngineOpen(true)} />
           ) : page === "ASK" ? (
             <AskPage goFeed={() => setPage("FEED")} />
           ) : page === "SET" ? (
@@ -428,6 +460,7 @@ export function App() {
             type="button"
             className="key"
             aria-pressed={page === p.id}
+            aria-label={`${p.title.split(" · ")[0]} (key ${(i + 1) % 10})`}
             onClick={() => setPage(p.id)}
           >
             <span>
@@ -443,20 +476,34 @@ export function App() {
           <span>GUIDE</span>
           <span className="lamp" />
         </button>
+        <button type="button" className="key guide-key" onClick={() => setHelp(true)} aria-haspopup="dialog">
+          <span>HELP</span>
+          <span className="lamp" />
+        </button>
       </nav>
 
       {s && (
         <section className="overhead" aria-label="Overhead panel" data-guide="overhead">
           {s.accounts.map((a) => (
-            <AccountPanel key={a.account} a={a} run={run} busy={busy} gate={s.liveGate ?? null} />
+            <AccountPanel
+              key={a.account}
+              a={a}
+              run={run}
+              busy={busy}
+              gate={s.liveGate ?? null}
+              rules={s.liveRules ?? null}
+            />
           ))}
           <CourtPanel run={run} busy={busy} />
         </section>
       )}
 
-      {settings.data?.managed === "local" && settings.data.terms && !settings.data.terms.accepted && (
-        <TermsGate s={settings.data} reload={settings.reload} />
-      )}
+      {/* ADR-123: the paced opening, only before the terms were ever accepted (the very first launch) */}
+      {firstLaunch && !openingDone && <Opening onDone={() => setOpeningDone(true)} />}
+      {settings.data?.managed === "local" &&
+        settings.data.terms &&
+        !settings.data.terms.accepted &&
+        (!firstLaunch || openingDone) && <TermsGate s={settings.data} reload={settings.reload} />}
 
       {onb && settings.data && (settings.data.terms?.accepted ?? true) && (
         <Onboarding
@@ -481,6 +528,11 @@ export function App() {
         setPage={setPage}
         equityUsd={s?.accounts.find((a) => a.account === "PAPER")?.equityUsd ?? null}
       />
+
+      {help && <HelpDialog onClose={() => setHelp(false)} />}
+      {engineOpen && settings.data?.engineCard && (
+        <EngineCardDialog c={settings.data.engineCard} onClose={() => setEngineOpen(false)} />
+      )}
 
       {toast && (
         <div className={`toast ${toast.err ? "err" : ""}`} role="status">

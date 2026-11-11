@@ -18,7 +18,15 @@ import { buildPool } from "../src/court/pool.ts";
 import { buildProviders } from "../src/court/providers.ts";
 import { CONSTITUTION_SHA256, DOCTRINE, SCAR_TISSUE } from "../src/generated/config.ts";
 import { agentIdOf, canonical, generateAgentKey, publicKeyOf } from "../src/hub/protocol.ts";
-import { backupFileName, homeFiles, makeBackup, openBackup, restoreInto, snapshotDb } from "./backup.ts";
+import {
+  backupFileName,
+  defaultBackupDir,
+  homeFiles,
+  makeBackup,
+  openBackup,
+  restoreInto,
+  snapshotDb,
+} from "./backup.ts";
 import {
   applyKeys,
   configPath,
@@ -31,17 +39,20 @@ import {
   newConfig,
   saveConfig,
 } from "./config.ts";
+import { ConfigWatch } from "./config-watch.ts";
 import { deploy, verifyDeploy } from "./deploy.ts";
 import { type Check, configChecks } from "./health.ts";
 import { LocalJobs } from "./jobs.ts";
-import { accountFor, secretBackend, shouldAutoKeychain } from "./keychain.ts";
+import { secretBackend, shouldAutoKeychain } from "./keychain.ts";
 import { activateKey, installLicense, readLicense, refreshLicense, releaseKey } from "./license.ts";
 import { applyPack, exportPack, loadLocalScar, mergeScar, stagePack } from "./memory.ts";
+import { stateFromHome } from "./report.ts";
 import { claimOnce } from "./runner.ts";
 import { clefNotice, LocalCortex, resolveClef } from "./runtime.ts";
 import { install, plan, uninstall } from "./service.ts";
 import { LocalSettings, mergeEndpoints } from "./settings.ts";
 import { fileSql } from "./store.ts";
+import { wipeHome } from "./wipe.ts";
 
 /**
  * `cortex` — the Savant command line (ADR-064). Every command has a plain-text and a `--json` form so a human or
@@ -219,6 +230,12 @@ function autoKeychain(home: string, cfg: LocalConfig): LocalConfig {
   return next;
 }
 
+/** ADR-122: the licence as a bug report states it (required / ok only; nothing that identifies the buyer). */
+function licenceState(home: string): { required: boolean; ok: boolean } {
+  const l = readLicense(home);
+  return { required: l.required, ok: l.required ? l.ok : true };
+}
+
 async function start(home: string, first: LocalConfig, minutes?: number): Promise<void> {
   let cfg = process.env.CORTEX_PARENT_PID ? autoKeychain(home, first) : first;
   let c: LocalCortex;
@@ -232,6 +249,8 @@ async function start(home: string, first: LocalConfig, minutes?: number): Promis
     spend: () => c.spend(),
     snapshot: () => c.snapshot(),
     sql: () => c.sql, // ADR-095: memory packs
+    // ADR-122: bug reports read the robot's state (rung, breaker, journal head) from the home's databases
+    reportState: () => stateFromHome(home, cfg.mode, licenceState(home)),
     pairLink: () => c.pairLink(),
     cashOnly: (acct) => c.makeCashOnly(acct),
     refreshModels: () => c.refreshModels(true),
@@ -253,7 +272,7 @@ async function start(home: string, first: LocalConfig, minutes?: number): Promis
         await c.stop();
         write();
         cfg = loadConfig(home) ?? cfg;
-        seen = JSON.stringify(cfg);
+        watch.mark(cfg);
         c = new LocalCortex({ home, root: ROOT, cfg, settings, onModelsChanged: () => settings.reloadNow() });
         await c.start();
       } finally {
@@ -266,6 +285,9 @@ async function start(home: string, first: LocalConfig, minutes?: number): Promis
       await c.stop().catch(() => undefined);
       wipeHome(home);
       console.log("[reset] Savant was reset on this computer.");
+      // RULE-408: the background service goes too. Its unit file first: if this process is that service,
+      // stopping it ends us, and nothing may be left behind to start it again.
+      removeService(home, true);
       process.exit(0);
     },
     // ADR-071: apply saved settings in-process (same port, same login session secret)
@@ -276,7 +298,7 @@ async function start(home: string, first: LocalConfig, minutes?: number): Promis
         try {
           await c.stop();
           cfg = loadConfig(home) ?? cfg;
-          seen = JSON.stringify(cfg);
+          watch.mark(cfg);
           c = new LocalCortex({
             home,
             root: ROOT,
@@ -297,17 +319,13 @@ async function start(home: string, first: LocalConfig, minutes?: number): Promis
   c = new LocalCortex({ home, root: ROOT, cfg, settings, onModelsChanged: () => settings.reloadNow() });
   await c.start();
   // ADR-073: changes made outside the app (an agent running `savant llm add`, `savant setup --set …`) apply live
-  let seen = JSON.stringify(cfg);
-  watchFile(configPath(home), { interval: 1500 }, () => {
-    try {
-      const next = loadConfig(home);
-      if (!next || JSON.stringify(next) === seen || reloading) return;
-      seen = JSON.stringify(next);
-      settings.reloadNow();
-    } catch {
-      /* half-written file: the next tick reads it whole */
-    }
-  });
+  const watch = new ConfigWatch(
+    home,
+    cfg,
+    () => settings.reloadNow(),
+    () => reloading,
+  );
+  watchFile(configPath(home), { interval: 1500 }, () => void watch.check());
   // ADR-086 / audit LIC-01: check the licence with the server every 3 hours, so a refund, cancellation or a
   // computer removed from the account reaches the app within a few hours while online
   const refresh = () =>
@@ -567,6 +585,47 @@ async function main(): Promise<void> {
       }
       throw new Error("savant memory export | import <file|pack-id> | apply <id>");
     }
+    case "report": {
+      // ADR-122: a scrubbed bug report, shown in full before it is sent; a reference back, or an email fallback
+      const cfg = loadConfig(home);
+      if (!cfg) throw new Error("no config: run `savant setup` first");
+      const built = buildPool(DOCTRINE, buildProviders(cfg.keys), cfg.llm);
+      const s = new LocalSettings({
+        home,
+        cfg: () => cfg,
+        reload: () => undefined,
+        pool: () => built.report,
+        clef: () => clefNotice(resolveClef(cfg, built).label),
+        reportState: () => stateFromHome(home, cfg.mode, licenceState(home)),
+      });
+      const flag = (k: string) => {
+        const i = args.indexOf(`--${k}`);
+        return i > 0 ? (args[i + 1] ?? "") : "";
+      };
+      const q = {
+        metadataOnly: args.includes("--metadata-only"),
+        note: flag("note"),
+        replyTo: flag("email"),
+      };
+      const bundle = await s.reportBundle(q);
+      if (!json) {
+        console.log(JSON.stringify(bundle, null, 2));
+        console.log(
+          "\nThat is everything that will be sent (keys, licence, balances, account numbers and your name are removed).",
+        );
+        if (!args.includes("--yes")) {
+          const rl = createInterface({ input: process.stdin, output: process.stdout });
+          const a = (await rl.question("Send it to Savant support? [y/N] ")).trim().toLowerCase();
+          rl.close();
+          if (a !== "y" && a !== "yes") return out("Not sent.", { ok: false, sent: false });
+        }
+      } else if (!args.includes("--yes")) return out("", { ok: true, sent: false, bundle });
+      const r = (await s.report({ ...q, send: true })) as { ok: boolean; message: string; mailto?: string };
+      return out(
+        r.ok ? r.message : `${r.message}${r.mailto ? `\nOpen this to write the email: ${r.mailto}` : ""}`,
+        r,
+      );
+    }
     case "support": {
       // ADR-073: a redacted diagnostics file to send for help (no keys, no secrets)
       const cfg = loadConfig(home);
@@ -678,7 +737,8 @@ async function main(): Promise<void> {
           db.close();
         } else files[f] = readFileSync(join(home, f));
       }
-      const file = opt("out") ?? join(process.cwd(), backupFileName());
+      // BLINDSPOTS §3: not wherever the shell happens to be (a backup once landed inside a git checkout)
+      const file = opt("out") ?? join(defaultBackupDir(), backupFileName());
       writeFileSync(file, makeBackup({ cfg, includeKeys: flag("keys"), passphrase: pass, files }), {
         mode: 0o600,
       });
@@ -771,15 +831,7 @@ async function main(): Promise<void> {
         throw new Error("this deletes every setting, key and journal in the Savant home: add --yes");
       if (await running(home))
         throw new Error("Savant is running: quit the app first (or use Settings → Reset)");
-      const self = process.argv[1] ?? "";
-      const argv = self.endsWith(".mjs")
-        ? [process.execPath, self, "start"]
-        : [process.execPath, "--import", "tsx", join(ROOT, "local", "cli.ts"), "start"];
-      try {
-        uninstall(plan(process.platform, argv, { CORTEX_HOME: home }));
-      } catch {
-        /* no service installed */
-      }
+      removeService(home);
       wipeHome(home);
       return out(`Reset: ${home} deleted.`, { ok: true });
     }
@@ -789,21 +841,24 @@ async function main(): Promise<void> {
     }
     default:
       console.log(
-        "savant setup | doctor | start | demo | link | support | llm list|add|remove|models|prefs | backup | restore | keychain | reset | service install|uninstall|print | kill | rearm | keys   (--json for machine output)",
+        "savant setup | doctor | start | demo | link | report [--metadata-only] [--note …] [--email …] [--yes] | support | llm list|add|remove|models|prefs | backup | restore | keychain | license install | reset | service install|uninstall|print | kill | rearm | keys | hub | memory | deploy | runner   (--json for machine output)",
       );
   }
 }
 
-/** Delete the Savant home and its keychain item (reset). Refuses anything that isn't a Savant home. */
-function wipeHome(home: string): void {
-  if (!existsSync(configPath(home)) && !existsSync(join(home, "hot.sqlite")))
-    throw new Error(`${home} doesn't look like a Savant home`);
+/** Remove the background service for this home, if one is installed (reset). */
+function removeService(home: string, fileFirst = false): void {
+  const self = process.argv[1] ?? "";
+  const argv = self.endsWith(".mjs")
+    ? [process.execPath, self, "start"]
+    : [process.execPath, "--import", "tsx", join(ROOT, "local", "cli.ts"), "start"];
   try {
-    secretBackend(home).del(accountFor(home));
+    const p = plan(process.platform, argv, { CORTEX_HOME: home });
+    if (fileFirst && p.file) rmSync(p.file, { force: true });
+    if (!p.file || existsSync(p.file) || fileFirst) uninstall(p);
   } catch {
-    /* no keychain item */
+    /* no service installed */
   }
-  rmSync(home, { recursive: true, force: true });
 }
 
 async function running(home: string): Promise<boolean> {

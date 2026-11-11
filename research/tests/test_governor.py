@@ -187,3 +187,18 @@ def test_round3_metrics():
     cost = M.scar_veto_cost([{"id": 1, "stage": "SCAR", "reason_codes": '["SCAR-002: cool down"]'}],
                             [{"rejection_id": 1, "horizon": "72h", "outcome_r": 1.2}])
     assert cost == {"SCAR-002": {"n": 1, "avg_r": 1.2}}
+
+
+def test_a_recent_paper_red_trip_fails_the_live_gate():
+    """SAV-ENG-012 (CLAUDE.md §2 rule 5): an automatic PAPER RED unlock counts against LIVE graduation."""
+    day = 86_400_000
+    now = 40 * day
+    base = [{"kind": "BOOT", "ts": 0, "account": "PAPER", "payload_json": "{}"}]
+    red = lambda ts: {"kind": "RED_LOCK", "ts": ts, "account": "PAPER", "payload_json": "{}"}  # noqa: E731
+    row = lambda j: {g["criterion"]: g for g in gate_status(j, [], [], None, 0, now)}["(b) no PAPER RED trip in the last 30 days"]  # noqa: E731
+    assert row(base)["status"] == "PASS"
+    assert row(base + [red(now - 5 * day)])["status"] == "FAIL"
+    assert row(base + [red(now - 35 * day)])["status"] == "PASS"  # older than the window: history, not a block
+    live_red = {"kind": "RED_LOCK", "ts": now - day, "account": "LIVE", "payload_json": "{}"}
+    assert row(base + [live_red])["status"] == "PASS"  # LIVE never self-unlocks; this row is about PAPER
+

@@ -11,9 +11,11 @@ pnpm landing:dev       # http://localhost:5175 (the demo iframe needs a build: u
 pnpm landing:build     # landing-dist/ + the demo cockpit in landing-dist/demo/ (scripts/build-landing.ts)
 pnpm landing:preview   # http://localhost:5176 — serves landing-dist/ (launch.json profile "landing")
 ```
-Deployed to https://getsavant.pro on Vercel with `pnpm deploy:landing` (ADR-090; project `savant`). `landing/vercel.json`
-travels into `landing-dist/` and carries the security headers, the `/download/*` redirect and the `/updates/*` rewrite to the savant-downloads Worker
-(ADR-094). The demo
+Deployed to https://getsavant.pro on Cloudflare Workers static assets with `pnpm deploy:site` (ADR-121; Worker
+`savant-site` in `workers/site/`). The Worker keeps what `landing/vercel.json` did on Vercel: security headers, www → apex,
+the `/download/*` and `/buy` redirects, and the `/api`, `/hub`, `/updates` and `/downloads.json` proxies (service
+bindings), plus a cookieless buyer-journey counter. The old Vercel project stays as the rollback. Performance numbers
+ship only with the results switch on (default; `SAVANT_RESULTS=off` removes them, `docs/RESULTS_POLICY.md`). The demo
 cockpit lives at `/demo/`, the post-purchase page at `/welcome/`, the legal set at `/legal/`, the community at
 `/community/` (reads the hub through the `/hub/*` rewrite, ADR-095).
 
@@ -37,8 +39,10 @@ cockpit lives at `/demo/`, the post-purchase page at `/welcome/`, the legal set 
   Whop checkout URL arrives, paste it there, rebuild, and check whether Whop's embed (if used instead of a link) needs
   CSP changes in `csp()` (`frame-src`/`script-src` for whop.com) — a plain link needs none.
 - **Any account size.** $54 is the reference account ("Why 54?"), never the product's limit. The sizer's account
-  switch runs $10…$1B through `rungForEquity()`; a $10 crypto account honestly can't trade (the broker's $10 crypto
-  minimum vs a 35% position cap) while $10 in stocks can — keep that honesty.
+  switch runs $10…$1B through `rungForEquity()`. Crypto needs at least `%%CRYPTO_MIN%%` (ADR-112, from the doctrine);
+  below it the account trades stocks only, from $1 — say so wherever account size comes up.
+- **Names (ADR-120).** Savant is the product, made by EdenCORP. Hallmarks (Keel, Assize, Bulwark, Ironbook, …) are
+  badges with a plain subline on first sight; grammar rules in `docs/HALLMARKS.md`.
 
 ## Rules for editing
 - **Never type an engine number by hand.** Add a token in `vite.config.ts` → `tokens()` and use `%%TOKEN%%` in
@@ -69,5 +73,5 @@ cockpit lives at `/demo/`, the post-purchase page at `/welcome/`, the legal set 
 - [x] Any-account-size message; sizer account/market switches; rung ladder from config
 - [x] GitHub/release links removed; checkout placeholder (`landing/checkout.ts`)
 - [x] Whop checkout and pricing (prices from `landing/checkout.ts`), sign-in link to Whop orders, legal footer
-- [x] getsavant.pro on Vercel; Open Graph image; sitemap; 404; welcome page
+- [x] getsavant.pro (Cloudflare since ADR-121); Open Graph image; sitemap; 404; welcome page; contact page (ADR-122)
 - [ ] Later: re-take `cockpit.webp` when the cockpit changes; consider a recorded hearing replay once real transcripts exist

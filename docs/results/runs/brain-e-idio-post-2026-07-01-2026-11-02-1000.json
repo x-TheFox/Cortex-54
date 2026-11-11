@@ -1,0 +1,1579 @@
+{
+ "variant": "e-idio-post",
+ "arena": "all",
+ "earnings": "idio",
+ "from": "2026-07-01",
+ "to": "2026-11-02",
+ "equity0": 1000,
+ "end": 1104.63,
+ "cagr": 0.34059616329098685,
+ "maxDrawdown": 0.030206102901653913,
+ "worstDay": -0.013956522127610227,
+ "cvar95": -0.009281570306540254,
+ "sharpe": 3.436461149087724,
+ "dailyMean": 0.0008129423437750221,
+ "dailySd": 0.004519545252066889,
+ "days": 124,
+ "diag": {
+  "kinds": {
+   "BOOT": 1,
+   "DAY_ROLL": 125,
+   "ACTIVITY_BASELINE": 1,
+   "CONTRACT": 290,
+   "ENTRY_FACTS": 259,
+   "ORDER": 609,
+   "PROTECTION": 89,
+   "FILL": 162,
+   "REJECT": 152,
+   "BOOK_REVIEW": 18,
+   "EXIT_START": 62,
+   "EXCURSIONS": 79,
+   "EXIT": 79,
+   "STOP_MOVE": 43,
+   "HARVEST_TRAIL": 7,
+   "BAD_PRINT": 4,
+   "ALERT": 4,
+   "BREAKER": 2,
+   "RED_LOCK": 2,
+   "MODE": 2,
+   "FLATTEN": 2,
+   "UNLOCK": 2
+  },
+  "rejects": {
+   "C:REJECT:VALIDATOR:max positions (#) reached": 45,
+   "S:REJECT:VALIDATOR:max positions (#) reached": 29,
+   "S:REJECT:VALIDATOR:symbol already held or pending": 28,
+   "C:REJECT:VALIDATOR:symbol already held or pending": 20,
+   "S:REJECT:VALIDATOR:earnings on #-#-# (inside the # h blackout)": 9,
+   "S:REJECT:VALIDATOR:correlated with QQQ (ρ=# > #)": 8,
+   "S:REJECT:VALIDATOR:correlated with SPY (ρ=# > #)": 6,
+   "S:REJECT:VALIDATOR:account mode REDUCE_ONLY": 6,
+   "S:REJECT:VALIDATOR:breaker RED forbids entries": 6,
+   "C:REJECT:VALIDATOR:correlated with LINK/USD (ρ=# > #)": 4,
+   "C:REJECT:VALIDATOR:size $# below the $# venue minimum (needs #× the risk size; ": 3,
+   "S:REJECT:VALIDATOR:size $# below the $# venue minimum (binding: cash; no room u": 3,
+   "C:REJECT:VALIDATOR:account mode REDUCE_ONLY": 2,
+   "C:REJECT:VALIDATOR:breaker RED forbids entries": 2,
+   "S:REJECT:VALIDATOR:correlated with DIA (ρ=# > #)": 2,
+   "C:REJECT:VALIDATOR:size $# below the $# venue minimum (binding: cash; needs #× ": 1,
+   "C:REJECT:VALIDATOR:correlated with ETH/USD (ρ=# > #)": 1,
+   "C:REJECT:VALIDATOR:correlated with XRP/USD (ρ=# > #)": 1
+  },
+  "riskUsedMean": null,
+  "riskUsedN": 0,
+  "protection": [
+   {
+    "day": "2026-07-01",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-02",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-04",
+    "passed": 0,
+    "taken": 4,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-08",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-09",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-10",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-11",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-14",
+    "passed": 1,
+    "taken": 0,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.3402777777777754
+   },
+   {
+    "day": "2026-07-15",
+    "passed": 2,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-16",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-17",
+    "passed": 2,
+    "taken": 2,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.32333421821077785
+   },
+   {
+    "day": "2026-07-18",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 2,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 2,
+    "net_r": -0.8109234548242471
+   },
+   {
+    "day": "2026-07-20",
+    "passed": 1,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-21",
+    "passed": 1,
+    "taken": 2,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.23260869565217035
+   },
+   {
+    "day": "2026-07-22",
+    "passed": 0,
+    "taken": 0,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.3145161290322589
+   },
+   {
+    "day": "2026-07-23",
+    "passed": 1,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-24",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 1,
+    "net_r": -0.16481518379415183
+   },
+   {
+    "day": "2026-07-26",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-27",
+    "passed": 4,
+    "taken": 0,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-07-28",
+    "passed": 2,
+    "taken": 2,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.17460317460317776
+   },
+   {
+    "day": "2026-07-29",
+    "passed": 2,
+    "taken": 1,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.5532286212914485
+   },
+   {
+    "day": "2026-07-30",
+    "passed": 0,
+    "taken": 0,
+    "resolved": 4,
+    "stops": 0,
+    "targets": 3,
+    "timeouts": 1,
+    "net_r": 0.4155950330724598
+   },
+   {
+    "day": "2026-07-31",
+    "passed": 1,
+    "taken": 1,
+    "resolved": 2,
+    "stops": 0,
+    "targets": 2,
+    "timeouts": 0,
+    "net_r": 0.6993424782920908
+   },
+   {
+    "day": "2026-08-03",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.5210420841683355
+   },
+   {
+    "day": "2026-08-04",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-08-06",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-08-07",
+    "passed": 0,
+    "taken": 0,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 1,
+    "net_r": 0.3494221958456971
+   },
+   {
+    "day": "2026-08-11",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-08-12",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-08-13",
+    "passed": 0,
+    "taken": 3,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-08-14",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-08-17",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-08-18",
+    "passed": 5,
+    "taken": 2,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.2156862745098051
+   },
+   {
+    "day": "2026-08-19",
+    "passed": 8,
+    "taken": 2,
+    "resolved": 4,
+    "stops": 0,
+    "targets": 4,
+    "timeouts": 0,
+    "net_r": 4.280970385201231
+   },
+   {
+    "day": "2026-08-20",
+    "passed": 11,
+    "taken": 2,
+    "resolved": 3,
+    "stops": 0,
+    "targets": 3,
+    "timeouts": 0,
+    "net_r": 3.6544099975967375
+   },
+   {
+    "day": "2026-08-21",
+    "passed": 11,
+    "taken": 3,
+    "resolved": 10,
+    "stops": 0,
+    "targets": 10,
+    "timeouts": 0,
+    "net_r": 12.156168849444839
+   },
+   {
+    "day": "2026-08-22",
+    "passed": 7,
+    "taken": 3,
+    "resolved": 6,
+    "stops": 2,
+    "targets": 4,
+    "timeouts": 0,
+    "net_r": 3.531660307911336
+   },
+   {
+    "day": "2026-08-23",
+    "passed": 2,
+    "taken": 0,
+    "resolved": 4,
+    "stops": 3,
+    "targets": 0,
+    "timeouts": 1,
+    "net_r": -2.3572031168831153
+   },
+   {
+    "day": "2026-08-24",
+    "passed": 1,
+    "taken": 1,
+    "resolved": 5,
+    "stops": 0,
+    "targets": 3,
+    "timeouts": 2,
+    "net_r": 1.3072579317692286
+   },
+   {
+    "day": "2026-08-25",
+    "passed": 1,
+    "taken": 1,
+    "resolved": 5,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 4,
+    "net_r": -0.6495568907600999
+   },
+   {
+    "day": "2026-08-26",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 3,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 3,
+    "net_r": -1.8204224599203112
+   },
+   {
+    "day": "2026-08-27",
+    "passed": 0,
+    "taken": 3,
+    "resolved": 4,
+    "stops": 0,
+    "targets": 3,
+    "timeouts": 1,
+    "net_r": 0.6961454319029662
+   },
+   {
+    "day": "2026-08-28",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 1,
+    "net_r": -0.20368087357638523
+   },
+   {
+    "day": "2026-08-31",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-01",
+    "passed": 0,
+    "taken": 3,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-02",
+    "passed": 1,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-03",
+    "passed": 1,
+    "taken": 1,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.2003634711494813
+   },
+   {
+    "day": "2026-09-05",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-06",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 1,
+    "net_r": -0.4502944597622796
+   },
+   {
+    "day": "2026-09-07",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-09",
+    "passed": 1,
+    "taken": 4,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-10",
+    "passed": 2,
+    "taken": 4,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.30203045685279506
+   },
+   {
+    "day": "2026-09-11",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 2,
+    "stops": 0,
+    "targets": 2,
+    "timeouts": 0,
+    "net_r": 0.3994780054382696
+   },
+   {
+    "day": "2026-09-14",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-15",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-16",
+    "passed": 2,
+    "taken": 3,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-17",
+    "passed": 0,
+    "taken": 0,
+    "resolved": 2,
+    "stops": 0,
+    "targets": 2,
+    "timeouts": 0,
+    "net_r": 0.6312150678470527
+   },
+   {
+    "day": "2026-09-18",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-19",
+    "passed": 0,
+    "taken": 3,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-20",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-21",
+    "passed": 7,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-22",
+    "passed": 3,
+    "taken": 2,
+    "resolved": 2,
+    "stops": 0,
+    "targets": 2,
+    "timeouts": 0,
+    "net_r": 1.6745610729014442
+   },
+   {
+    "day": "2026-09-23",
+    "passed": 3,
+    "taken": 1,
+    "resolved": 1,
+    "stops": 1,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": -1
+   },
+   {
+    "day": "2026-09-24",
+    "passed": 0,
+    "taken": 3,
+    "resolved": 6,
+    "stops": 0,
+    "targets": 3,
+    "timeouts": 3,
+    "net_r": 2.612114460968003
+   },
+   {
+    "day": "2026-09-25",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 1,
+    "net_r": 0.07597332421340705
+   },
+   {
+    "day": "2026-09-26",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 2,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 2,
+    "net_r": -0.4707497007434347
+   },
+   {
+    "day": "2026-09-27",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-28",
+    "passed": 1,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-09-29",
+    "passed": 2,
+    "taken": 0,
+    "resolved": 2,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 1,
+    "net_r": -0.15411725503258197
+   },
+   {
+    "day": "2026-09-30",
+    "passed": 1,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-10-01",
+    "passed": 1,
+    "taken": 3,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.14218958611481927
+   },
+   {
+    "day": "2026-10-02",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 3,
+    "stops": 0,
+    "targets": 2,
+    "timeouts": 1,
+    "net_r": -0.11395610296767794
+   },
+   {
+    "day": "2026-10-05",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-10-07",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-10-08",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-10-09",
+    "passed": 0,
+    "taken": 3,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-10-12",
+    "passed": 0,
+    "taken": 2,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-10-13",
+    "passed": 0,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-10-14",
+    "passed": 1,
+    "taken": 1,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-10-15",
+    "passed": 6,
+    "taken": 0,
+    "resolved": 3,
+    "stops": 0,
+    "targets": 3,
+    "timeouts": 0,
+    "net_r": 0.7333678719177517
+   },
+   {
+    "day": "2026-10-16",
+    "passed": 3,
+    "taken": 3,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-10-19",
+    "passed": 1,
+    "taken": 0,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.33288770053475214
+   },
+   {
+    "day": "2026-10-20",
+    "passed": 1,
+    "taken": 0,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   },
+   {
+    "day": "2026-10-21",
+    "passed": 1,
+    "taken": 1,
+    "resolved": 4,
+    "stops": 0,
+    "targets": 3,
+    "timeouts": 1,
+    "net_r": 0.8490698975246622
+   },
+   {
+    "day": "2026-10-22",
+    "passed": 1,
+    "taken": 2,
+    "resolved": 4,
+    "stops": 2,
+    "targets": 0,
+    "timeouts": 2,
+    "net_r": -2.6515005076408187
+   },
+   {
+    "day": "2026-10-23",
+    "passed": 0,
+    "taken": 3,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 1,
+    "net_r": -0.7076536433540825
+   },
+   {
+    "day": "2026-10-27",
+    "passed": 0,
+    "taken": 0,
+    "resolved": 1,
+    "stops": 1,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": -1
+   },
+   {
+    "day": "2026-10-29",
+    "passed": 1,
+    "taken": 0,
+    "resolved": 1,
+    "stops": 0,
+    "targets": 1,
+    "timeouts": 0,
+    "net_r": 0.28708971553610235
+   },
+   {
+    "day": "2026-10-30",
+    "passed": 1,
+    "taken": 4,
+    "resolved": 0,
+    "stops": 0,
+    "targets": 0,
+    "timeouts": 0,
+    "net_r": 0
+   }
+  ],
+  "routing": {
+   "avgDeployedCrypto": 0.047015860276971584,
+   "avgDeployedStocks": 0.19603110275871494,
+   "noStockShare": 0.3050050386294928,
+   "noStockShareInSession": 0.2956810631229236,
+   "cashStarvedShare": 0,
+   "entries": {
+    "CRYPTO": {
+     "n": 41,
+     "capBound": 0
+    },
+    "EQUITIES": {
+     "n": 42,
+     "capBound": 10
+    }
+   }
+  }
+ },
+ "sets": {},
+ "tilt": null,
+ "beyondConstitution": null,
+ "exits": 79,
+ "byReason": {
+  "TIME_STOP": 32,
+  "TARGET": 25,
+  "STOP_BROKER": 18,
+  "EARNINGS_DERISK": 3,
+  "FLATTEN: RED breaker": 1
+ },
+ "wins": 50,
+ "maxPositions": 4,
+ "pulses": 2977,
+ "violations": [],
+ "violationCount": 0,
+ "chain": {
+  "ok": true,
+  "rows": 1994
+ },
+ "seconds": 338,
+ "status": {
+  "account": "PAPER",
+  "configured": true,
+  "equityUsd": 1104.63,
+  "brokerEquityUsd": 1130.61,
+  "modeledCostUsd": 25.98,
+  "hwmUsd": 1108.47,
+  "startUsd": 1000,
+  "rung": "R3",
+  "autonomyStop": 2,
+  "breaker": "GREEN",
+  "locked": false,
+  "mode": "NORMAL",
+  "modeReason": null,
+  "reconciledAt": 1793577600000,
+  "lastError": null,
+  "ordersToday": 0,
+  "positions": [
+   {
+    "symbol": "MSFT",
+    "qty": "0.378",
+    "avgEntry": "520.2790349999999",
+    "stop": "502.01",
+    "target": "532.12",
+    "state": "OPEN",
+    "brokerStop": true
+   },
+   {
+    "symbol": "NVDA",
+    "qty": "0.766",
+    "avgEntry": "205.03094799000002",
+    "stop": "197.45",
+    "target": "212.65",
+    "state": "EXITING",
+    "brokerStop": false
+   },
+   {
+    "symbol": "DIA",
+    "qty": "0.637",
+    "avgEntry": "515.1130019999999",
+    "stop": "508.75",
+    "target": "521.95",
+    "state": "OPEN",
+    "brokerStop": true
+   },
+   {
+    "symbol": "SPY",
+    "qty": "0.437",
+    "avgEntry": "750.510072",
+    "stop": "742.05",
+    "target": "765.81",
+    "state": "OPEN",
+    "brokerStop": true
+   }
+  ],
+  "openOrders": [
+   {
+    "coid": "c54-P-2e0e2c10-S-1",
+    "role": "STOP",
+    "symbol": "MSFT",
+    "side": "sell",
+    "qty": "0.378",
+    "state": "new"
+   },
+   {
+    "coid": "c54-P-bb6521d1-S-1",
+    "role": "STOP",
+    "symbol": "DIA",
+    "side": "sell",
+    "qty": "0.637",
+    "state": "new"
+   },
+   {
+    "coid": "c54-P-9fe08b81-S-1",
+    "role": "STOP",
+    "symbol": "SPY",
+    "side": "sell",
+    "qty": "0.437",
+    "state": "new"
+   }
+  ]
+ },
+ "curve": [
+  {
+   "t": 1782864000000,
+   "eq": 1000
+  },
+  {
+   "t": 1782950400000,
+   "eq": 1000
+  },
+  {
+   "t": 1783036800000,
+   "eq": 1000
+  },
+  {
+   "t": 1783123200000,
+   "eq": 1000
+  },
+  {
+   "t": 1783209600000,
+   "eq": 999.34
+  },
+  {
+   "t": 1783296000000,
+   "eq": 1000.66
+  },
+  {
+   "t": 1783382400000,
+   "eq": 1000.45
+  },
+  {
+   "t": 1783468800000,
+   "eq": 998.09
+  },
+  {
+   "t": 1783555200000,
+   "eq": 997.96
+  },
+  {
+   "t": 1783641600000,
+   "eq": 1005.5
+  },
+  {
+   "t": 1783728000000,
+   "eq": 1006.08
+  },
+  {
+   "t": 1783814400000,
+   "eq": 1003.72
+  },
+  {
+   "t": 1783900800000,
+   "eq": 1001.37
+  },
+  {
+   "t": 1783987200000,
+   "eq": 997.44
+  },
+  {
+   "t": 1784073600000,
+   "eq": 1004.41
+  },
+  {
+   "t": 1784160000000,
+   "eq": 1009.41
+  },
+  {
+   "t": 1784246400000,
+   "eq": 1000.97
+  },
+  {
+   "t": 1784332800000,
+   "eq": 1002.29
+  },
+  {
+   "t": 1784419200000,
+   "eq": 1003.75
+  },
+  {
+   "t": 1784505600000,
+   "eq": 1003.87
+  },
+  {
+   "t": 1784592000000,
+   "eq": 1004.82
+  },
+  {
+   "t": 1784678400000,
+   "eq": 1004.8
+  },
+  {
+   "t": 1784764800000,
+   "eq": 1004.53
+  },
+  {
+   "t": 1784851200000,
+   "eq": 1003.07
+  },
+  {
+   "t": 1784937600000,
+   "eq": 1007.31
+  },
+  {
+   "t": 1785024000000,
+   "eq": 1007.31
+  },
+  {
+   "t": 1785110400000,
+   "eq": 1007.08
+  },
+  {
+   "t": 1785196800000,
+   "eq": 1001.21
+  },
+  {
+   "t": 1785283200000,
+   "eq": 1003.55
+  },
+  {
+   "t": 1785369600000,
+   "eq": 997.03
+  },
+  {
+   "t": 1785456000000,
+   "eq": 1006.02
+  },
+  {
+   "t": 1785542400000,
+   "eq": 1007.75
+  },
+  {
+   "t": 1785628800000,
+   "eq": 1003.92
+  },
+  {
+   "t": 1785715200000,
+   "eq": 1003.92
+  },
+  {
+   "t": 1785801600000,
+   "eq": 1002.28
+  },
+  {
+   "t": 1785888000000,
+   "eq": 1008.43
+  },
+  {
+   "t": 1785974400000,
+   "eq": 1006.57
+  },
+  {
+   "t": 1786060800000,
+   "eq": 1010.6
+  },
+  {
+   "t": 1786147200000,
+   "eq": 1009.04
+  },
+  {
+   "t": 1786233600000,
+   "eq": 1009.04
+  },
+  {
+   "t": 1786320000000,
+   "eq": 1009.04
+  },
+  {
+   "t": 1786406400000,
+   "eq": 1013.55
+  },
+  {
+   "t": 1786492800000,
+   "eq": 1013.56
+  },
+  {
+   "t": 1786579200000,
+   "eq": 1014.15
+  },
+  {
+   "t": 1786665600000,
+   "eq": 1013.25
+  },
+  {
+   "t": 1786752000000,
+   "eq": 1013.8
+  },
+  {
+   "t": 1786838400000,
+   "eq": 1013.8
+  },
+  {
+   "t": 1786924800000,
+   "eq": 1013.8
+  },
+  {
+   "t": 1787011200000,
+   "eq": 1012.87
+  },
+  {
+   "t": 1787097600000,
+   "eq": 1009.68
+  },
+  {
+   "t": 1787184000000,
+   "eq": 1019.73
+  },
+  {
+   "t": 1787270400000,
+   "eq": 1013.22
+  },
+  {
+   "t": 1787356800000,
+   "eq": 1029.6
+  },
+  {
+   "t": 1787443200000,
+   "eq": 1022.74
+  },
+  {
+   "t": 1787529600000,
+   "eq": 1019.35
+  },
+  {
+   "t": 1787616000000,
+   "eq": 1019.22
+  },
+  {
+   "t": 1787702400000,
+   "eq": 1019.22
+  },
+  {
+   "t": 1787788800000,
+   "eq": 1019.41
+  },
+  {
+   "t": 1787875200000,
+   "eq": 1020.16
+  },
+  {
+   "t": 1787961600000,
+   "eq": 1014.59
+  },
+  {
+   "t": 1788048000000,
+   "eq": 1018.03
+  },
+  {
+   "t": 1788134400000,
+   "eq": 1021.65
+  },
+  {
+   "t": 1788220800000,
+   "eq": 1025.88
+  },
+  {
+   "t": 1788307200000,
+   "eq": 1024.57
+  },
+  {
+   "t": 1788393600000,
+   "eq": 1028.23
+  },
+  {
+   "t": 1788480000000,
+   "eq": 1035.21
+  },
+  {
+   "t": 1788566400000,
+   "eq": 1038.29
+  },
+  {
+   "t": 1788652800000,
+   "eq": 1041.13
+  },
+  {
+   "t": 1788739200000,
+   "eq": 1044.75
+  },
+  {
+   "t": 1788825600000,
+   "eq": 1039.61
+  },
+  {
+   "t": 1788912000000,
+   "eq": 1048.01
+  },
+  {
+   "t": 1788998400000,
+   "eq": 1045.1
+  },
+  {
+   "t": 1789084800000,
+   "eq": 1046.99
+  },
+  {
+   "t": 1789171200000,
+   "eq": 1051.73
+  },
+  {
+   "t": 1789257600000,
+   "eq": 1051.73
+  },
+  {
+   "t": 1789344000000,
+   "eq": 1051.73
+  },
+  {
+   "t": 1789430400000,
+   "eq": 1055.32
+  },
+  {
+   "t": 1789516800000,
+   "eq": 1052.28
+  },
+  {
+   "t": 1789603200000,
+   "eq": 1059.44
+  },
+  {
+   "t": 1789689600000,
+   "eq": 1065.66
+  },
+  {
+   "t": 1789776000000,
+   "eq": 1064.88
+  },
+  {
+   "t": 1789862400000,
+   "eq": 1075.76
+  },
+  {
+   "t": 1789948800000,
+   "eq": 1084.47
+  },
+  {
+   "t": 1790035200000,
+   "eq": 1100.07
+  },
+  {
+   "t": 1790121600000,
+   "eq": 1110.19
+  },
+  {
+   "t": 1790208000000,
+   "eq": 1103.09
+  },
+  {
+   "t": 1790294400000,
+   "eq": 1113.58
+  },
+  {
+   "t": 1790380800000,
+   "eq": 1118.94
+  },
+  {
+   "t": 1790467200000,
+   "eq": 1118.23
+  },
+  {
+   "t": 1790553600000,
+   "eq": 1116.74
+  },
+  {
+   "t": 1790640000000,
+   "eq": 1111.69
+  },
+  {
+   "t": 1790726400000,
+   "eq": 1113.54
+  },
+  {
+   "t": 1790812800000,
+   "eq": 1114.72
+  },
+  {
+   "t": 1790899200000,
+   "eq": 1125.26
+  },
+  {
+   "t": 1790985600000,
+   "eq": 1128.51
+  },
+  {
+   "t": 1791072000000,
+   "eq": 1129.13
+  },
+  {
+   "t": 1791158400000,
+   "eq": 1128.37
+  },
+  {
+   "t": 1791244800000,
+   "eq": 1129.63
+  },
+  {
+   "t": 1791331200000,
+   "eq": 1129
+  },
+  {
+   "t": 1791417600000,
+   "eq": 1128.81
+  },
+  {
+   "t": 1791504000000,
+   "eq": 1129.85
+  },
+  {
+   "t": 1791590400000,
+   "eq": 1129.85
+  },
+  {
+   "t": 1791676800000,
+   "eq": 1129.85
+  },
+  {
+   "t": 1791763200000,
+   "eq": 1129.85
+  },
+  {
+   "t": 1791849600000,
+   "eq": 1129.16
+  },
+  {
+   "t": 1791936000000,
+   "eq": 1134.87
+  },
+  {
+   "t": 1792022400000,
+   "eq": 1119.19
+  },
+  {
+   "t": 1792108800000,
+   "eq": 1103.57
+  },
+  {
+   "t": 1792195200000,
+   "eq": 1100.59
+  },
+  {
+   "t": 1792281600000,
+   "eq": 1100.59
+  },
+  {
+   "t": 1792368000000,
+   "eq": 1100.59
+  },
+  {
+   "t": 1792454400000,
+   "eq": 1104.01
+  },
+  {
+   "t": 1792540800000,
+   "eq": 1103.72
+  },
+  {
+   "t": 1792627200000,
+   "eq": 1106.74
+  },
+  {
+   "t": 1792713600000,
+   "eq": 1101.95
+  },
+  {
+   "t": 1792800000000,
+   "eq": 1105.87
+  },
+  {
+   "t": 1792886400000,
+   "eq": 1105.87
+  },
+  {
+   "t": 1792972800000,
+   "eq": 1105.87
+  },
+  {
+   "t": 1793059200000,
+   "eq": 1104.6
+  },
+  {
+   "t": 1793145600000,
+   "eq": 1102.82
+  },
+  {
+   "t": 1793232000000,
+   "eq": 1101.56
+  },
+  {
+   "t": 1793318400000,
+   "eq": 1103.52
+  },
+  {
+   "t": 1793404800000,
+   "eq": 1104.63
+  },
+  {
+   "t": 1793491200000,
+   "eq": 1104.63
+  },
+  {
+   "t": 1793577600000,
+   "eq": 1104.63
+  }
+ ]
+}

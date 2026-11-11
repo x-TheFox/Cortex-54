@@ -33,7 +33,8 @@ export class InboxNotifier implements Notifier {
         console.error(`[inbox] ${String(e).slice(0, 200)}`); // the feed must never break trading
       }
     }
-    return this.inner.post(channel, msg);
+    const { app: _app, ...forDiscord } = msg; // the cockpit's own fields never reach Discord
+    return this.inner.post(channel, forDiscord);
   }
 
   edit(channel: ChannelKey, messageId: string, msg: DiscordMessage): Promise<boolean> {

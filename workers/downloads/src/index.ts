@@ -5,6 +5,7 @@
  *   GET /download/v<version>/<file>   one exact file of one release (the in-app updater uses these)
  *   GET /updates/latest.json          the updater manifest of the latest release
  *   GET /info                         {version, published_at, files} for the website (sizes, version label)
+ *   GET /notes/v<version>             the release notes of that version (ADR-123: the app's "updated" card links here)
  *
  * The files are stored as release assets of a public, binary-only repository (RELEASES_REPO): free, with no bandwidth
  * cap. People never see that host: the bytes are streamed through this Worker under the product's own name, and the
@@ -272,14 +273,29 @@ export async function handle(req: Request, env: Env, f: Fetch = (u, i) => fetch(
   if (p === "/updates/latest.json") {
     const release = await latest(env, f);
     if (!release) return json({ error: "unavailable" }, 502);
-    const r = await f(assetUrl(env.RELEASES_REPO, release.tag, "latest.json"), {
-      headers: { "user-agent": "savant-downloads" },
-    }).catch(() => null);
-    if (!r?.ok) return json({ error: "no update manifest in the latest release" }, 404);
-    return new Response(await r.text(), {
+    // load report: every request used to fetch the manifest from GitHub. It is fixed per release tag, so keep it at
+    // the edge keyed by the tag (a new release has a new tag, so nothing stale is ever served past the 5-min release TTL)
+    const cache = typeof caches === "undefined" ? null : (caches as unknown as { default: Cache }).default;
+    const key = `https://savant-downloads.cache/manifest/${env.RELEASES_REPO}/${encodeURIComponent(release.tag)}`;
+    const hit = await cache?.match(key).catch(() => undefined);
+    let body = hit ? await hit.text() : null;
+    if (body === null) {
+      const r = await f(assetUrl(env.RELEASES_REPO, release.tag, "latest.json"), {
+        headers: { "user-agent": "savant-downloads" },
+      }).catch(() => null);
+      if (!r?.ok) return json({ error: "no update manifest in the latest release" }, 404);
+      body = await r.text();
+      await cache
+        ?.put(key, new Response(body, { headers: { "cache-control": "public, max-age=86400" } }))
+        .catch(() => undefined);
+    }
+    return new Response(body, {
       headers: { "content-type": "application/json", "cache-control": "public, max-age=300" },
     });
   }
+
+  m = /^\/notes\/v(\d+\.\d+\.\d+[0-9A-Za-z.-]*)$/.exec(p);
+  if (m) return Response.redirect(`https://github.com/${env.RELEASES_REPO}/releases/tag/v${m[1]}`, 302);
 
   if (p === "/info") {
     const release = await latest(env, f);

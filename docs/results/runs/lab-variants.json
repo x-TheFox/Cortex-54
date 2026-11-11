@@ -1,0 +1,31 @@
+{
+ "variants": 800,
+ "round3_note": "+35 (2026-11-04): exits 12, guards 8, combine 7, court 8 (incl. 4 void, rate-limited); +27 growth/tier search and out-of-sample (2026-11-04)",
+ "round4_note": "+38 (2026-11-04): stocks batch a 16, batch b 10, batch c 10 (4 stocks + 6 combined), court Oct 1-15 2; +6 controls (ETF-only and 2018-list, tuning and held-out); +7 routing (base, parity, 4 tilts); +8 slots (H5); +4 tilt reruns; +4 profile checks with stocks; +1 court with failover; +2 court October (shipped, bar 0.65); +2 held-out slot checks",
+ "adr125_log": [
+  "+22 scrapped Fable 5.1 attempt (tag backup/engine-fable51), added before this round (2026-11-10)",
+  "+6 lab-engine base (2026-11-10)",
+  "+8 lab-engine rot (2026-11-10)",
+  "+12 lab-engine pull (2026-11-10)",
+  "+10 lab-engine pullc (2026-11-10)",
+  "+6 lab-engine base (2026-11-10)",
+  "+6 lab-engine combo (2026-11-10)",
+  "+2 accidental held-out runs of the trend core (unsplit shell variable; deleted unread, no result seen) (2026-11-10)",
+  "+4 short tuning-window timing/profiling replays of the shipped engine (2021-01-01\u219202-15, no result used) (2026-11-10)",
+  "+7 lab-engine brk (2026-11-10)",
+  "+15 lab-engine trend2 (2026-11-10)",
+  "+10 lab-engine ladder (2026-11-10)",
+  "+6 lab-engine short (2026-11-10)",
+  "+6 lab-engine short (2026-11-10)",
+  "+6 lab-engine base (2026-11-10)",
+  "+8 lab-engine openrisk (2026-11-10)",
+  "+31 real-Brain replays (2026-11-10): Phase 1 tuning+stress 9 (std/growth x plain,strictA,list2018,raw + aggressive), Phase 1 held-out and post-cutoff 12 (3 profiles x 2 windows x binance/alpaca), trend core 4 (t4, no streak, no streak+ORANGE 0.5, breakout+trend), trend-core scaling 6 (risk, slots, hold limit)",
+  "+17 (2026-11-10): lab open-risk cap 8 (no effect: the trail already uses the entry ATR); replays: Binance vs Alpaca bars on tuning sub-windows 4, slots/risk 4, breakout alone with pause 1 (3 of the earlier hold-limit runs were void: the contract schema caps max_hold_hours at 720)",
+  "+7 lab-engine ideas (2026-11-10)",
+  "+6 lab-engine ideas2 (2026-11-10)",
+  "+20 real-Brain replays of the final candidate (2026-11-10): tuning and stress 8 (3 profiles plain + strictA, Standard list2018 and raw), held-out 6 and post-cutoff 6 (3 profiles x binance/alpaca; the second and last look). Lab screens 'ideas' 7 and 'ideas2' 6 were counted when run.",
+  "+4 real-Brain replays missed in the earlier notes (2026-11-10): hourly stop check + disaster stop on Binance and Alpaca sub-windows and on the full tuning window with close and range ATR",
+  "+5 real-Brain replays (2026-11-10, round 2): drawdown memory on the tuning window, 3 profiles plain + Growth and Aggressive strictA. No held-out or post-cutoff run.",
+  "+4 real-Brain replays (2026-11-10, round 3): third held-out look, authorised by the operator, Standard and Growth with the drawdown memory on Binance and Alpaca bars"
+ ]
+}

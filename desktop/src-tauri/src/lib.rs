@@ -8,6 +8,7 @@
 //! - shows the brain's one-line health problem in the tray (ADR-076).
 //! The shell holds no keys and makes no trading decisions: everything goes through the brain's own CLI and API.
 
+mod licence;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;
@@ -82,15 +83,22 @@ fn paths(app: &tauri::AppHandle) -> Paths {
 /// Protection (ADR-089): the brain bundle must be byte-for-byte the one this shell was built with. A patched copy
 /// (licence check removed, limits loosened) is refused. Empty hash = a dev build without the bundle.
 const CORTEXD_SHA256: &str = env!("CORTEXD_SHA256");
+/// ADR-126: the publisher key compiled into the shell (empty in dev builds).
+const NATIVE_PUBKEY: &str = env!("SAVANT_NATIVE_PUBKEY");
 
 fn integrity_ok(p: &Paths) -> bool {
+    bundle_matches(std::fs::read(&p.cortexd).ok().as_deref(), CORTEXD_SHA256)
+}
+
+/// The bundle's bytes against the hash embedded at build time. Missing file = refused; empty hash = a dev build.
+fn bundle_matches(bytes: Option<&[u8]>, expected: &str) -> bool {
     use sha2::{Digest, Sha256};
-    if CORTEXD_SHA256.is_empty() {
+    if expected.is_empty() {
         return true;
     }
-    match std::fs::read(&p.cortexd) {
-        Ok(b) => Sha256::digest(&b).iter().map(|x| format!("{x:02x}")).collect::<String>() == CORTEXD_SHA256,
-        Err(_) => false,
+    match bytes {
+        Some(b) => Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect::<String>() == expected,
+        None => false,
     }
 }
 
@@ -100,6 +108,9 @@ fn cortex_cmd(p: &Paths, args: &[&str]) -> Command {
     let mut c = Command::new(&p.node);
     if integrity_ok(p) {
         c.arg(&p.cortexd).args(args).env("CORTEX_ROOT", &p.root);
+        // ADR-126: the shell's own verdict on license.json, for the brain to compare with its check
+        let lic = std::fs::read(cortex_home().join("license.json")).ok();
+        c.env("SAVANT_NATIVE_LICENSE", licence::verdict(lic.as_deref(), NATIVE_PUBKEY));
     } else {
         c.args(["-e", "process.exit(3)"]); // never run a modified brain, not even for a tray command
     }
@@ -137,10 +148,25 @@ fn pill_text(port: u16, token: &str) -> (String, Option<String>) {
 /// Installed from an MSIX (ADR-079): Windows owns the files, so the in-app updater must not run (it would install a
 /// second copy beside the package). Updates come as the next MSIX instead.
 fn packaged() -> bool {
-    std::env::current_exe()
-        .map(|p| p.to_string_lossy().to_lowercase().contains("\\windowsapps\\"))
-        .unwrap_or(false)
+    std::env::current_exe().map(|p| packaged_path(&p.to_string_lossy())).unwrap_or(false)
 }
+
+fn packaged_path(exe: &str) -> bool {
+    exe.to_lowercase().contains("\\windowsapps\\")
+}
+
+/// Audit SAV-UPD-001: opened straight from the installer window or Downloads, macOS runs a read-only copy (App
+/// Translocation, or the mounted DMG), so an update can never be written in place.
+fn read_only_copy() -> bool {
+    std::env::current_exe().map(|p| read_only_path(&p.to_string_lossy())).unwrap_or(false)
+}
+
+fn read_only_path(exe: &str) -> bool {
+    exe.contains("/AppTranslocation/") || exe.starts_with("/Volumes/")
+}
+
+/// ADR-077: how often the app looks for a signed update after the check at launch.
+const UPDATE_EVERY: Duration = Duration::from_secs(6 * 3600);
 
 /// The cockpit itself: the app's bundled page and the local brain. Everything else is an outside link.
 fn is_local(u: &Url) -> bool {
@@ -244,7 +270,13 @@ pub fn run() {
             let update = MenuItem::with_id(
                 app,
                 "update",
-                if packaged() { "Updates: install the next MSIX" } else { "Up to date" },
+                if packaged() {
+                    "Updates: install the next MSIX"
+                } else if read_only_copy() {
+                    "Move Savant to Applications to get updates"
+                } else {
+                    "Up to date"
+                },
                 false,
                 None::<&str>,
             )?;
@@ -262,6 +294,7 @@ pub fn run() {
                     &quit,
                 ],
             )?;
+            let update_click = update.clone();
             let tray = TrayIconBuilder::with_id("pill")
                 .icon(app.default_window_icon().cloned().expect("app icon"))
                 .tooltip("Savant · starting")
@@ -285,7 +318,10 @@ pub fn run() {
                             // signed update (minisign key in tauri.conf.json); the brain stops with the app and the
                             // new version starts it again
                             let app = app.clone();
+                            let item = update_click.clone();
                             tauri::async_runtime::spawn(async move {
+                                let _ = item.set_text("Installing update…");
+                                let _ = item.set_enabled(false);
                                 if let Ok(Some(u)) = match app.updater() {
                                     Ok(up) => up.check().await,
                                     Err(e) => Err(e),
@@ -294,6 +330,8 @@ pub fn run() {
                                         app.restart();
                                     }
                                 }
+                                // audit SAV-UPD-001: never fail silently; the download page always has the newest app
+                                let _ = item.set_text("Update failed: get it from getsavant.pro/download");
                             });
                         }
                         "quit" => app.exit(0),
@@ -306,7 +344,7 @@ pub fn run() {
             let up_handle = app.handle().clone();
             let up_item = update.clone();
             tauri::async_runtime::spawn(async move {
-                if packaged() {
+                if packaged() || read_only_copy() {
                     return;
                 }
                 loop {
@@ -316,7 +354,7 @@ pub fn run() {
                             let _ = up_item.set_enabled(true);
                         }
                     }
-                    tokio_sleep(Duration::from_secs(6 * 3600)).await;
+                    tokio_sleep(UPDATE_EVERY).await;
                 }
             });
 
@@ -367,8 +405,41 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::is_local;
+    use super::{bundle_matches, is_local, packaged_path, read_only_path, UPDATE_EVERY};
+    use std::time::Duration;
     use tauri::Url;
+
+    #[test]
+    fn a_modified_brain_bundle_is_refused() {
+        let real = sha(b"savant");
+        assert!(bundle_matches(Some(b"savant"), &real));
+        assert!(!bundle_matches(Some(b"savant // licence check removed"), &real));
+        assert!(!bundle_matches(None, &real), "a missing bundle is refused");
+        assert!(bundle_matches(Some(b"anything"), ""), "a dev build without the bundle skips the check");
+    }
+
+    fn sha(b: &[u8]) -> String {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
+    }
+
+    #[test]
+    fn msix_install_turns_the_in_app_updater_off() {
+        assert!(packaged_path(r"C:\Program Files\WindowsApps\EdenCORP.Savant_1.0.0_x64\Savant.exe"));
+        assert!(!packaged_path(r"C:\Users\me\AppData\Local\Savant\Savant.exe"));
+    }
+
+    #[test]
+    fn a_read_only_mac_copy_is_detected() {
+        assert!(read_only_path("/private/var/folders/x/AppTranslocation/ABC/d/Savant.app/Contents/MacOS/savant"));
+        assert!(read_only_path("/Volumes/Savant/Savant.app/Contents/MacOS/savant"));
+        assert!(!read_only_path("/Applications/Savant.app/Contents/MacOS/savant"));
+    }
+
+    #[test]
+    fn updates_are_checked_every_six_hours() {
+        assert_eq!(UPDATE_EVERY, Duration::from_secs(21_600));
+    }
 
     #[test]
     fn outside_links_leave_the_app() {

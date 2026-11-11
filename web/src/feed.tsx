@@ -87,7 +87,7 @@ function Card({ e }: { e: Embed }) {
   );
 }
 
-export function FeedPage({ now }: { now: number }) {
+export function FeedPage({ now, openEngine }: { now: number; openEngine?: () => void }) {
   const [ch, setCh] = useState("");
   const [older, setOlder] = useState<FeedItem[]>([]);
   const [more, setMore] = useState(true);
@@ -145,6 +145,12 @@ export function FeedPage({ now }: { now: number }) {
                   {ago(it.ts, now)}
                 </time>
               </div>
+              {it.msg.app?.hallmark && (
+                <header className="hallmark-head small">
+                  <p className="hallmark">{it.msg.app.hallmark}</p>
+                  {it.msg.app.subline && <p className="hallmark-sub">{it.msg.app.subline}</p>}
+                </header>
+              )}
               {it.msg.content && (
                 <div className="feed-text">
                   <Md text={it.msg.content} />
@@ -154,6 +160,11 @@ export function FeedPage({ now }: { now: number }) {
                 // biome-ignore lint/suspicious/noArrayIndexKey: a message's embeds never reorder
                 <Card key={`${it.id}-${i}`} e={e} />
               ))}
+              {it.msg.app?.open === "engine-card" && openEngine && (
+                <button type="button" className="chip" onClick={openEngine} aria-haspopup="dialog">
+                  {(it.msg.app.openLabel ?? "The engine card").toUpperCase()}
+                </button>
+              )}
             </li>
           ))}
         </ol>

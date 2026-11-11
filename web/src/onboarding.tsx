@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { type SettingsView, type StatusView, useResource } from "./api.ts";
+import { useFocusTrap } from "./dialog.tsx";
+import { EngineCard } from "./engine.tsx";
 import {
   AlertsSection,
   ClefSection,
@@ -15,12 +17,14 @@ import {
  * can be left and resumed. (The paste-into-an-agent path was removed from the app by the operator, ADR-083; the
  * `cortex` CLI and docs/SETUP_WITH_AN_AGENT.md still work for people who want it.)
  */
-const STEPS = ["Account", "Licence", "AI models", "Cloudflare AI", "Alerts", "Done"] as const;
+const STEPS = ["Account", "Licence", "AI models", "Cloudflare AI", "Alerts", "Engine", "Done"] as const;
 
 export function Onboarding({ s, reload, close }: { s: SettingsView; reload: () => void; close: () => void }) {
   const [path, setPath] = useState<"choose" | "wizard">("choose");
   const [step, setStep] = useState(0);
   const { save, saving } = useSaver(reload);
+  const card = useRef<HTMLDivElement>(null);
+  useFocusTrap(card, true);
   const blocked = s.pool?.notes.some((n) => n.level === "block") ?? true;
   // UX-05: the last screen reads live settings and the brain's own "ready to trade" answer, not what step 1 saw
   const last = path === "wizard" && step === STEPS.length - 1;
@@ -37,16 +41,16 @@ export function Onboarding({ s, reload, close }: { s: SettingsView; reload: () =
 
   return (
     <div className="onb" role="dialog" aria-modal="true" aria-label="Set up Savant">
-      <div className="onb-card">
+      <div className="onb-card" ref={card} tabIndex={-1}>
         {path === "choose" && (
           <>
             <p className="label dim">WELCOME</p>
             <h2 className="onb-title">Let's get your robot ready.</h2>
             <p className="onb-lead">
-              Savant trades on its own: it reads the news, argues every trade with two AI models, and a risk
-              engine decides the size. Right now it is running in <b>demo mode</b> with no keys. Six short
-              steps, with links to every free key, finish the setup. You can change anything later in
-              SETTINGS.
+              Savant trades on its own: rule-based strategies find setups, news-driven trades are argued by
+              two AI models, and a risk engine decides every size. Right now it is running in <b>demo mode</b>{" "}
+              with no keys. Seven short steps, with links to every free key, finish the setup. You can change
+              anything later in SETTINGS.
             </p>
             <div className="onb-nav">
               <button type="button" className="onb-btn primary" onClick={() => setPath("wizard")}>
@@ -120,6 +124,15 @@ export function Onboarding({ s, reload, close }: { s: SettingsView; reload: () =
             )}
             {step === 5 && (
               <>
+                <p className="onb-lead">
+                  Before it trades: how the engine behaves, including the bad stretches, so nothing later
+                  comes as a surprise. You can open this card again from SETTINGS → Trading.
+                </p>
+                {s.engineCard ? <EngineCard c={s.engineCard} /> : <p className="dim">Loading…</p>}
+              </>
+            )}
+            {step === 6 && (
+              <>
                 <p className="onb-lead">Here's where things stand.</p>
                 {ready && (
                   <p className={`ready-banner ${ready.level}`} style={{ margin: "0 0 12px" }}>
@@ -127,6 +140,12 @@ export function Onboarding({ s, reload, close }: { s: SettingsView; reload: () =
                   </p>
                 )}
                 <Progress s={s} />
+                {s.mode !== "demo" && (
+                  <p className="note-line">
+                    The first start downloads the forecasting models and their libraries once (about 1.7 GB),
+                    then runs its first scan. Demo mode skips the download.
+                  </p>
+                )}
                 {blocked && (
                   <p className="note-line amber">
                     The court can't run yet: it needs AI models. The robot still manages risk and runs its
@@ -143,7 +162,7 @@ export function Onboarding({ s, reload, close }: { s: SettingsView; reload: () =
               >
                 Back
               </button>
-              {step < 5 ? (
+              {step < 6 ? (
                 <button
                   type="button"
                   className="onb-btn primary"
@@ -174,7 +193,10 @@ export function Onboarding({ s, reload, close }: { s: SettingsView; reload: () =
 function Progress({ s }: { s: SettingsView }) {
   const k = s.keys ?? {};
   const items: [boolean | "warn", string][] = [
-    [true, s.mode === "paper" ? "Paper account connected" : "Demo mode (simulated $54, live crypto prices)"],
+    [
+      true,
+      s.mode === "paper" ? "Paper account connected" : "Demo mode (simulated $1,000, live crypto prices)",
+    ],
     ...(s.pool?.notes ?? []).map((n): [boolean | "warn", string] => [
       n.level === "ok" ? true : n.level === "warn" ? "warn" : false,
       n.text,

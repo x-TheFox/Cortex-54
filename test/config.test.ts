@@ -26,6 +26,33 @@ describe("config", () => {
     expect(doctrineViolations(doctrine, constitution)).toEqual([]);
   });
 
+  it("ADR-125: the shipped default is the trend core alone, with its wick-proof stop and the $250 minimum", () => {
+    const by = (id: string) => doctrine.strategies.find((x) => x.id === id);
+    const active = doctrine.strategies.filter(
+      (x) => x.status === "ACTIVE" && !x.id.includes("CATALYST_COURT"),
+    );
+    expect(active.map((x) => x.id)).toEqual(["CRYPTO_TREND_CORE_V1"]);
+    const core = by("CRYPTO_TREND_CORE_V1");
+    expect(core?.min_equity_usd).toBe(250);
+    expect(core?.exits?.stop_check).toBe("hourly");
+    expect(core?.exits?.broker_stop_extra_atr).toBeGreaterThan(0);
+    expect(core?.params?.atr_mode).toBe("close");
+    // the strategies that lost money with honest fills are measured in the LAB, not traded
+    for (const id of ["CRYPTO_BREAKOUT_BASELINE_V1", "EQUITY_RSI2_PULLBACK_V1"]) {
+      expect(by(id)?.status).toBe("SHADOW");
+      expect(doctrine.lab.strategies).toContain(id);
+    }
+    expect(doctrine.breakers.stopout_streak_action).toBe("pause");
+    // 8 positions at the trend core's 1.2% (and at Growth's 2%) fit inside the tier's heat cap
+    const r3 = doctrine.rungs.R3;
+    expect(r3.max_positions).toBe(8);
+    expect(r3.max_positions * r3.per_trade_risk).toBeLessThanOrEqual(r3.total_heat + 1e-9);
+    // every profile scales the strategy that is actually on
+    for (const preset of Object.values(doctrine.presets ?? {}))
+      for (const key of Object.keys(preset.set))
+        if (key.startsWith("s.")) expect(key.split(".")[1]).toBe("CRYPTO_TREND_CORE_V1");
+  });
+
   it("rejects a rung looser than the constitution", () => {
     const d = clone();
     d.rungs.R1.per_trade_risk = constitution.hard_limits.max_per_trade_risk_pct + 0.01;

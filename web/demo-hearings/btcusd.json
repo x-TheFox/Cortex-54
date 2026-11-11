@@ -1,0 +1,36 @@
+{
+  "recorded_at": "2026-11-10T02:35:32.430Z",
+  "contract_valid": false,
+  "session": {
+    "symbol": "BTC/USD",
+    "arena": "CRYPTO",
+    "catalyst": {
+      "candidateId": "recorded",
+      "kind": "news",
+      "headline": "Bitcoin, Dogecoin Steady, While Ethereum, XRP Dip: Analyst Calls BTC Accumulation by Major Cohorts During Selloff a 'Bullish Signal'",
+      "source": "Alpaca news",
+      "url": null,
+      "ageMinutes": 0,
+      "tier1": null
+    },
+    "bid": 74749.96,
+    "atr": 2189.034161,
+    "bull": {
+      "no_trade": false,
+      "thesis": "BTC/USD is trading below its 20‑day EMA and RSI is under 50, yet a fresh catalyst signals major cohort accumulation during the sell‑off, indicating a potential reversal. The price is poised to break above the EMA20 and move toward the 2‑ATR target.",
+      "setup": "pullback_buy",
+      "entry_low": 74749.96,
+      "entry_high": 74749.96,
+      "stop": 72123.16,
+      "targets": [77792.035085, 78744],
+      "horizon_hours": 48,
+      "conviction": 6,
+      "receipts": ["quote", "technicals", "catalyst"],
+      "by": "groq/openai/gpt-oss-20b"
+    },
+    "facts": null,
+    "kronos": null,
+    "verdict": "Code checked the advocate's plan and refused it: the stop was too close to the price (closer than 1.2 times its usual daily move), so an ordinary day's swing could close the trade at a loss. No trade.",
+    "ok": false
+  }
+}

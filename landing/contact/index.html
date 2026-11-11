@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!--CSP-->
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contact · Savant</title>
+    <meta
+      name="description"
+      content="Write to the people who make Savant: bug reports, billing and licences, EU withdrawal, security, questions. Or email sam@getsavant.pro."
+    />
+    <link rel="canonical" href="https://getsavant.pro/contact/" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#efebe3" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module" src="../src/contact-page.ts"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="masthead">
+      <a class="wordmark" href="/">Savant</a>
+      <nav class="nav" aria-label="Site">
+        <a href="/community/">Community</a>
+        <a href="/docs/">Docs</a>
+        <a href="/#pricing">Pricing</a>
+        <a href="/account/">Your account</a>
+      </nav>
+    </header>
+    <main id="main" class="welcome acct contact">
+      <section class="chapter" aria-labelledby="contact-title">
+        <p class="kicker">Contact</p>
+        <h1 class="welcome-title" id="contact-title">Write to us.</h1>
+        <p class="lede">
+          The people who build Savant read every message. Email
+          <a href="mailto:sam@getsavant.pro"><b>sam@getsavant.pro</b></a> or use the form; both reach the same inbox.
+        </p>
+        <div class="contact-grid">
+          <form class="contact-form" data-contact novalidate>
+            <fieldset class="contact-topics">
+              <legend>What is it about?</legend>
+              <label><input type="radio" name="topic" value="bug" /> <span>Bug report</span></label>
+              <label><input type="radio" name="topic" value="billing" /> <span>Billing &amp; licence</span></label>
+              <label><input type="radio" name="topic" value="withdrawal" /> <span>EU/consumer withdrawal</span></label>
+              <label><input type="radio" name="topic" value="security" /> <span>Security vulnerability</span></label>
+              <label><input type="radio" name="topic" value="enterprise" /> <span>Enterprise or prop desk</span></label>
+              <label><input type="radio" name="topic" value="general" checked /> <span>General question</span></label>
+            </fieldset>
+            <p class="fine" data-topic-hint aria-live="polite">Anything else.</p>
+            <label class="contact-field">
+              <span>Your email</span>
+              <input type="email" name="email" autocomplete="email" required maxlength="254" />
+            </label>
+            <label class="contact-field">
+              <span>Your message</span>
+              <textarea name="message" rows="7" required maxlength="5000"></textarea>
+            </label>
+            <label class="contact-field">
+              <span>Order email or licence key <small>(optional; puts paying customers first)</small></span>
+              <input type="text" name="licence" autocomplete="off" maxlength="200" />
+            </label>
+            <!-- people never see this field; a bot that fills it is quietly ignored -->
+            <label class="contact-hp" aria-hidden="true">
+              Website <input type="text" name="website" tabindex="-1" autocomplete="off" />
+            </label>
+            <p class="fine">
+              A licence key is never sent as itself: your browser sends a one-way fingerprint of it. We keep your
+              message, your email and the time you sent it, and use them only to answer you
+              (<a href="/legal/privacy.html">privacy</a>).
+            </p>
+            <p class="acct-note acct-warn" data-error role="alert" hidden></p>
+            <p class="dl">
+              <button class="btn btn-ink btn-lg" type="submit" data-send>Send</button>
+            </p>
+            <noscript>
+              <p class="acct-note">This form needs JavaScript. Email <b>sam@getsavant.pro</b> instead; it reaches the same people.</p>
+            </noscript>
+          </form>
+          <aside class="contact-side">
+            <h2>Something broken in the app?</h2>
+            <p>
+              Open <b>Help → Report a problem</b> in Savant (or run <code>savant report</code>). It sends us the details we
+              need with no keys, balances or account numbers, and shows you every line first.
+            </p>
+            <h2 id="withdraw">Withdraw from your contract</h2>
+            <p>
+              If you're a consumer in the EU or UK, you can withdraw here. Choose
+              <b>EU/consumer withdrawal</b>, give the email you ordered with, and send. You get a reference and the exact
+              time we received it straight away.
+            </p>
+            <p><a class="btn btn-line" href="?topic=withdrawal#main" data-withdraw>Withdraw from contract here</a></p>
+            <h2>Security</h2>
+            <p>
+              Found a way to reach someone's keys, money or data? Choose <b>Security vulnerability</b>, or see
+              <a href="/.well-known/security.txt">security.txt</a>. Those messages go to the top of the queue.
+            </p>
+          </aside>
+        </div>
+      </section>
+    </main>
+    <footer class="foot">
+      <div class="foot-row foot-small">
+        <p>
+          <a href="/docs/">Docs</a> · <a href="/contact/">Contact</a> · <a href="/legal/terms.html">Terms</a> ·
+          <a href="/legal/privacy.html">Privacy</a> · <a href="/legal/refunds.html">Refunds</a> ·
+          <a href="/legal/risk.html">Risk disclosure</a>
+        </p>
+        <p>© 2026 EdenCORP. Savant is made by <a href="https://edencorp.org">EdenCORP</a>.</p>
+      </div>
+    </footer>
+  </body>
+</html>

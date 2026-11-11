@@ -35,7 +35,26 @@ export const DoctrineSchema = z.object({
     red_drawdown: Fraction,
     red_daily_loss: Fraction,
     red_consecutive_stopouts_24h: z.number().int().positive(),
+    /**
+     * ADR-125: what a streak of `red_consecutive_stopouts_24h` stop-outs does. "flatten" = the original RED trip (sell
+     * everything, lock). "pause" = no new entries while the trailing 24 h count stays at or above the threshold; open
+     * positions keep their stops, targets and time limits. The drawdown and daily-loss RED trips are unchanged.
+     */
+    stopout_streak_action: z.enum(["flatten", "pause"]).default("flatten"),
     paper_auto_unlock_hours: z.number().positive(),
+    /**
+     * ADR-125: drawdown memory. A RED unlock and an ORANGE re-baseline restart the high-water mark, so the bands
+     * forget what was lost before them. These steps do not: they are measured from the highest equity the account has
+     * ever had and survive every unlock. At or past a step's drawdown, new entries are sized by its multiplier (on
+     * top of the band's). Shrink-only, never zero (a flat account must be able to recover), absent = off.
+     */
+    peak_memory: z
+      .object({
+        /** off unless true: the shipped Standard leaves it off, the Growth preset switches it on (ADR-125 round 4) */
+        enabled: z.boolean().default(false),
+        steps: z.array(z.object({ drawdown: Fraction, multiplier: z.number().gt(0).max(1) })).min(1),
+      })
+      .optional(),
     multipliers: z.object({ GREEN: Fraction, YELLOW: Fraction, ORANGE: Fraction, RED: z.literal(0) }),
     /** Audit W3-01: recovery to a better band needs the drawdown this far under its threshold … */
     recovery_margin: Fraction.default(0.005),
@@ -238,6 +257,25 @@ export const DoctrineSchema = z.object({
       universe: z.array(z.string()).optional(),
       params: z.record(z.string(), z.unknown()).optional(),
       accounts: z.array(Account),
+      /** ADR-112: below this account equity the strategy proposes nothing for that account (tighten-only: it only
+       * removes trades). Set where venue minimums make risk control unreliable for small accounts. */
+      min_equity_usd: z.number().nonnegative().optional(),
+      /** ADR-106: per-strategy stop management, merged over `exits` (stops still only ever move up) */
+      exits: z
+        .object({
+          breakeven_at_r: z.number().positive().optional(),
+          trail_after_r: z.number().min(0).optional(),
+          trail_atr: z.object({ calm: z.number().positive(), stressed: z.number().positive() }).optional(),
+          /**
+           * ADR-125: when the working stop is checked. "pulse" (default) = every pulse, with the broker stop resting at
+           * the same price. "hourly" = once per UTC hour, on the first fresh quote of the hour, so a one-minute wick on
+           * a thin venue does not sell the position; the broker stop then rests `broker_stop_extra_atr` × ATR lower as
+           * the disaster stop (it also triggers at once on any pulse that sees the bid there).
+           */
+          stop_check: z.enum(["pulse", "hourly"]).optional(),
+          broker_stop_extra_atr: z.number().min(0).optional(),
+        })
+        .optional(),
     }),
   ),
   watchlists: z.record(z.string(), z.array(z.string())),
@@ -346,6 +384,22 @@ export const DoctrineSchema = z.object({
       prefilter_min_score: 2,
       max_open_intake_per_day: 0,
     }),
+  /**
+   * ADR-113: user-selectable presets (see src/contracts/presets.ts). Each must stay inside the constitution; config:build
+   * applies every preset and refuses one that loosens a hard limit.
+   */
+  presets: z
+    .record(
+      z.string().regex(/^[a-z][a-z0-9_]{1,23}$/),
+      z.object({
+        label: z.string().min(2).max(40),
+        summary: z.string().min(10).max(400),
+        /** shown before the user can switch it on, and typed back to confirm */
+        warning: z.string().min(20).max(1200),
+        set: z.record(z.string().min(3).max(120), z.union([z.number(), z.string(), z.boolean()])),
+      }),
+    )
+    .optional(),
 });
 
 export type Doctrine = z.infer<typeof DoctrineSchema>;

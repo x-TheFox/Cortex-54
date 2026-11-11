@@ -6,9 +6,8 @@ run-name: governor ${{ github.event_name == 'workflow_dispatch' && 'dispatch' ||
 # ≥50 outcomes exist, propose a new config/calibration.json on a branch. Constitution U8: the Governor only
 # proposes; the operator merges.
 on:
-  schedule:
-    - cron: "23 6 * * 1-6" # daily
-    - cron: "23 6 * * 0" # weekly report + calibration proposal
+  # ADR-124: no schedules. The operator deployment no longer runs on GitHub Actions (the repository is private);
+  # run by hand with `gh workflow run` when needed.
   workflow_dispatch:
     inputs:
       weekly:

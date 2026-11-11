@@ -1,0 +1,7 @@
+[extend]
+useDefault = true
+[allowlist]
+description = "audit fixtures use obviously fake values"
+# the licence-server unit-test fixture key (public in test/license-server.test.ts)
+regexes = ['''FAKE[-_A-Z0-9]*''', '''MOCK_[A-Z0-9_]+''', '''NOT-A-KEY''', '''KEY-1234-5678''']
+paths = ['''scripts/lab/fixtures/.*''', '''docs/results/runs/.*''']
