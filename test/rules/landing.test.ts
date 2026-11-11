@@ -64,15 +64,16 @@ describe("copy and buy buttons (RULE-146 / 147 / 153)", () => {
     expect(visibleText).not.toMatch(/\bsrc\/|\b[\w-]+\.tsx?\b|\bconfig\/[\w-]+\.(json|yaml)\b/);
   });
 
-  it("RULE-147: every data-checkout link goes to %%CHECKOUT_HREF%%, and every buy link is a checkout link", () => {
+  it("RULE-147: Get Savant takes people to the plans; only a plan's own button (or the plain Whop link) opens checkout", () => {
     const anchors = [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((m) => m[0]);
-    const checkout = anchors.filter((a) => /\sdata-checkout(\s|>)/.test(a));
-    expect(checkout.length).toBeGreaterThanOrEqual(3);
-    for (const a of checkout) expect(a).toMatch(/href="%%CHECKOUT_HREF%%"/);
+    const buy = anchors.filter((x) => />\s*(Get Savant|Buy)/i.test(x.replace(/<a\b[^>]*>/, ">")));
+    expect(buy.length).toBeGreaterThanOrEqual(2);
+    for (const a of buy) expect(a).toMatch(/href="#pricing"/);
+    for (const a of anchors.filter((x) => /\sdata-checkout(\s|>)/.test(x)))
+      expect(a).toMatch(/href="%%CHECKOUT_HREF%%"/);
     for (const a of anchors.filter((x) => /href="%%CHECKOUT_HREF%%"/.test(x)))
       expect(a).toMatch(/data-checkout/);
-    for (const a of anchors.filter((x) => />\s*(Get Savant|Buy)/i.test(x.replace(/<a\b[^>]*>/, ">"))))
-      expect(a).toMatch(/data-checkout/);
+    expect(html).toContain("%%PLAN_CARDS%%"); // each plan card carries its own checkout buttons (data-checkout-plan)
   });
 
   it("RULE-153: the page makes none of the forbidden claims, the community hub included", () => {

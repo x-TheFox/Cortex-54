@@ -7,6 +7,7 @@ import { buildProviders } from "../src/court/providers.ts";
 import { DOCTRINE } from "../src/generated/config.ts";
 import type { LocalConfig } from "./config.ts";
 import { diskState, freeBytes, gb } from "./disk.ts";
+import { uvCommand } from "./jobs.ts";
 import { readLicense } from "./license.ts";
 import { clefNotice, resolveClef } from "./runtime.ts";
 
@@ -83,7 +84,7 @@ export async function configChecks(
     fix: "Settings → Cloudflare AI (free daily allowance).",
     ...(clef.level === "degraded" ? { warn: true } : {}),
   });
-  const uv = has("uv");
+  const uv = uvCommand() !== "uv" || has("uv"); // bundled with the desktop app, or installed
   c.push({
     name: "Research tools (uv)",
     ok: uv || !cfg.research.enabled,
@@ -92,7 +93,7 @@ export async function configChecks(
       : cfg.research.enabled
         ? "missing: research, forecasts and the weekly review can't run"
         : "research is off",
-    fix: "Install uv (one command, see https://getsavant.pro/docs/install/#research), then restart Savant.",
+    fix: "The desktop app includes it: reinstall Savant from getsavant.pro. On a server or a source checkout, install uv (https://getsavant.pro/docs/install/#research), then restart Savant.",
   });
   c.push({
     name: "curl and tar (research packages)",

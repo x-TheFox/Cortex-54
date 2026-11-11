@@ -108,6 +108,11 @@ fn cortex_cmd(p: &Paths, args: &[&str]) -> Command {
     let mut c = Command::new(&p.node);
     if integrity_ok(p) {
         c.arg(&p.cortexd).args(args).env("CORTEX_ROOT", &p.root);
+        // the bundled uv (scripts/fetch-uv.ts) next to node: research runs without the user installing anything
+        let uv = p.node.with_file_name(if cfg!(windows) { "uv.exe" } else { "uv" });
+        if uv.exists() {
+            c.env("SAVANT_UV", &uv);
+        }
         // ADR-126: the shell's own verdict on license.json, for the brain to compare with its check
         let lic = std::fs::read(cortex_home().join("license.json")).ok();
         c.env("SAVANT_NATIVE_LICENSE", licence::verdict(lic.as_deref(), NATIVE_PUBKEY));

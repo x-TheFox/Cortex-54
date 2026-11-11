@@ -20,7 +20,7 @@
     },
     {
       "source": "/buy",
-      "destination": "https://whop.com/savant-agent/",
+      "destination": "/#pricing",
       "permanent": false
     },
     {

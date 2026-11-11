@@ -38,7 +38,7 @@ describe("site Worker (ADR-121)", () => {
     const d = await handle(req("/download/mac"), e);
     expect(d.status).toBe(302);
     expect(d.headers.get("location")).toBe("https://dl.getsavant.pro/download/mac");
-    expect((await handle(req("/buy"), e)).headers.get("location")).toMatch(/^https:\/\/whop\.com\//);
+    expect((await handle(req("/buy"), e)).headers.get("location")).toBe("https://getsavant.pro/#pricing");
     await handle(
       req("/api/v1/account?k=1", { method: "POST", headers: { "cf-connecting-ip": "1.2.3.4" } }),
       e,

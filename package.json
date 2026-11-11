@@ -41,7 +41,7 @@
     "local": "pnpm config:build && tsx local/cli.ts start",
     "demo": "pnpm config:build && pnpm web:build && tsx local/cli.ts demo",
     "cortexd:build": "pnpm config:build && pnpm web:build && tsx scripts/build-cortexd.ts",
-    "desktop:runtime": "tsx scripts/fetch-node-runtime.ts",
+    "desktop:runtime": "tsx scripts/fetch-node-runtime.ts && tsx scripts/fetch-uv.ts",
     "desktop:build": "pnpm cortexd:build && tauri build --config desktop/src-tauri/tauri.conf.json",
     "desktop:dev": "pnpm cortexd:build && tauri build --debug --bundles app --config desktop/src-tauri/tauri.conf.json",
     "canary": "pnpm config:build && tsx scripts/drift-canary.ts",

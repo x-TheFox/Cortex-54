@@ -9,6 +9,7 @@ their original copyright header; each port is listed here when it lands.
 | [staskh/trading_skills](https://github.com/staskh/trading_skills) | MIT | Black-Scholes/Greeks, spreads, PMCC rubric, technicals, Piotroski |
 | [shiyu-coder/Kronos](https://github.com/shiyu-coder/Kronos) | MIT | candlestick foundation model, run from a pinned checkout (`67b630e`) in `research.yml` job=kronos; weights `NeoQuasar/Kronos-base` + `Kronos-Tokenizer-base` from Hugging Face. No code copied (ADR-041) |
 | [kazuhikoarase/qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | MIT | QR codes in the app (phone alerts, phone pairing; npm `qrcode-generator`, bundled unmodified, ADR-076) |
+| [astral-sh/uv](https://github.com/astral-sh/uv) | MIT or Apache-2.0 | the desktop app bundles the official uv binary, unmodified, to run the research desk (scripts/fetch-uv.ts) |
 
 Landing page (`landing/`, ADR-084) — bundled from npm, unmodified:
 
