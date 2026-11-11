@@ -15,9 +15,9 @@ export function applySeats(root: ParentNode, tiers: Seat[]): void {
         seats.textContent = `${t.left} founder seat${t.left === 1 ? "" : "s"} left. ${seats.textContent ?? ""}`;
       continue;
     }
-    for (const el of card.querySelectorAll<HTMLElement>("[data-retail-price]"))
+    for (const el of Array.from(card.querySelectorAll<HTMLElement>("[data-retail-price]")))
       el.textContent = el.dataset.retailPrice ?? el.textContent;
-    for (const a of card.querySelectorAll<HTMLAnchorElement>("[data-retail-href]"))
+    for (const a of Array.from(card.querySelectorAll<HTMLAnchorElement>("[data-retail-href]")))
       a.href = a.dataset.retailHref ?? a.href;
     const ed = card.querySelector<HTMLElement>("[data-edition]");
     if (ed) ed.textContent = "General release";

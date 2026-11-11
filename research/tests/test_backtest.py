@@ -38,3 +38,12 @@ def test_indicators_match_the_typescript_versions():
     assert abs(B.ema([5.0] * 30, 20) - 5) < 1e-12 and B.sma([1.0, 2.0, 3.0], 2) == 2.5
     flat = [bar("d", 100, 101, 99, 100)] * 30
     assert abs(B.atr(flat) - 2) < 1e-12 and B.rsi([1.0, 2.0, 3.0, 4.0], 2) == 100.0
+
+
+def test_one_position_per_symbol_at_a_time():
+    """RULE-293: while a replayed trade is open, new entries on the same symbol are skipped."""
+    flat = [bar(f"2026-01-{d:02d}", 100, 101, 99, 100) for d in range(1, 11)]
+    plan = B.Plan(100, 96, 110, 3)  # never stopped or filled at target: holds 3 days, exits at index i + 3
+    trades = B.run_trades([(0, plan), (1, plan), (2, plan), (3, plan), (4, plan)], flat, "EQUITIES")
+    # entry at 0 is open through index 3, so 1, 2 and 3 are skipped; 4 is the next one taken
+    assert [t for t, _ in trades] == ["2026-01-01", "2026-01-05"]

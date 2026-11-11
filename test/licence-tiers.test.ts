@@ -241,7 +241,7 @@ describe("ADR-126 v3 tokens keep every v2 protection", () => {
 
 describe("ADR-126 the site's price switch", () => {
   /** a tiny stand-in for the plan cards: elements with dataset, textContent and href */
-  type El = { dataset: Record<string, string>; textContent: string; href?: string };
+  type El = { dataset: Record<string, string>; textContent: string; href?: string | undefined };
   const el = (dataset: Record<string, string>, text = "", href?: string): El => ({
     dataset,
     textContent: text,

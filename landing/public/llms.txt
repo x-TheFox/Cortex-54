@@ -7,7 +7,7 @@
 
 ## Pages
 
-- [Live demo](https://getsavant.pro/demo/): the real cockpit on synthetic data, no real money
+- [Demo](https://getsavant.pro/demo/): the real cockpit on simulated data, no real money
 - [Plans and checkout](https://getsavant.pro/#pricing): Whop; 7-day trial, free demo download
 - [What Savant trades](https://getsavant.pro/docs/trading/): the markets, trade sizes, risk profiles, the crypto minimum
 - [Docs](https://getsavant.pro/docs/): install, getting started, live trading, troubleshooting
