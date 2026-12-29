@@ -310,6 +310,19 @@ describe("kill flag integrity (audit F-A5-03, W1-10)", () => {
     expect(w.alerts.some((a) => a.includes("flatten retry 1/5"))).toBe(true);
   });
 
+  it("while killed: a broker error is not read as a flat account", async () => {
+    await flags.put("killed", JSON.stringify({ at: 1, by: "x", reason: "r", accounts: ["LIVE"] }));
+    const broker = fetch;
+    vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) =>
+      String(input).includes("/v2/positions") && (init?.method ?? "GET") === "GET"
+        ? new Response("unauthorized", { status: 401 })
+        : broker(input, init),
+    );
+    await tick(baseEnv());
+    expect(flattened("LIVE")).toBe(true);
+    expect(w.alerts.some((a) => a.includes("HTTP 401"))).toBe(true);
+  });
+
   it("while killed the daily-loss check does not fire a second kill", async () => {
     await flags.put("killed", JSON.stringify({ at: 1, accounts: ["LIVE"] }));
     w.live = { equity: "10", last_equity: "54" };

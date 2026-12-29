@@ -2026,5 +2026,7 @@ the stop is now cancelled only after both checks pass.
 timeout could flatten LIVE. Unmeasurable silence is now timed from the first failed check
 (`sentinel:unreachable_since`). A brain that stays unreachable for the full limit is still flattened (U6). Alerts are
 unchanged.
+**Kill re-check.** While killed, a broker error (401, 429, 500) on the positions or orders check counted as nothing open,
+so the retries stopped without a word. It now counts as unknown exposure: retry and alert.
 **Not covered.** If a sale is refused after the stop is cancelled, the position waits for the next pulse without one.
 **Rollback.** Revert this commit.

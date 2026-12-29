@@ -163,9 +163,9 @@ async function enforceKill(env: SentinelEnv, raw: string, now: number): Promise<
         alpaca(env, a, "GET", "/v2/positions"),
         alpaca(env, a, "GET", "/v2/orders?status=open"),
       ]);
-      const n =
-        (pos.ok ? ((await pos.json()) as unknown[]).length : 0) +
-        (ord.ok ? ((await ord.json()) as unknown[]).length : 0);
+      // a refused check is not a flat account: keep retrying and alerting
+      if (!pos.ok || !ord.ok) throw new Error(`HTTP ${pos.ok ? ord.status : pos.status}`);
+      const n = ((await pos.json()) as unknown[]).length + ((await ord.json()) as unknown[]).length;
       if (n > 0) open.push(`${a}: ${n} open`);
     } catch (e) {
       open.push(`${a}: check failed ${String(e).slice(0, 80)}`);

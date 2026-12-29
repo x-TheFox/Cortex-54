@@ -23,7 +23,7 @@ behind it, so you can judge it yourself.
 
 ## How the settings were chosen
 The settings were tuned on **2018–2022** only, then checked on **February 2023 – June 2025** and **July – November
-2026**, data the tuning never saw. Every one of those runs made money, including the harshest stress test (stricter
+2026**. We looked at those later periods several times while choosing the engine, so they are not a clean test. Every one of those runs made money, including the harshest stress test (stricter
 fills, extra slippage and a week-long wait after any lock). We tried %%VARIANTS%% variants along the way, so we also
 publish a deflated Sharpe ratio (%%DSR%% for February 2023 – June 2025), which discounts a result for the number of
 tries behind it. The engine was still designed knowing how markets behaved up to 2026.
