@@ -2016,3 +2016,15 @@ commercial-use issue (W5-P-001); the Vercel project is kept unused for rollback.
 **Rollback.** Restore the `crons` lines in `wrangler.jsonc` and `workers/sentinel/wrangler.jsonc` and redeploy; for the
 site, delete the two Workers custom domains and re-create A `getsavant.pro` → 216.198.79.1 and CNAME `www` →
 cname.vercel-dns.com (DNS only).
+
+## ADR-128 — A stop is cancelled only for a sale that can be sent; one failed health check is not silence (2026-12-29)
+**Exit order.** `exitPosition` cancelled the broker stop before it checked for a fresh quote and an open session. When
+either was missing it returned with the stop gone, and `ensureProtectiveStops` skips `EXITING` positions, so the
+position had no broker stop until a later pulse could sell (against U4). Resting entries are still cancelled at once;
+the stop is now cancelled only after both checks pass.
+**Sentinel.** A failed `/health` fetch counts as infinite age, which also passed the 60-minute test, so one 5-second
+timeout could flatten LIVE. Unmeasurable silence is now timed from the first failed check
+(`sentinel:unreachable_since`). A brain that stays unreachable for the full limit is still flattened (U6). Alerts are
+unchanged.
+**Not covered.** If a sale is refused after the stop is cancelled, the position waits for the next pulse without one.
+**Rollback.** Revert this commit.

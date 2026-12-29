@@ -299,6 +299,26 @@ describe("exit engine in the pulse (ADR-059)", () => {
     expect(events(t, "STOP_MOVE")[0]).toMatchObject({ symbol: "SOL/USD", why: "BREAKEVEN" });
   });
 
+  it("keeps the broker stop while an exit cannot be sent, and cancels it once it can", async () => {
+    const t = setup();
+    await t.open();
+    t.advance(60_000);
+    await t.brain.pulse();
+    const orders = (type: string) => [...t.paper.orders.values()].filter((o) => o.type === type);
+    expect(orders("stop_limit").map((o) => o.status)).toEqual(["new"]);
+    t.sql.exec("UPDATE positions SET state = 'EXITING', exit_reason = 'TEST'");
+    const quote = t.market.quotes["SOL/USD"];
+    delete t.market.quotes["SOL/USD"]; // no price: nothing can be sold yet
+    t.advance(60_000);
+    await t.brain.pulse();
+    expect(orders("stop_limit").map((o) => o.status)).toEqual(["new"]);
+    if (quote) t.market.quotes["SOL/USD"] = quote;
+    t.advance(60_000);
+    await t.brain.pulse();
+    expect(orders("stop_limit").map((o) => o.status)).toEqual(["canceled"]);
+    expect(orders("limit").some((o) => o.side === "sell")).toBe(true);
+  });
+
   it("small trail steps move only the synthetic stop; the broker stop follows in ≥ 0.25 ATR steps", async () => {
     const t = setup({
       d: doctrineWith((x) => {

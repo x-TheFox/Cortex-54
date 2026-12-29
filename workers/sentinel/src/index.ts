@@ -273,6 +273,17 @@ async function cron(env: SentinelEnv, now: number): Promise<void> {
   const kv = env.STATE ?? env.FLAGS;
   const KEY = "sentinel:stale_alert_at";
   const last = Number((await kv.get(KEY)) ?? 0);
+  // An unreachable or never-pulsed brain has no measurable silence. Time it from the first failed check, so one timeout
+  // cannot pass for an hour of silence. A failed check always leaves an alert stamp, so healthy ticks cost no extra read.
+  const UNREACHABLE = "sentinel:unreachable_since";
+  let silentMinutes = age;
+  if (Number.isFinite(age)) {
+    if (last && (await kv.get(UNREACHABLE))) await kv.delete(UNREACHABLE);
+  } else {
+    const since = Number((await kv.get(UNREACHABLE)) ?? 0);
+    if (!since) await kv.put(UNREACHABLE, String(now));
+    silentMinutes = since ? (now - since) / 60_000 : 0;
+  }
   if (age <= staleAfter) {
     if (last) await kv.delete(KEY);
     return;
@@ -284,7 +295,7 @@ async function cron(env: SentinelEnv, now: number): Promise<void> {
 
   // 3. Brain dead too long with LIVE exposure → flatten LIVE (fail closed, U6).
   const deathMinutes = Number(env.FLATTEN_ON_BRAIN_DEATH_MINUTES) || 60;
-  if (!killed && age >= deathMinutes && creds(env, "LIVE")) {
+  if (!killed && silentMinutes >= deathMinutes && creds(env, "LIVE")) {
     const res = await alpaca(env, "LIVE", "GET", "/v2/positions");
     const positions = res.ok ? ((await res.json()) as unknown[]) : [];
     if (positions.length > 0)

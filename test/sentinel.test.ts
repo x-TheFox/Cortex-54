@@ -154,6 +154,36 @@ describe("heartbeat watchdog (ARCHITECTURE s12: older than STALE_ALERT_MINUTES (
     expect(await flags.get("killed")).toContain('"accounts":["LIVE"]');
   });
 
+  it("one failed health check with LIVE positions alerts but does not flatten", async () => {
+    w.health = null;
+    w.positions.LIVE = [{ symbol: "SPY" }];
+    await tick(baseEnv());
+    expect(w.alerts.length).toBeGreaterThan(0);
+    expect(flattened("LIVE")).toBe(false);
+    expect(flags.m.has("killed")).toBe(false);
+  });
+
+  it("a brain unreachable for 60 minutes flattens LIVE", async () => {
+    w.health = null;
+    w.positions.LIVE = [{ symbol: "SPY" }];
+    await tick(baseEnv());
+    await tick(baseEnv(), NOW + 59 * 60_000);
+    expect(flattened("LIVE")).toBe(false);
+    await tick(baseEnv(), NOW + 60 * 60_000);
+    expect(flattened("LIVE")).toBe(true);
+  });
+
+  it("a recovery in between restarts the unreachable clock", async () => {
+    w.positions.LIVE = [{ symbol: "SPY" }];
+    w.health = null;
+    await tick(baseEnv());
+    w.health = { last_pulse_at: NOW + 30 * 60_000 };
+    await tick(baseEnv(), NOW + 31 * 60_000);
+    w.health = null;
+    await tick(baseEnv(), NOW + 61 * 60_000);
+    expect(flattened("LIVE")).toBe(false);
+  });
+
   it("brain silent 60+ min with LIVE flat does not kill", async () => {
     w.health = { last_pulse_at: NOW - 61 * 60_000 };
     await tick(baseEnv());
