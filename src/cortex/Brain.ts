@@ -2498,7 +2498,10 @@ export class Brain {
     }
   }
 
-  /** Cancel the protective stop, then sell with a marketable limit inside a price collar. Retried each pulse. */
+  /**
+   * Sell with a marketable limit inside a price collar. Retried each pulse. The protective stop is cancelled only once
+   * a sale can really be sent (fresh quote, open session): until then it is the position's only protection (U4).
+   */
   private async exitPosition(
     account: AccountId,
     broker: BrokerApi,
@@ -2518,18 +2521,24 @@ export class Brain {
     }
     const openExit = this.openOrders(account).find((o) => o.symbol === pos.symbol && o.role === "EXIT");
     if (openExit) return false;
-    for (const o of this.openOrders(account).filter((x) => x.symbol === pos.symbol && x.role !== "EXIT")) {
-      if (o.broker_order_id) await broker.cancelOrder(o.broker_order_id);
-      this.sql.exec(
-        "UPDATE orders SET state = 'pending_cancel', updated_at = ? WHERE client_order_id = ?",
-        now,
-        o.client_order_id,
-      );
-    }
-    if (!q) return false; // no fresh price → retry next pulse; the broker stop/sentinel still protect
+    const cancelOpen = async (stops: boolean) => {
+      for (const o of this.openOrders(account).filter(
+        (x) => x.symbol === pos.symbol && x.role !== "EXIT" && (x.role === "STOP") === stops,
+      )) {
+        if (o.broker_order_id) await broker.cancelOrder(o.broker_order_id);
+        this.sql.exec(
+          "UPDATE orders SET state = 'pending_cancel', updated_at = ? WHERE client_order_id = ?",
+          now,
+          o.client_order_id,
+        );
+      }
+    };
+    await cancelOpen(false); // a resting entry must never add to a position we are leaving
+    if (!q) return false; // no fresh price → retry next pulse; the broker stop stays in place
     const crypto = pos.arena === "CRYPTO";
     const regularHours = crypto ? true : (await broker.clock()).is_open;
-    if (!crypto && !regularHours && !this.inExtendedSession(now)) return false;
+    if (!crypto && !regularHours && !this.inExtendedSession(now)) return false; // the stop stays here too
+    await cancelOpen(true); // the broker holds the quantity for the stop: free it for the sale
     const tick = defaultTick(q.bid, pos.arena);
     const limit = roundPrice(q.bid * (1 - this.d.execution.exit_collar_bps / 10_000), tick, "down");
     const attempt =

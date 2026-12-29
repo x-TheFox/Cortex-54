@@ -154,6 +154,36 @@ describe("heartbeat watchdog (ARCHITECTURE s12: older than STALE_ALERT_MINUTES (
     expect(await flags.get("killed")).toContain('"accounts":["LIVE"]');
   });
 
+  it("one failed health check with LIVE positions alerts but does not flatten", async () => {
+    w.health = null;
+    w.positions.LIVE = [{ symbol: "SPY" }];
+    await tick(baseEnv());
+    expect(w.alerts.length).toBeGreaterThan(0);
+    expect(flattened("LIVE")).toBe(false);
+    expect(flags.m.has("killed")).toBe(false);
+  });
+
+  it("a brain unreachable for 60 minutes flattens LIVE", async () => {
+    w.health = null;
+    w.positions.LIVE = [{ symbol: "SPY" }];
+    await tick(baseEnv());
+    await tick(baseEnv(), NOW + 59 * 60_000);
+    expect(flattened("LIVE")).toBe(false);
+    await tick(baseEnv(), NOW + 60 * 60_000);
+    expect(flattened("LIVE")).toBe(true);
+  });
+
+  it("a recovery in between restarts the unreachable clock", async () => {
+    w.positions.LIVE = [{ symbol: "SPY" }];
+    w.health = null;
+    await tick(baseEnv());
+    w.health = { last_pulse_at: NOW + 30 * 60_000 };
+    await tick(baseEnv(), NOW + 31 * 60_000);
+    w.health = null;
+    await tick(baseEnv(), NOW + 61 * 60_000);
+    expect(flattened("LIVE")).toBe(false);
+  });
+
   it("brain silent 60+ min with LIVE flat does not kill", async () => {
     w.health = { last_pulse_at: NOW - 61 * 60_000 };
     await tick(baseEnv());
@@ -278,6 +308,19 @@ describe("kill flag integrity (audit F-A5-03, W1-10)", () => {
     expect(flattened("LIVE")).toBe(true);
     expect(JSON.parse((await flags.get("killed")) as string).attempts).toBe(1);
     expect(w.alerts.some((a) => a.includes("flatten retry 1/5"))).toBe(true);
+  });
+
+  it("while killed: a broker error is not read as a flat account", async () => {
+    await flags.put("killed", JSON.stringify({ at: 1, by: "x", reason: "r", accounts: ["LIVE"] }));
+    const broker = fetch;
+    vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) =>
+      String(input).includes("/v2/positions") && (init?.method ?? "GET") === "GET"
+        ? new Response("unauthorized", { status: 401 })
+        : broker(input, init),
+    );
+    await tick(baseEnv());
+    expect(flattened("LIVE")).toBe(true);
+    expect(w.alerts.some((a) => a.includes("HTTP 401"))).toBe(true);
   });
 
   it("while killed the daily-loss check does not fire a second kill", async () => {

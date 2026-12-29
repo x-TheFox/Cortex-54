@@ -1,7 +1,7 @@
 {
  "label": "Simulated (hypothetical) results. Not live trading, not a forecast.",
  "configuration": "Standard risk profile, one cash account, as shipped (ADR-125): crypto trend following by rule; the AI court's stock trades are not replayed",
- "method": "The shipped trading engine replayed hour by hour on historical prices against a simulated broker; fees, spreads and slippage charged; strategies tuned on 2018–2022 only and checked once on later data.",
+ "method": "The shipped trading engine replayed hour by hour on historical prices against a simulated broker; fees, spreads and slippage charged; strategies tuned on 2018–2022; later data was looked at several times while choosing the engine, so it is not a clean test.",
  "periods": [
   {
    "id": "2023-2025",
